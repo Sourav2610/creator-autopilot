@@ -31,7 +31,7 @@ Any key you leave out is simply skipped; the AI chain uses whichever keys exist.
 github.com → Settings → Developer settings → Fine-grained tokens → Generate. Repository access: only this repository. Permissions: **Actions: Read and write**. Choose the longest expiry offered → secret `DISPATCH_TOKEN`. The weekly health check warns on Telegram two weeks before it expires.
 
 ## 6. Deploy
-Actions → **Deploy Cloudflare Worker** → Run workflow. The log prints the Worker address (`https://creator-autopilot.<you>.workers.dev`). Add it as repository **variable** `WORKER_URL`, then run the workflow once more: this connects the Telegram bot.
+Actions → **Deploy Cloudflare Worker** → Run workflow. It deploys the bot, connects Telegram and shows the Worker address (`https://creator-autopilot.<you>.workers.dev`) in the run summary. Add that address as repository **variable** `WORKER_URL` (Settings → Secrets and variables → Actions → Variables) so cloud jobs can report back.
 
 ## 7. Test
 Send `/start` to your bot, then `/test`. Within about a minute the bot replies "Test pass" with a line written by the AI chain. That proves Telegram → Worker → GitHub → AI → Worker → Telegram.

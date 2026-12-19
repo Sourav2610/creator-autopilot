@@ -21,33 +21,50 @@ jobs:
           KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}
         run: |
           sed -i "s/KV_NAMESPACE_ID/${KV_NAMESPACE_ID}/; s#GITHUB_REPO_PLACEHOLDER#${GITHUB_REPOSITORY}#" worker/wrangler.toml
-      - name: Deploy and set Worker secrets
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: worker
-          secrets: |
-            TELEGRAM_BOT_TOKEN
-            TELEGRAM_OWNER_ID
-            TELEGRAM_WEBHOOK_SECRET
-            WORKER_SECRET
-            GITHUB_TOKEN
+      - name: Deploy the Worker
+        id: deploy
+        working-directory: worker
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          [[ -n "$url" ]] || { echo "No workers.dev address in the deploy output."; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "### Worker address: $url" >> "$GITHUB_STEP_SUMMARY"
+          echo "Add it as the repository variable WORKER_URL if it is not set yet." >> "$GITHUB_STEP_SUMMARY"
+      - name: Set Worker secrets
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
           WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
-          GITHUB_TOKEN: ${{ secrets.DISPATCH_TOKEN }}
+          DISPATCH_TOKEN: ${{ secrets.DISPATCH_TOKEN }}
+        run: |
+          python3 - > secrets.json <<'PY'
+          import json, os
+          names = ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_OWNER_ID', 'TELEGRAM_WEBHOOK_SECRET', 'WORKER_SECRET']
+          values = {name: os.environ[name].strip() for name in names}
+          values['GITHUB_TOKEN'] = os.environ['DISPATCH_TOKEN'].strip()
+          missing = [name for name, value in values.items() if not value]
+          if missing:
+              raise SystemExit('Missing secrets: ' + ', '.join(missing))
+          print(json.dumps(values))
+          PY
+          npx --yes wrangler@4 secret bulk secrets.json
+          rm -f secrets.json
       - name: Point the Telegram bot at the Worker
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
-          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_URL: ${{ steps.deploy.outputs.url }}
         run: |
-          [[ -n "$WORKER_URL" ]] || { echo "Set the WORKER_URL variable after the first deploy, then rerun."; exit 0; }
           curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
             --data-urlencode "url=${WORKER_URL}/telegram" \
             --data-urlencode "secret_token=${TELEGRAM_WEBHOOK_SECRET}" \
             --data-urlencode 'allowed_updates=["message","callback_query"]' | grep -q '"ok":true'
-          echo "Telegram webhook set."
+          echo "Telegram webhook set to ${WORKER_URL}/telegram"
