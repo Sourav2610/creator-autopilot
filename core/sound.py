@@ -188,6 +188,26 @@ def duck(bed, voice, depth=0.7):
     return bed[: voice.size] * (1 - depth * env[: bed.size])
 
 
+def space_out(cues, rng, gap=4.0, window=12.0):
+    """Fewer, different effects: at least `gap` seconds apart, and no kind twice within `window` seconds
+    (another kind is chosen instead), so nothing sounds like one effect on a loop."""
+    kept = []
+    swaps = {'whoosh': ['swell', 'tick', 'glitch'], 'hit': ['boom', 'subdrop', 'heartbeat'], 'swell': ['riser', 'whoosh'],
+             'glitch': ['tick', 'whoosh'], 'boom': ['subdrop', 'braam'], 'braam': ['boom', 'subdrop']}
+    for at, kind in cues:
+        big = kind in ('braam', 'boom', 'riser', 'subdrop')
+        if kept and at - kept[-1][0] < (2.0 if big else gap):
+            continue
+        recent = {k for t, k in kept if at - t < window}
+        if kind in recent:
+            options = [k for k in swaps.get(kind, []) if k not in recent]
+            if not options:
+                continue
+            kind = str(rng.choice(options))
+        kept.append((at, kind))
+    return kept
+
+
 def mix(voice, cues, moods, seed=7):
     """voice: narration track; cues: [(second, kind)]. Returns the finished mix (not yet loudness-normalised)."""
     rng = np.random.default_rng(seed)

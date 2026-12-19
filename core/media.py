@@ -58,9 +58,54 @@ def narrator():
     return _VOICE
 
 
-def speak(text, speed=1.05):
+EDGE_VOICE = os.environ.get('NARRATOR_VOICE', 'hi-IN-MadhurNeural')
+# A deeper, warmer, slightly compressed narrator: the documentary "trailer" voice.
+VOICE_COLOUR = ('highpass=f=70,bass=g=4:f=120,treble=g=1.5:f=6000,'
+                'acompressor=threshold=0.1:ratio=3:attack=5:release=150:makeup=2')
+
+
+def _edge(text, speed):
+    """Microsoft's free neural Hindi narrator: fluent, no stumbling, reads digits like 1971 correctly."""
+    import asyncio
+    import tempfile
+    import edge_tts
+    with tempfile.TemporaryDirectory() as folder:
+        mp3, wav = Path(folder) / 'v.mp3', Path(folder) / 'v.wav'
+        rate = f'{round((speed - 1) * 100):+d}%'
+        for attempt in range(3):
+            try:
+                asyncio.run(edge_tts.Communicate(text, EDGE_VOICE, rate=rate, pitch='-6Hz').save(str(mp3)))
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                time.sleep(3 * (attempt + 1))
+        run('-i', mp3, '-af', VOICE_COLOUR, '-ac', 1, '-ar', RATE, '-c:a', 'pcm_s16le', wav)
+        with wave.open(str(wav)) as handle:
+            return np.frombuffer(handle.readframes(handle.getnframes()), np.int16).astype(np.float32) / 32768
+
+
+def _kokoro(text, speed):
+    from core.hindi_numbers import spell
     pipeline, pack = narrator()
-    audio = np.concatenate([result.audio.numpy() for result in pipeline(text, voice=pack, speed=speed)])
+    return np.concatenate([result.audio.numpy() for result in pipeline(spell(text), voice=pack, speed=speed)])
+
+
+_EDGE_DOWN = False
+
+
+def speak(text, speed=1.05):
+    """Hindi narration; the Edge voice first, the open Kokoro voice if Edge is unreachable."""
+    global _EDGE_DOWN
+    audio = None
+    if not _EDGE_DOWN:
+        try:
+            audio = _edge(text, speed)
+        except Exception as error:
+            _EDGE_DOWN = True
+            print(f'Edge voice unavailable ({error!r}); using Kokoro', flush=True)
+    if audio is None or not audio.size:
+        audio = _kokoro(text, speed)
     active = np.flatnonzero(np.abs(audio) > 0.006)
     if active.size:
         audio = audio[max(0, active[0] - 300):active[-1] + 900]

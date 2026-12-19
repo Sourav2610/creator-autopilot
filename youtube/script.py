@@ -7,7 +7,7 @@ import json
 import re
 
 from core import ai
-from core.hindi_numbers import spell
+DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
 
 SYSTEM = (
     'You are the head writer of a Hindi documentary channel in the style of top Indian '
@@ -40,8 +40,6 @@ def check_beats(beats, shape):
         w_low, w_high = SHAPES[shape]['words']
         if not devanagari(narration):
             problems.append(f'Beat {n}: narration must be Hindi in Devanagari.')
-        if re.search(r'[0-9]', narration):
-            problems.append(f'Beat {n}: write numbers and years in Hindi words in narration, no digits.')
         if not w_low <= words <= w_high:
             problems.append(f'Beat {n}: narration has {words} words; use {w_low} to {w_high}.')
         big = (beat.get('big_word') or '').strip()
@@ -69,9 +67,11 @@ def check_beats(beats, shape):
 
 
 BEAT_FORMAT = (
-    'Each beat is an object: "narration" (spoken Hindi, Devanagari, numbers and years written as Hindi words), '
+    'Each beat is an object: "narration" (spoken Hindi in Devanagari, the everyday Hindustani of popular Hindi '
+    'YouTube storytellers, not bookish Sanskrit Hindi: common Urdu and English words like submarine, Navy, mission '
+    'are welcome; short punchy sentences with pauses (..., ?) for suspense; numbers and years in digits like 1971), '
     '"big_word" (the one to three most powerful Hindi words of that beat, shown huge on screen), '
-    '"line" (a short on-screen Hindi caption under 70 characters), '
+    '"line" (a short on-screen Hindi caption under 70 characters; numbers and years in digits like 1971), '
     '"visual" and "visual2" (two different detailed English descriptions of cinematic, photorealistic film stills '
     'for this beat: a wide establishing shot and a close detail such as hands, an object, eyes, feet, a document; '
     'describe scene, era, light, lens and camera angle; no text, no logos), '
@@ -130,13 +130,16 @@ def verify(text, facts):
 
 
 def repair(answer):
-    """Small slips are fixed here instead of costing another AI call: digits become Hindi words."""
+    """Small slips are fixed here instead of costing another AI call: Devanagari digits become 0-9."""
     beat_lists = [answer.get('beats') or []] + [c.get('beats') or [] for c in answer.get('chapters') or []
                                                 if isinstance(c, dict)]
     for beats in beat_lists:
         for beat in beats:
             if isinstance(beat, dict) and beat.get('narration'):
-                beat['narration'] = spell(beat['narration'])
+                beat['narration'] = beat['narration'].translate(DIGITS)
+            for key in ('line', 'big_word'):
+                if isinstance(beat, dict) and isinstance(beat.get(key), str):
+                    beat[key] = beat[key].translate(DIGITS)
     return answer
 
 

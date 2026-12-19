@@ -382,11 +382,13 @@ def assemble(work, beats, output, vertical=True, brand='', speed=1.05, log=print
                                          brand, show_big=(i == 0), fade_line=(i == 0))
                 shots.append(shot(work, len(shots), picture, (edges[i + 1] - edges[i]) / FPS, vertical, mood, framing,
                                   move, cut, text, depth=depth_for(picture), seed=int(rng.integers(1 << 30))))
-                cues.append((cursor + edges[i] / FPS, SFX_FOR_TRANSITION.get(cut, 'whoosh')))
+                if cut != 'cut':  # plain cuts stay silent; only whips, flashes and dips get a sound
+                    cues.append((cursor + edges[i] / FPS, SFX_FOR_TRANSITION.get(cut, 'whoosh')))
         cursor += frames / FPS
         if b % 5 == 4:
             log(f'Rendered {b + 1}/{len(beats)} beats ({len(shots)} shots)')
     narration = np.concatenate(voice)
+    cues = sound.space_out(sorted(cues), rng)
     audio = work / 'mix.wav'
     media.write_wav(sound.mix(narration, cues, moods, seed), audio)
     listing = work / 'shots.txt'

@@ -4,3 +4,4 @@ espeakng-loader
 transformers<5
 pillow
 opencv-python-headless
+edge-tts==7.4.2
