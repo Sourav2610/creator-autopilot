@@ -229,7 +229,7 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
             index += 1
             if (provider, model) in _DEAD:
                 continue
-            for attempt in range(2):
+            for attempt in range(5 if provider == 'ollama' else 2):  # the local model costs only time
                 text_prompt = prompt + (f'\n\nYour previous answer was rejected. Fix these problems:\n{feedback}'
                                         if feedback else '')
                 try:
