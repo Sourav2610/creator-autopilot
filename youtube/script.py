@@ -3,6 +3,7 @@
 Shorts are written in one call. Long films are written as an outline and then one call
 per chapter, so a 10-25 minute script never depends on one huge answer.
 """
+import json
 import re
 
 from core import ai
@@ -69,6 +70,68 @@ BEAT_FORMAT = (
     '"sfx" (one of whoosh, impact, riser, heartbeat, none).'
 )
 
+def search_plan(topic):
+    """Search phrases only (no facts): English and Hindi queries plus words a relevant page must contain."""
+    return ai.ask(
+        f'Topic for a factual documentary: {topic}\n'
+        'Give web search phrases to find reliable sources about exactly this case/event. '
+        'Return JSON {"en": two or three English queries, "hi": one or two Hindi queries, '
+        '"keys": three to six distinctive words (English and Devanagari) that any relevant article must contain}. '
+        'Do not state any facts.', json_mode=True,
+        check=lambda a: [] if a.get('en') and a.get('keys') else ['Give en queries and keys.'])
+
+
+def fact_sheet(topic, material):
+    """Everything the script may say, each item tied to a numbered source. Nothing from memory."""
+    def check(answer):
+        facts = answer.get('facts') or []
+        problems = []
+        if len(facts) < 6:
+            problems.append('List at least six facts, each with its source number, only from the material.')
+        if any(not re.fullmatch(r'S\d+(,\s*S\d+)*', str(f.get('source', ''))) for f in facts):
+            problems.append('Every fact needs "source" like "S2" or "S1, S3".')
+        return problems
+    return ai.ask(
+        f'Topic: {topic}\nFrom the numbered sources below ONLY (never from your own memory), build a fact sheet. '
+        'Return JSON {"people": [{"name": exact name as written in the source, "name_hi": same name in Devanagari, '
+        '"role": who they are, "source": "S1"}], "places": [{"name", "name_hi", "source"}], '
+        '"dates": [{"when", "what", "source"}], "facts": [{"fact": one English sentence, "source": "S1, S2"}], '
+        '"disputed": [claims the sources call alleged, claimed or unproven], '
+        '"enough": true if the sources really describe this topic, else false}. '
+        'If sources disagree on a name or date, list both in disputed and use the one most sources give.\n\n'
+        f'<sources>\n{material[:28000]}\n</sources>', json_mode=True, check=check)
+
+
+def verify(text, facts):
+    """Problems in a script: names, places, dates, numbers or claims that the fact sheet does not support."""
+    result = ai.ask(
+        'You are a strict fact checker for a documentary. Compare the Hindi narration with the fact sheet. '
+        'List every person name, place, date, number, quote or claim in the narration that the fact sheet does '
+        'NOT support, or that contradicts it (for example a different name for the same person). '
+        'Dramatic wording, questions and suspense are fine; disputed claims are fine only when narrated as claims. '
+        'Return JSON {"problems": [short English descriptions, empty if everything is supported]}.\n\n'
+        f'<fact_sheet>\n{json.dumps(facts, ensure_ascii=False)[:12000]}\n</fact_sheet>\n'
+        f'<narration>\n{text[:12000]}\n</narration>', json_mode=True,
+        check=lambda a: [] if isinstance(a.get('problems'), list) else ['Return {"problems": [...]}.'])
+    return [str(p) for p in result['problems']][:8]
+
+
+def checked(beat_check, facts):
+    """Wrap a structure check so that a script is also rejected when it says anything unsupported."""
+    def check(answer):
+        problems = beat_check(answer)
+        if problems or not facts:
+            return problems
+        narration = ' '.join(b.get('narration', '') + ' | ' + b.get('line', '') for b in answer.get('beats') or [])
+        return [f'Fact check: {p}. Use only the fact sheet; fix or drop it.' for p in verify(narration, facts)]
+    return check
+
+
+def fact_block(facts):
+    return ('Fact sheet (the ONLY facts you may state; use names exactly as listed, never invent a name, date '
+            'or number; narrate disputed items as claims):\n' + json.dumps(facts, ensure_ascii=False)[:9000])
+
+
 STYLE = (
     'Style: open with a shocking moment or question, tell it like a thriller in short spoken sentences, '
     'present tense where natural, build tension, reveal one new fact per beat, end on suspense. '
@@ -77,11 +140,11 @@ STYLE = (
 )
 
 
-def short(topic, material, part=1, parts=3, previous=''):
+def short(topic, material, part=1, parts=3, previous='', facts=None, full_film=''):
     if parts > 1:
         role = {1: 'Part 1 sets up the mystery and ends on a cliffhanger.',
                 2: 'Part 2 deepens the story with new evidence and ends on a bigger cliffhanger.',
-                3: 'Part 3 reaches the climax and tells viewers the full film is on the channel.'}.get(part, '')
+                3: 'Part 3 reaches the climax and leaves one question open for the full film.'}.get(part, '')
         series = f'This is part {part} of {parts} of a suspense series. {role} Story so far: {previous or "none"}.'
     else:
         series = 'This is a single Short that ends with a strong final line.'
@@ -91,18 +154,18 @@ def short(topic, material, part=1, parts=3, previous=''):
         f'"description": two or three Hindi lines, "tags": up to 12 short tags, '
         f'"summary": one English sentence on what this part covered, "beats": 7 or 8 beats}}.\n{BEAT_FORMAT}\n'
         f'Each narration is ONE punchy spoken sentence of 10 to 18 words; the whole Short is 85 to 125 words.\n\n'
-        f'<material>\n{material[:16000]}\n</material>'
+        f'{fact_block(facts) if facts else ""}\n\n<material>\n{material[:12000]}\n</material>'
     )
 
-    def check(answer):
+    def shape(answer):
         problems = check_beats(answer.get('beats') or [], 'short')
         if not answer.get('title') or len(answer['title']) > 95:
             problems.append('Give a title under 90 characters.')
         return problems
-    return ai.ask(prompt, SYSTEM, json_mode=True, check=check)
+    return ai.ask(prompt, SYSTEM, json_mode=True, check=checked(shape, facts))
 
 
-def long_film(topic, material, kind='long', previous=''):
+def long_film(topic, material, kind='long', previous='', facts=None):
     chapters = LONG_CHAPTERS[kind]
     minutes = '10 to 15' if kind == 'long' else '20 to 25'
     outline = ai.ask(
@@ -111,7 +174,8 @@ def long_film(topic, material, kind='long', previous=''):
         f'Return JSON: {{"title": Hindi or Hinglish title under 90 characters, "description": four Hindi lines, '
         f'"tags": up to 15 tags, "chapters": exactly {chapters} objects with "heading" (Hindi) and "covers" '
         f'(English, what facts this chapter tells)}}. Chapter one opens on the most dramatic moment; '
-        f'the last chapter resolves the story and closes the open questions.\n\n<material>\n{material[:20000]}\n</material>',
+        f'the last chapter resolves the story and closes the open questions.\n\n'
+        f'{fact_block(facts) if facts else ""}\n\n<material>\n{material[:16000]}\n</material>',
         SYSTEM, json_mode=True,
         check=lambda a: [] if len(a.get('chapters') or []) == chapters and a.get('title') else
         [f'Return exactly {chapters} chapters and a title.'])
@@ -124,8 +188,9 @@ def long_film(topic, material, kind='long', previous=''):
             f'"{chapter["heading"]}". It covers: {chapter["covers"]}\n'
             f'Already told (do not repeat): {" | ".join(told[-4:]) or "nothing yet"}\n{STYLE}\n'
             f'Return JSON: {{"beats": 7 to 9 beats}}. {BEAT_FORMAT}\n'
-            f'Each narration is two full spoken sentences, 26 to 38 words (count them); the chapter totals 210 to 300 words.\n\n<material>\n{material[:16000]}\n</material>',
-            SYSTEM, json_mode=True, check=lambda a: check_beats(a.get('beats') or [], 'chapter'))
+            f'Each narration is two full spoken sentences, 26 to 38 words (count them); the chapter totals 210 to 300 words.\n\n'
+            f'{fact_block(facts) if facts else ""}\n\n<material>\n{material[:12000]}\n</material>',
+            SYSTEM, json_mode=True, check=checked(lambda a: check_beats(a.get('beats') or [], 'chapter'), facts))
         film['chapters'].append({'heading': chapter['heading'], 'beats': written['beats']})
         told.append(chapter['covers'])
     return film

@@ -213,3 +213,13 @@ test('a locked Instagram photo is not retried', async () => {
   await jobReportCall(env, {job: 'ig-l', status: 'failed', message: 'Locked: this photo does not use the owner face'});
   assert.equal(calls.filter(c => c.url.includes('publish.yml')).length, 0);
 });
+
+test('/banao keeps source links apart from the topic', async () => {
+  const env = fakeEnv();
+  const calls = capture();
+  await tgUpdate(env, msg('/banao Sumitra punarjanm case https://example.org/a https://example.org/b'));
+  const dispatch = calls.find(c => c.url.includes('youtube.yml'));
+  const payload = JSON.parse(dispatch.body.inputs.payload);
+  assert.equal(payload.topic.includes('http'), false);
+  assert.deepEqual(payload.sources, ['https://example.org/a', 'https://example.org/b']);
+});

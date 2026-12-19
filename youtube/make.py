@@ -68,6 +68,28 @@ def previous_parts(job):
     return {}, ''
 
 
+DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+DAYS_HI = ['सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार', 'रविवार']
+
+
+def full_film_slot(job):
+    """When this story's full film goes live (same week, from the schedule): Hindi and English labels."""
+    if not job.get('story'):
+        return None
+    date = dt.date.fromisoformat(job.get('date') or dt.date.today().isoformat())
+    monday = date - dt.timedelta(days=date.weekday())
+    for index, day in enumerate(DAYS):
+        for slot in SETTINGS['youtube']['week'].get(day, []):
+            if slot['kind'] != 'short' and slot.get('story') == job['story']:
+                when = monday + dt.timedelta(days=index)
+                hour, minute = map(int, slot['time'].split(':'))
+                part = 'सुबह' if hour < 12 else 'दोपहर' if hour < 16 else 'शाम' if hour < 19 else 'रात'
+                clock = f'{hour % 12 or 12}' + (f':{minute:02d}' if minute else '')
+                return {'hi': f'{DAYS_HI[index]} {part} {clock} बजे',
+                        'en': f'{when.strftime("%A %d %b")}, {slot["time"]} IST'}
+    return None
+
+
 def pictures(beats, folder, vertical):
     folder.mkdir(parents=True, exist_ok=True)
     used = {}
@@ -101,10 +123,17 @@ def make(job):
     job['topic'] = topic
     log(f'{job["id"]}: {kind} on "{topic}"')
     worker_api.report(job['id'], 'progress', f'Research: {topic}', topic=topic)
-    found = research.collect(topic)
-    if len(found['material']) < 800:
-        found['material'] += '\n' + ai.ask(f'Write 400 words of accurate, well-known background facts (English) about: {topic}. '
-                                            'Only widely documented facts; say "reportedly" for disputed points.')
+    plan = script.search_plan(topic)
+    found = research.collect(topic, plan, plan.get('keys'), extra_urls=job.get('sources'))
+    log(f'Sources found: {len(found["sources"])}')
+    facts = script.fact_sheet(topic, found['material']) if found['sources'] else {'enough': False}
+    if not facts.get('enough') or len(found['sources']) < 2:
+        raise RuntimeError(f'Not enough reliable sources for "{topic}" ({len(found["sources"])} found). '
+                           'Nothing was invented; send source links with /banao or pick another topic.')
+    names = ', '.join(p.get('name', '') for p in facts.get('people', [])[:6])
+    log(f'Fact sheet: {len(facts.get("facts", []))} facts; people: {names}')
+    worker_api.report(job['id'], 'progress', f'{len(found["sources"])} sources, {len(facts["facts"])} facts. '
+                      f'Log: {names}', topic=topic)
     try:
         learned = worker_api.memory_get('learnings') or {}
         if learned.get('rules'):
@@ -118,14 +147,20 @@ def make(job):
 
     if kind == 'short':
         parts = 3 if job.get('story') else 1
-        written = script.short(topic, found['material'], int(job.get('part', 1)), parts, previous)
+        written = script.short(topic, found['material'], int(job.get('part', 1)), parts, previous, facts)
         beats = written['beats']
-        if parts > 1 and int(job.get('part', 1)) < parts:
-            beats.append({'narration': '', 'big_word': f'भाग {int(job["part"]) + 1} कल…', 'line': '', 'card': True,
+        full = full_film_slot(job)
+        part = int(job.get('part', 1))
+        if parts > 1 and part < parts:
+            beats.append({'narration': '', 'big_word': f'भाग {part + 1} कल…',
+                          'line': f'पूरी कहानी: {full["hi"]}' if full else '', 'card': True,
+                          'visual': beats[-1]['visual'], 'sfx': 'whoosh'})
+        elif full:
+            beats.append({'narration': '', 'big_word': 'पूरी कहानी', 'line': full['hi'], 'card': True,
                           'visual': beats[-1]['visual'], 'sfx': 'whoosh'})
         title, description, tags = written['title'], written['description'], written.get('tags', [])
     else:
-        film = script.long_film(topic, found['material'], kind, previous)
+        film = script.long_film(topic, found['material'], kind, previous, facts)
         beats = []
         for number, chapter in enumerate(film['chapters'], 1):
             beats.append({'narration': '', 'big_word': chapter['heading'][:40], 'line': f'अध्याय {number}',
@@ -146,11 +181,19 @@ def make(job):
         thumbnail(next(b['picture'] for b in beats if not b.get('card')), title, OUT / 'thumbnail.jpg')
 
     hashtags = ' '.join('#' + t.replace(' ', '') for t in (tags[:3] if vertical else []))
-    full_description = (f'{description}\n\n{SETTINGS["youtube"]["series_name"]} | {SETTINGS["youtube"]["channel_name"]}\n'
-                        + ('Sources:\n' + '\n'.join(found['sources']) + '\n' if found['sources'] else '')
-                        + 'Visuals are AI-generated illustrations; narration voice is synthetic.\n'
-                        + (f'\n#Shorts {hashtags}' if vertical else ''))
+    full = full_film_slot(job) if vertical else None
+    source_list = '\n'.join(f'{n}. {s["title"][:90]}\n   {s["url"]}' for n, s in enumerate(found['sources'], 1))
+    full_description = (
+        f'{description}\n\n'
+        + (f'🎬 Poori kahani (full video): {full["en"]} — isi channel par.\n\n' if full else '')
+        + f'{SETTINGS["youtube"]["series_name"]} | {SETTINGS["youtube"]["channel_name"]}\n\n'
+        + f'📚 Sources (is video ki har baat inhi public sources par aadharit hai):\n{source_list}\n\n'
+        + 'Kahani kehne ka andaaz hamara hai; tathya upar diye sources se liye gaye hain. Jo baatein sources mein '
+          'daave ya aarop ke roop mein hain, unhe daave ki tarah hi bataya gaya hai. Visuals AI se bane '
+          'illustrations hain, asli tasveerein nahi; aawaz synthetic hai.\n'
+        + (f'\n#Shorts {hashtags}' if vertical else ''))
     meta = {'title': title[:100], 'description': full_description[:4900], 'tags': tags[:15],
+            'sources': found['sources'], 'facts': facts,
             'vertical': vertical, 'seconds': round(seconds, 1), 'images': sources,
             'summary': written.get('summary', '') if kind == 'short' else ''}
     (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -162,9 +205,14 @@ def make(job):
         worker_api.memory_put(f'story:{key}', saved)
 
     minutes = f'{int(seconds // 60)}:{int(seconds % 60):02d}'
-    caption = f'▶️ {kind.upper()} preview ({minutes})\n{title}\nVersion {job.get("attempt", 1)} | ID {job["id"]}'
+    caption = (f'▶️ {kind.upper()} preview ({minutes}) — exactly what goes on YouTube\n{title}\n'
+               f'Version {job.get("attempt", 1)} | ID {job["id"]}')
+    people = ', '.join(f'{p.get("name_hi") or p.get("name")} ({p.get("role", "")[:40]})' for p in facts.get('people', [])[:8])
+    check_note = (f'🔎 Fact check: {title}\nLog (sources ke mutabik): {people or "—"}\n\n'
+                  f'Sources ({len(found["sources"])}):\n' + '\n'.join(f'{n}. {s["url"]}' for n, s in enumerate(found['sources'], 1)))
     try:
         telegram.video(media.fit_for_telegram(video, OUT / 'preview.mp4'), caption)
+        telegram.message(check_note[:4000])
         if not vertical:
             telegram.photo(OUT / 'thumbnail.jpg', 'Thumbnail')
     except Exception as error:

@@ -1,5 +1,3 @@
 [
-  {"workflow": "youtube.yml", "id": "yt-sample-2", "platform": "youtube", "kind": "short", "topic": "Sumitra punarjanm case", "source": "telegram", "attempt": 1, "round": 5},
-  {"workflow": "instagram.yml", "id": "ig-sample-reel-1", "platform": "instagram", "kind": "reel", "topic": "intezaar aur khamoshi", "source": "telegram", "attempt": 1, "round": 5},
-  {"workflow": "instagram.yml", "id": "ig-sample-photo-1", "platform": "instagram", "kind": "photo", "theme": "thar", "source": "telegram", "attempt": 1, "round": 5}
+  {"workflow": "youtube.yml", "id": "yt-sample-3", "platform": "youtube", "kind": "short", "topic": "Sumitra punarjanm case", "story": "A", "part": 1, "date": "2026-12-14", "source": "telegram", "attempt": 1, "round": 1}
 ]

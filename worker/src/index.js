@@ -102,7 +102,7 @@ async function startJob(env, job, workflow) {
 // ---------- Telegram ----------
 const HELP = [
   'Commands:',
-  '/banao <topic> — YouTube Short banake turant post',
+  '/banao <topic> — YouTube Short banake turant post (saath mein source links bhi de sakte ho)',
   '/banao long <topic> @kal 20:30 — long video, time pe post',
   '/banao doc <topic> — 20-25 min documentary',
   '/banao photo <theme> — Instagram photo',
@@ -151,7 +151,9 @@ async function onMessage(env, message) {
   }
   if (/^\/connect\s+youtube/i.test(text)) return say(env, await connectLink(env, env.PUBLIC_ORIGIN));
   if (/^\/(banao|make)/i.test(text)) {
-    const request = parseMake(text, now, offset);
+    const links = text.match(/https?:\/\/\S+/g) || [];
+    const request = parseMake(text.replace(/https?:\/\/\S+/g, ' ').replace(/\s+/g, ' ').trim(), now, offset);
+    if (request && links.length) request.sources = links.slice(0, 8);
     if (!request) return say(env, `Topic samajh nahi aaya.\n\n${HELP}`);
     const job = {id: `${request.platform === 'youtube' ? 'yt' : 'ig'}-req-${Date.now()}`, ...request,
       source: 'telegram', sensitive: request.platform === 'youtube' && isSensitive(request.topic, settings)};

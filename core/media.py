@@ -300,6 +300,9 @@ def clip(work, index, picture, seconds, big, line, vertical=True, brand='', card
         filters.append('boxblur=8:2')
         filters += lines_at(big_lines, size, h / 2, f"fontcolor={accent}:borderw=4:bordercolor=black@0.7:"
                             f"alpha='min(1,t/0.35)'", 'big')
+        if line_lines and line_lines[0]:
+            filters += lines_at(line_lines, line_size, h * 0.62, "fontcolor=white:borderw=3:bordercolor=black@0.8:"
+                                "alpha='if(lt(t,0.3),0,min(1,(t-0.3)/0.3))'", 'line')
     else:
         filters += lines_at(big_lines, big_size, h * (0.27 if vertical else 0.2),
                             f"fontcolor={accent}:borderw=5:bordercolor=black@0.75:shadowcolor=black@0.6:"
