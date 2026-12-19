@@ -201,14 +201,41 @@ def overlaps(lines, examples, n=4):
     return False
 
 
-def write_shayari(topic, brief=''):
-    examples = reference_style()
-    mode = SHAYARI.get('source')
-    if mode == 'credited_reference' and not examples:
-        log('No readable reference profiles yet: using a public-domain classic instead')
-        mode = 'classic_public_domain'
+# Poets whose work is public domain in India (copyright ends 60 years after the poet's death).
+PUBLIC_DOMAIN_POETS = {
+    'ग़ालिब': 'Mirza Ghalib', 'गालिब': 'Mirza Ghalib', 'ghalib': 'Mirza Ghalib',
+    'मीर': 'Mir Taqi Mir', 'mir taqi': 'Mir Taqi Mir', 'मोमिन': 'Momin Khan Momin', 'momin': 'Momin Khan Momin',
+    'ज़ौक़': 'Sheikh Ibrahim Zauq', 'zauq': 'Sheikh Ibrahim Zauq', 'दाग़': 'Daagh Dehlvi', 'दाग': 'Daagh Dehlvi',
+    'daagh': 'Daagh Dehlvi', 'dagh': 'Daagh Dehlvi', 'इक़बाल': 'Allama Iqbal', 'इकबाल': 'Allama Iqbal',
+    'iqbal': 'Allama Iqbal', 'कबीर': 'Kabir', 'kabir': 'Kabir', 'अकबर इलाहाबादी': 'Akbar Allahabadi',
+    'akbar allahabadi': 'Akbar Allahabadi', 'हसरत मोहानी': 'Hasrat Mohani', 'hasrat mohani': 'Hasrat Mohani',
+    'फ़ानी': 'Fani Badayuni', 'fani': 'Fani Badayuni', 'जिगर': 'Jigar Moradabadi', 'jigar': 'Jigar Moradabadi',
+    'मजाज़': 'Asrar-ul-Haq Majaz', 'majaz': 'Asrar-ul-Haq Majaz', 'बहादुर शाह ज़फ़र': 'Bahadur Shah Zafar',
+    'zafar': 'Bahadur Shah Zafar', 'नज़ीर अकबराबादी': 'Nazeer Akbarabadi', 'nazeer': 'Nazeer Akbarabadi',
+}
+
+
+def public_domain_poet(name):
+    low = str(name or '').lower()
+    return next((full for key, full in PUBLIC_DOMAIN_POETS.items() if key in low), '')
+
+
+def pick_mode(job_id=''):
+    """Copyright-free only: a public-domain classic or an original in the reference style, alternating."""
+    mode = SHAYARI.get('source', 'classic_and_original')
+    if mode in ('classic_public_domain', 'original'):
+        return mode
+    # 'classic_and_original' (and the retired 'credited_reference', which copied living poets): alternate daily.
+    day = int(time.strftime('%j'))
+    return 'classic_public_domain' if (day + len(job_id)) % 2 == 0 else 'original'
+
+
+def write_shayari(topic, brief='', job_id=''):
+    examples = reference_style()  # read only to learn tone, meter and pattern; never copied
+    mode = pick_mode(job_id)
+    log(f'Shayari mode: {mode}')
     classic = mode == 'classic_public_domain'
-    credited = mode == 'credited_reference'
+    credited = False  # copying living poets' posts is off: copyright-free policy
     used = used_lines()
 
     def check(answer):
@@ -221,17 +248,18 @@ def write_shayari(topic, brief=''):
             if not source or any(_plain(line) not in _plain(source) for line in lines):
                 problems.append('Copy the lines exactly from one numbered reference post and give its number in "from".')
             return problems
-        if not 4 <= len(lines) <= 6:
-            problems.append('Write four to six lines.')
+        if not (2 if classic else 4) <= len(lines) <= 6:
+            problems.append('Write four to six lines.' if not classic else 'Give two to six lines.')
         for n, line in enumerate(lines, 1):
             if not media_devanagari(line) or not 3 <= len(line.split()) <= 11:
                 problems.append(f'Line {n} must be Devanagari with three to eleven words.')
             if any(word in line for word in FILLERS):
                 problems.append(f'Line {n}: no audience words (irshad, wah, taaliyan), only the poem.')
-        if examples and not classic and not credited and overlaps(lines, examples):
+        if examples and not classic and overlaps(lines, examples):
             problems.append('Some words repeat a reference poem. Write completely new lines in that style.')
-        if classic and not answer.get('poet'):
-            problems.append('Name the poet.')
+        if classic and not public_domain_poet(answer.get('poet')):
+            problems.append('Only a poet who died before 1960 (Ghalib, Mir, Momin, Zauq, Daagh, Iqbal, Kabir, Akbar '
+                            'Allahabadi, Hasrat Mohani, Fani, Jigar, Majaz, Zafar, Nazeer): name him in "poet".')
         return problems
 
     style = ''
@@ -245,9 +273,11 @@ def write_shayari(topic, brief=''):
                 'exactly as written (only drop hashtags/emojis), put the post number in "from", and the poet\'s name in '
                 '"poet" if the post names one, else "".')
     elif classic:
-        task = (f'Choose a real sher or short ghazal excerpt (four to six lines) on: {topic}, by a poet who died before '
-                '1960 so the text is public domain in India (Ghalib, Mir Taqi Mir, Momin, Zauq, Dagh, Iqbal, Kabir). '
-                'Quote it exactly in Devanagari and add "poet".')
+        task = (f'Choose a famous, well-known sher or short ghazal excerpt (two to six lines) on: {topic}, by a poet '
+                'who died before 1960 so the text is public domain in India (Ghalib, Mir Taqi Mir, Momin, Zauq, Daagh, '
+                'Iqbal, Kabir, Akbar Allahabadi, Hasrat Mohani, Fani, Jigar, Majaz, Bahadur Shah Zafar, Nazeer). '
+                'Quote it word for word exactly as the poet wrote it, in Devanagari; if you are not sure of the exact '
+                'words, choose a sher you know exactly. Add "poet".')
     else:
         task = (f'Write a completely ORIGINAL Hindi-Urdu shayari (four to six lines, Devanagari) on: {topic}. '
                 'It must not copy or paraphrase any existing poet. Simple everyday words, strong imagery, '
@@ -278,7 +308,11 @@ def pad(seconds, mood):
 
 def reel(job):
     topic = job.get('topic') or 'adhoori mohabbat'
-    poem = write_shayari(topic, ' '.join(filter(None, [job.get('brief', ''), worker_api.guidance()])))
+    poem = write_shayari(topic, ' '.join(filter(None, [job.get('brief', ''), worker_api.guidance()])), job.get('id', ''))
+    if public_domain_poet(poem.get('poet')):
+        poem['poet'] = public_domain_poet(poem['poet'])
+    else:
+        poem['poet'] = ''  # original: no credit line
     lines = poem['lines']
     if isinstance(lines, str):  # some models answer with one block of text instead of a list
         lines = [line.strip() for line in re.split(r'[\n।|]+', lines) if line.strip()]

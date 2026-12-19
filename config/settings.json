@@ -135,10 +135,11 @@
       "ride"
     ],
     "shayari": {
-      "source": "credited_reference",
+      "source": "classic_and_original",
       "reference_profiles": [],
       "repeat_first_line": true,
-      "speed": 0.82
+      "speed": 0.82,
+      "voice_mode": "convert"
     },
     "meta_app_id": "2329222297930205",
     "meta_config_id": "1642617574311243",
@@ -203,5 +204,6 @@
   },
   "storage": {
     "delete_after_hours": 24
-  }
+  },
+  "copyright_policy": "Copyright-free always on YouTube and Instagram: only our own generated visuals, synthesised music, public-domain or original text. Anything else is never created."
 }
