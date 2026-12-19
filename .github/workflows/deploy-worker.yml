@@ -44,6 +44,8 @@ jobs:
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
           WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
           DISPATCH_TOKEN: ${{ secrets.DISPATCH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
         run: |
           python3 - > secrets.json <<'PY'
           import json, os
@@ -53,6 +55,9 @@ jobs:
           missing = [name for name, value in values.items() if not value]
           if missing:
               raise SystemExit('Missing secrets: ' + ', '.join(missing))
+          for optional in ('YT_CLIENT_ID', 'YT_CLIENT_SECRET'):
+              if os.environ.get(optional, '').strip():
+                  values[optional] = os.environ[optional].strip()
           print(json.dumps(values))
           PY
           npx --yes wrangler@4 secret bulk secrets.json

@@ -1,0 +1,91 @@
+"""Upload a finished video to YouTube, set its thumbnail and report the link.
+
+The refresh token comes from the Worker (saved by /connect youtube) or, as a fallback,
+from the YT_REFRESH_TOKEN secret. Google refreshes access tokens on every run, so there is
+nothing to renew by hand while the OAuth app is in production status.
+"""
+import json
+import os
+from pathlib import Path
+import sys
+import time
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+from core import worker_api
+
+IN = Path(os.environ.get('IN_DIR', 'in'))
+
+
+def access_token():
+    saved = {}
+    try:
+        saved = worker_api.memory_get('google') or {}
+    except Exception as error:
+        print(f'Worker token lookup failed: {error}')
+    refresh = saved.get('refresh_token') or os.environ.get('YT_REFRESH_TOKEN', '').strip()
+    if not refresh:
+        raise SystemExit('YouTube is not connected yet: send /connect youtube to the bot.')
+    body = urlencode({'client_id': os.environ['YT_CLIENT_ID'].strip(), 'client_secret': os.environ['YT_CLIENT_SECRET'].strip(),
+                      'refresh_token': refresh, 'grant_type': 'refresh_token'}).encode()
+    with urlopen(Request('https://oauth2.googleapis.com/token', data=body), timeout=30) as response:
+        return json.load(response)['access_token']
+
+
+def upload(video, meta, token, privacy='public'):
+    body = json.dumps({
+        'snippet': {'title': meta['title'][:100], 'description': meta['description'][:4900],
+                    'tags': meta.get('tags', [])[:15], 'categoryId': '27', 'defaultLanguage': 'hi',
+                    'defaultAudioLanguage': 'hi'},
+        'status': {'privacyStatus': privacy, 'selfDeclaredMadeForKids': False, 'containsSyntheticMedia': True},
+    }).encode()
+    size = video.stat().st_size
+    request = Request('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
+                      data=body, headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json',
+                                          'X-Upload-Content-Type': 'video/mp4', 'X-Upload-Content-Length': str(size)})
+    with urlopen(request, timeout=60) as response:
+        location = response.headers['Location']
+    for attempt in range(4):
+        try:
+            with video.open('rb') as handle:
+                put = Request(location, data=handle, method='PUT', headers={
+                    'Authorization': f'Bearer {token}', 'Content-Type': 'video/mp4', 'Content-Length': str(size)})
+                with urlopen(put, timeout=1800) as response:
+                    return json.load(response)['id']
+        except HTTPError as error:
+            if error.code < 500 or attempt == 3:
+                raise
+            time.sleep(20 * (attempt + 1))
+
+
+def set_thumbnail(video_id, picture, token):
+    request = Request(f'https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={video_id}',
+                      data=picture.read_bytes(), method='POST',
+                      headers={'Authorization': f'Bearer {token}', 'Content-Type': 'image/jpeg'})
+    try:
+        with urlopen(request, timeout=120):
+            return True
+    except HTTPError as error:  # custom thumbnails need a verified channel; the video stays fine without one
+        print(f'Thumbnail not set ({error.code}): {error.read()[:300]!r}')
+        return False
+
+
+def main():
+    job = os.environ['JOB']
+    try:
+        meta = json.loads((IN / 'meta.json').read_text(encoding='utf-8'))
+        token = access_token()
+        video_id = upload(IN / 'video.mp4', meta, token)
+        if (IN / 'thumbnail.jpg').exists():
+            set_thumbnail(video_id, IN / 'thumbnail.jpg', token)
+        url = f'https://youtu.be/{video_id}' if not meta.get('vertical') else f'https://youtube.com/shorts/{video_id}'
+        print(url)
+        worker_api.report(job, 'published', url, url=url, video_id=video_id)
+    except BaseException as error:
+        worker_api.report(job, 'failed', f'Upload: {type(error).__name__}: {error}'[:500])
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    main()

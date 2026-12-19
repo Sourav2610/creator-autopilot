@@ -1,0 +1,46 @@
+name: Publish
+run-name: 'Publish ${{ inputs.job }}'
+on:
+  workflow_dispatch:
+    inputs:
+      job: {description: Job id from the Worker, required: true, type: string}
+      payload: {description: Job JSON, required: false, type: string, default: '{}'}
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: publish-${{ inputs.job }}
+  cancel-in-progress: false
+jobs:
+  youtube:
+    if: fromJSON(inputs.payload).platform == 'youtube'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the finished video
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ fromJSON(inputs.payload).artifact }}
+          run-id: ${{ fromJSON(inputs.payload).run_id }}
+          github-token: ${{ github.token }}
+          path: in
+      - name: Upload to YouTube
+        env:
+          JOB: ${{ inputs.job }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python -m youtube.publish
+      - name: Delete the cloud copy (the video now lives on YouTube)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ fromJSON(inputs.payload).artifact }}
+          RUN: ${{ fromJSON(inputs.payload).run_id }}
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" --jq ".artifacts[] | select(.name == \"$NAME\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" && echo "Deleted artifact $id"
+          done

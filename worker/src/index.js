@@ -110,6 +110,7 @@ const HELP = [
   '/status — aaj-kal ka plan aur jobs',
   '/autopilot on | off — roz ka schedule chalu/band',
   '/test — poora cloud loop test',
+  '/connect youtube — YouTube channel jodo (ek baar)',
 ].join('\n');
 
 async function onMessage(env, message) {
@@ -138,6 +139,7 @@ async function onMessage(env, message) {
       .map(job => `• ${job.id}: ${job.status}${job.topic ? ` — ${job.topic.slice(0, 40)}` : ''}`).join('\n');
     return say(env, `Autopilot: ${state.autopilot ? 'ON' : 'OFF'}\n\nYouTube plan:\n${plan || '—'}\n\nHaal ki jobs:\n${jobs || '—'}`);
   }
+  if (/^\/connect\s+youtube/i.test(text)) return say(env, await connectLink(env, env.PUBLIC_ORIGIN));
   if (/^\/(banao|make)/i.test(text)) {
     const request = parseMake(text, now, offset);
     if (!request) return say(env, `Topic samajh nahi aaya.\n\n${HELP}`);
@@ -185,6 +187,7 @@ async function onButton(env, callback) {
 }
 
 async function telegram(request, env) {
+  env.PUBLIC_ORIGIN = new URL(request.url).origin;
   if (!same(request.headers.get('X-Telegram-Bot-Api-Secret-Token'), env.TELEGRAM_WEBHOOK_SECRET)) {
     return new Response(null, {status: 403});
   }
@@ -279,6 +282,45 @@ async function media(request, env, url) {
   return new Response(null, {status: 405});
 }
 
+// ---------- YouTube connection (Google OAuth, one tap from Telegram) ----------
+const GOOGLE_SCOPES = [
+  'https://www.googleapis.com/auth/youtube.upload',
+  'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/yt-analytics.readonly',
+].join(' ');
+
+async function connectLink(env, origin) {
+  if (!env.YT_CLIENT_ID || !env.YT_CLIENT_SECRET) {
+    return 'Pehle GitHub secrets YT_CLIENT_ID aur YT_CLIENT_SECRET daalo (SETUP.md step 9), phir /connect youtube.';
+  }
+  const state = crypto.randomUUID();
+  await env.STATE.put(`oauth:${state}`, '1', {expirationTtl: 900});
+  const query = new URLSearchParams({client_id: env.YT_CLIENT_ID, redirect_uri: `${origin}/oauth/google`,
+    response_type: 'code', scope: GOOGLE_SCOPES, access_type: 'offline', prompt: 'consent', state});
+  return `YouTube jodne ke liye ye link 15 minute mein kholo aur "Sourav Mahadev" channel chuno:\nhttps://accounts.google.com/o/oauth2/v2/auth?${query}`;
+}
+
+async function googleCallback(env, url) {
+  const state = url.searchParams.get('state') || '';
+  if (!state || !(await env.STATE.get(`oauth:${state}`))) return new Response('Link expired. Telegram mein /connect youtube dobara bhejo.', {status: 400});
+  await env.STATE.delete(`oauth:${state}`);
+  const response = await fetch('https://oauth2.googleapis.com/token', {method: 'POST', body: new URLSearchParams({
+    code: url.searchParams.get('code') || '', client_id: env.YT_CLIENT_ID, client_secret: env.YT_CLIENT_SECRET,
+    redirect_uri: `${url.origin}/oauth/google`, grant_type: 'authorization_code'})});
+  const token = await response.json().catch(() => ({}));
+  if (!token.refresh_token) {
+    await say(env, `❌ YouTube connect nahi hua: ${token.error_description || token.error || response.status}`);
+    return new Response('Connect failed. Telegram dekho.', {status: 400});
+  }
+  const channel = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', {
+    headers: {Authorization: `Bearer ${token.access_token}`}}).then(r => r.json()).catch(() => ({}));
+  const item = channel.items?.[0];
+  await env.STATE.put('memory:google', JSON.stringify({refresh_token: token.refresh_token, scope: token.scope,
+    channel_id: item?.id || '', channel_title: item?.snippet?.title || '', connected: new Date().toISOString()}));
+  await say(env, `✅ YouTube juda: ${item?.snippet?.title || 'channel'} (${item?.id || '?'})`);
+  return new Response('YouTube connected. Ab ye tab band kar sakte ho.', {headers: {'Content-Type': 'text/plain; charset=utf-8'}});
+}
+
 // ---------- small notes for cloud jobs (story plans, learnings) ----------
 async function memory(request, env, url) {
   if (!same(request.headers.get('Authorization'), `Bearer ${env.WORKER_SECRET}`)) return new Response(null, {status: 403});
@@ -341,6 +383,7 @@ export default {
     if (url.pathname === '/job' && request.method === 'POST') return jobReport(request, env);
     if (url.pathname.startsWith('/media')) return media(request, env, url);
     if (url.pathname.startsWith('/memory/')) return memory(request, env, url);
+    if (url.pathname === '/oauth/google' && request.method === 'GET') return googleCallback(env, url);
     if (url.pathname === '/health') return json({ok: true, autopilot: (await runtime(env)).autopilot});
     return new Response('Creator Autopilot', {status: 200});
   },
