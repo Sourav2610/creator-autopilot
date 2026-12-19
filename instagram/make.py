@@ -280,6 +280,10 @@ def reel(job):
     topic = job.get('topic') or 'adhoori mohabbat'
     poem = write_shayari(topic, ' '.join(filter(None, [job.get('brief', ''), worker_api.guidance()])))
     lines = poem['lines']
+    if isinstance(lines, str):  # some models answer with one block of text instead of a list
+        lines = [line.strip() for line in re.split(r'[\n।|]+', lines) if line.strip()]
+    lines = [str(line).strip() for line in lines if str(line).strip()]
+    poem['lines'] = lines
     if SHAYARI.get('source') == 'credited_reference' and int(poem.get('from') or 0) > 0:
         owners = list(REFERENCE_OWNER.values())
         profile = owners[int(poem['from']) - 1] if int(poem['from']) <= len(owners) else ''
@@ -383,6 +387,8 @@ def main():
                           platform='instagram', kind=job.get('kind', 'photo'),
                           run_id=os.environ.get('GITHUB_RUN_ID', ''), artifact=f'instagram-{job["id"]}')
     except Exception as error:
+        import traceback
+        traceback.print_exc()
         log(f'FAILED: {error!r}')
         try:
             worker_api.report(job['id'], 'failed', f'{type(error).__name__}: {error}'[:500])
