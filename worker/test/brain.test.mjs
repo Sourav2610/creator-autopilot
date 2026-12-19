@@ -208,3 +208,28 @@ test('/connect instagram finds the account through the business portfolio when t
   assert.deepEqual([saved.user_id, saved.token, saved.username], ['1784', 'long', 'sourav_mahadev']);
   assert.ok(saved.expires > Date.now(), 'user tokens are marked for renewal');
 });
+
+test('a slot for today that was never produced is made now when there is still time', async () => {
+  const {tick} = await import('../src/index.js');
+  const env = fakeEnv();
+  env.store.set('runtime', JSON.stringify({autopilot: true}));
+  const started = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.includes('/dispatches')) started.push(JSON.parse(init.body).inputs.job);
+    return new Response(JSON.stringify({ok: true, result: {}}), {status: u.includes('/dispatches') ? 204 : 200});
+  };
+  // Sunday 20 Dec 2026, 04:15 IST = 22:45 UTC on the 19th: documentary at 11:00 and Instagram at 09:00 are still ahead.
+  await tick(env, new Date('2026-12-19T22:45:00Z'));
+  assert.ok(started.includes('yt-2026-12-20-0'), `started: ${started}`);
+  assert.ok(started.includes('ig-2026-12-20-0'), `started: ${started}`);
+  started.length = 0;
+  await tick(env, new Date('2026-12-19T23:00:00Z'));
+  assert.ok(!started.includes('yt-2026-12-20-0'), 'not started twice');
+  // At 08:00 IST the 09:00 Instagram slot is too close to make now.
+  const late = fakeEnv();
+  late.store.set('runtime', JSON.stringify({autopilot: true}));
+  started.length = 0;
+  await tick(late, new Date('2026-12-20T02:30:00Z'));
+  assert.ok(!started.includes('ig-2026-12-20-0'));
+});

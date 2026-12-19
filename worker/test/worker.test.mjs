@@ -144,7 +144,8 @@ test('afternoon tick produces tomorrow once; media expires', async () => {
   await tick(env, t);
   await tick(env, t);
   const jobs = calls.filter(c => c.url.includes('/dispatches')).map(c => c.body.inputs.job);
-  assert.deepEqual(jobs, ['yt-2026-12-23-0', 'yt-2026-12-23-1', 'ig-2026-12-23-0']);
+  // Tomorrow's three items, plus the catch-up of today's 19:00 Short that nobody had produced yet; each once.
+  assert.deepEqual(jobs, ['yt-2026-12-23-0', 'yt-2026-12-23-1', 'ig-2026-12-23-0', 'yt-2026-12-22-0']);
 
   const up = await worker.fetch(new Request('https://w.dev/media?hours=24', {method: 'POST',
     headers: {Authorization: `Bearer ${env.WORKER_SECRET}`, 'Content-Type': 'image/jpeg'}, body: new Uint8Array([1, 2, 3])}), env);

@@ -509,7 +509,7 @@ async function jobReport(request, env) {
     if (job.platform === 'test') await say(env, `🧪 Test pass: ${message}`);
     else if (due && (!needsApproval(job) || job.approved)) await publishJob(env, job);
     // Scheduled items get their card from the 21:00 tick (or now, if that already passed).
-    else if (job.source === 'telegram' || due || job.attempt > 1 || await env.STATE.get(`previewed:${job.date}`)) {
+    else if (job.source === 'telegram' || job.source === 'catchup' || due || job.attempt > 1 || await env.STATE.get(`previewed:${job.date}`)) {
       await previewCard(env, job);
     }
   } else if (status === 'failed' && QUOTA.test(message || '') && (job.quota_retries || 0) < 6) {
@@ -768,6 +768,17 @@ export async function tick(env, now = new Date()) {
       if (await getJob(env, slot.id)) continue;
       await startJob(env, {...slot, source: 'schedule', attempt: 1}, WORKFLOWS[slot.platform]);
     }
+  }
+  // Catch-up: a slot for today that was never produced (autopilot switched on late, Worker down) is made
+  // now if there is still time to make it; its preview card comes as soon as it is ready.
+  const today = localParts(now, offset).date;
+  const LEAD_HOURS = {short: 2, long: 4, documentary: 5, photo: 1.5};
+  for (const slot of [...youtubeSlots(today, settings), ...instagramSlots(today, settings)]) {
+    const hoursLeft = (new Date(slot.publish_at) - now) / 3600_000;
+    if (hoursLeft < (LEAD_HOURS[slot.kind] || 3) || await getJob(env, slot.id)) continue;
+    if (await env.STATE.get(`catchup:${slot.id}`)) continue;
+    await env.STATE.put(`catchup:${slot.id}`, '1', {expirationTtl: 2 * DAY});
+    await startJob(env, {...slot, source: 'catchup', attempt: 1}, WORKFLOWS[slot.platform]);
   }
   // 21:00 preview cards for tomorrow.
   if (isTickHour(now, settings.youtube.preview_hour, offset) && !(await env.STATE.get(`previewed:${tomorrow}`))) {
