@@ -73,7 +73,7 @@ def _cloudflare(prompt, seed):
     request = Request(f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/black-forest-labs/flux-1-schnell',
                       data=json.dumps({'prompt': prompt, 'steps': 6, 'seed': seed}).encode(), method='POST',
                       headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'})
-    with urlopen(request, timeout=120) as response:
+    with urlopen(request, timeout=60) as response:
         return base64.b64decode(json.load(response)['result']['image'])
 
 
@@ -91,11 +91,12 @@ def _huggingface(prompt, seed):
 def _pollinations(prompt, seed, width=768, height=1344):
     url = (f'https://image.pollinations.ai/prompt/{quote(prompt[:900])}'
            f'?width={width}&height={height}&nologo=true&seed={seed}&model=flux')
-    with urlopen(Request(url, headers={'User-Agent': 'creator-autopilot/1.0'}), timeout=180) as response:
+    with urlopen(Request(url, headers={'User-Agent': 'creator-autopilot/1.0'}), timeout=120) as response:
         return response.read()
 
 
 IMAGE_CHAIN = [_cloudflare, _huggingface, _pollinations]
+_BROKEN = {}  # provider -> failures this run; after two in a row it is skipped (circuit breaker)
 
 
 def image(prompt, path, vertical=True, style='cinematic film still, dramatic lighting, high detail, 35mm, moody color grade'):
@@ -104,16 +105,26 @@ def image(prompt, path, vertical=True, style='cinematic film still, dramatic lig
     full = f'{prompt}. {style}. {"vertical 9:16 composition" if vertical else "wide 16:9 composition"}, no text, no watermark'
     seed = int(hashlib.sha1(full.encode()).hexdigest()[:8], 16) % 2_000_000
     for maker in IMAGE_CHAIN:
+        name = maker.__name__.strip('_')
+        if _BROKEN.get(name, 0) >= 2:
+            continue
         for attempt in range(2):
+            started = time.time()
             try:
                 data = maker(full, seed) if maker is not _pollinations else _pollinations(
                     full, seed, *((768, 1344) if vertical else (1344, 768)))
                 if len(data) < 8000 or data[:2] not in (b'\xff\xd8', b'\x89P', b'RI'):
                     raise RuntimeError('not an image')
                 path.write_bytes(data)
-                return maker.__name__.strip('_')
+                _BROKEN[name] = 0
+                print(f'image {path.name}: {name} in {time.time() - started:.0f}s', flush=True)
+                return name
             except Exception as error:
-                print(f'image {maker.__name__} attempt {attempt + 1} failed: {str(error)[:120]}')
+                _BROKEN[name] = _BROKEN.get(name, 0) + 1
+                print(f'image {name} attempt {attempt + 1} failed after {time.time() - started:.0f}s: {str(error)[:150]}',
+                      flush=True)
+                if _BROKEN[name] >= 2:
+                    break
                 time.sleep(3)
     w, h = (1080, 1920) if vertical else (1920, 1080)
     run('-f', 'lavfi', '-i', f'gradients=s={w}x{h}:c0=0x0b0f1a:c1=0x3a0d0d:x0=0:y0=0:x1={w}:y1={h}:seed={seed}',

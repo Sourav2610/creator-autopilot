@@ -89,7 +89,8 @@ def short(topic, material, part=1, parts=3, previous=''):
         f'Write a YouTube Short (45 to 55 seconds) in Hindi about: {topic}\n{series}\n{STYLE}\n'
         f'Return JSON: {{"title": Hindi or Hinglish title under 90 characters with a hook, '
         f'"description": two or three Hindi lines, "tags": up to 12 short tags, '
-        f'"summary": one English sentence on what this part covered, "beats": 7 or 8 beats}}.\n{BEAT_FORMAT}\n\n'
+        f'"summary": one English sentence on what this part covered, "beats": 7 or 8 beats}}.\n{BEAT_FORMAT}\n'
+        f'Each narration is ONE punchy spoken sentence of 10 to 18 words; the whole Short is 85 to 125 words.\n\n'
         f'<material>\n{material[:16000]}\n</material>'
     )
 

@@ -32,6 +32,7 @@ jobs:
           sudo apt-get install -y -qq ffmpeg fonts-noto-core
       - name: Write, picture, voice, render and preview
         env:
+          PYTHONUNBUFFERED: '1'
           JOB: ${{ inputs.job }}
           PAYLOAD: ${{ inputs.payload }}
           WORKER_URL: ${{ vars.WORKER_URL }}
