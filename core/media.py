@@ -222,6 +222,40 @@ def _local(work, source):
     return target.name
 
 
+def text_width(text, font_path, size):
+    """Pixel width of one line; Pillow when present, else a safe per-character estimate."""
+    try:
+        from PIL import ImageFont
+        return ImageFont.truetype(str(font_path), int(size)).getlength(text)
+    except Exception:
+        return len(text) * size * 0.62
+
+
+def fit_text(text, font_path, max_width, size, min_size, max_lines=1):
+    """Wrap and shrink text until every line fits max_width. Returns (lines, size)."""
+    words = text.split()
+    size = int(size)
+    while True:
+        lines, current = [], ''
+        for word in words:
+            trial = f'{current} {word}'.strip()
+            if current and text_width(trial, font_path, size) > max_width:
+                lines.append(current)
+                current = word
+            else:
+                current = trial
+        if current:
+            lines.append(current)
+        if len(lines) > max_lines and size <= min_size:
+            lines = lines[:max_lines - 1] + [' '.join(lines[max_lines - 1:])]
+        widest = max((text_width(line, font_path, size) for line in lines), default=0)
+        if len(lines) <= max_lines and (widest <= max_width or size <= min_size):
+            if widest > max_width:  # still too wide at the smallest size: shrink until it fits
+                size = max(10, int(size * max_width / widest))
+            return lines, size
+        size = max(min_size, int(size * 0.92))
+
+
 def _text_file(work, name, text):
     (work / name).write_text(text, encoding='utf-8')
     return name
@@ -234,9 +268,11 @@ def clip(work, index, picture, seconds, big, line, vertical=True, brand='', card
     frames = max(1, round(seconds * FPS))
     z, x, y = (m.format(n=frames) for m in MOTIONS[index % len(MOTIONS)])
     accent = ACCENTS[index % len(ACCENTS)]
-    big_file = _text_file(work, f'big{index}.txt', big)
-    line_file = _text_file(work, f'line{index}.txt', line)
-    big_size = round(h / (8.5 if vertical else 7.5)) if len(big) <= 10 else round(h / (11 if vertical else 10))
+    safe = w * (0.82 if vertical else 0.86)  # keep every letter inside the frame, with room for the outline and shadow
+    big_lines, big_size = fit_text(big, Path(work) / font, safe, round(h / (8.5 if vertical else 7.5)),
+                                   round(h / 22), max_lines=2)
+    line_lines, line_size = fit_text(line, Path(work) / font, safe, round(h / (30 if vertical else 24)),
+                                     round(h / 48), max_lines=2)
     filters = [
         'crop=iw:ih*0.94:0:0',  # drop the bottom strip where free generators put a watermark
         f'scale={round(w * 1.25)}:{round(h * 1.25)}:force_original_aspect_ratio=increase',
@@ -248,19 +284,29 @@ def clip(work, index, picture, seconds, big, line, vertical=True, brand='', card
         'noise=alls=4:allf=t',
         f'drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.38:color=black@0.45:t=fill',
     ]
+    def lines_at(lines, size, centre, style, name, scale='1'):
+        """One drawtext per line at a fixed pitch, so lines never collide whatever the font."""
+        pitch = round(size * 1.3)
+        first = centre - pitch * (len(lines) - 1) / 2
+        out = []
+        for row, text in enumerate(lines):
+            file = _text_file(work, f'{name}{index}_{row}.txt', text)
+            out.append(f"drawtext=fontfile={font}:textfile={file}:expansion=none:fontsize='{size}*{scale}':"
+                       f"x=(w-tw)/2:y={round(first + row * pitch)}-th/2:{style}")
+        return out
+
     if card:
-        filters += ['boxblur=8:2', f"drawtext=fontfile={font}:textfile={big_file}:expansion=none:fontcolor={accent}:"
-                    f"fontsize={round(h / 12)}:x=(w-tw)/2:y=(h-th)/2:borderw=4:bordercolor=black@0.7:"
-                    f"alpha='min(1,t/0.35)'"]
+        size = min(big_size, round(h / 12))
+        filters.append('boxblur=8:2')
+        filters += lines_at(big_lines, size, h / 2, f"fontcolor={accent}:borderw=4:bordercolor=black@0.7:"
+                            f"alpha='min(1,t/0.35)'", 'big')
     else:
-        filters += [
-            f"drawtext=fontfile={font}:textfile={big_file}:expansion=none:fontcolor={accent}:"
-            f"fontsize='{big_size}*min(1,0.55+t*2.6)':x=(w-tw)/2:y=h*{0.27 if vertical else 0.2}-th/2:"
-            f"borderw=5:bordercolor=black@0.75:shadowcolor=black@0.6:shadowx=6:shadowy=6:alpha='min(1,t/0.18)'",
-            f"drawtext=fontfile={font}:textfile={line_file}:expansion=none:fontcolor=white:"
-            f"fontsize={round(h / (30 if vertical else 24))}:x=(w-tw)/2:y=h*{0.74 if vertical else 0.8}:"
-            f"borderw=3:bordercolor=black@0.8:alpha='if(lt(t,0.25),0,min(1,(t-0.25)/0.3))'",
-        ]
+        filters += lines_at(big_lines, big_size, h * (0.27 if vertical else 0.2),
+                            f"fontcolor={accent}:borderw=5:bordercolor=black@0.75:shadowcolor=black@0.6:"
+                            f"shadowx=6:shadowy=6:alpha='min(1,t/0.18)'", 'big', scale='min(1,0.55+t*2.6)')
+        filters += lines_at(line_lines, line_size, h * (0.73 if vertical else 0.84),
+                            "fontcolor=white:borderw=3:bordercolor=black@0.8:"
+                            "alpha='if(lt(t,0.25),0,min(1,(t-0.25)/0.3))'", 'line')
     if brand:
         brand_file = _text_file(work, 'brand.txt', brand)
         filters.append(f'drawtext=fontfile={font_latin}:textfile={brand_file}:expansion=none:fontcolor=white@0.75:'

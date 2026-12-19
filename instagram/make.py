@@ -10,7 +10,10 @@ import json
 import os
 from pathlib import Path
 import sys
+import re
 import time
+from urllib.parse import quote
+from urllib.request import urlopen
 
 import numpy as np
 
@@ -47,28 +50,84 @@ def photo(job):
     # Instagram feed: 4:5 portrait.
     media.run('-i', picture.resolve(), '-vf', 'scale=1080:1350:force_original_aspect_ratio=increase,crop=1080:1350',
               '-q:v', 2, (OUT / 'post.jpg').resolve())
-    story_text = OUT / 'story.txt'
-    story_text.write_text(plan.get('story', ''), encoding='utf-8')
     font = media._local(OUT, media.FONT)
-    media.run('-i', picture.resolve(), '-vf',
-              'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=2:1,'
-              'drawbox=x=0:y=ih*0.72:w=iw:h=ih*0.16:color=black@0.45:t=fill,'
-              f'drawtext=fontfile={font}:textfile=story.txt:expansion=none:fontcolor=white:fontsize=58:'
-              'x=(w-tw)/2:y=h*0.78:borderw=2:bordercolor=black@0.6', '-q:v', 2, 'story.jpg', cwd=OUT)
+    story_lines, story_size = media.fit_text(plan.get('story', ''), OUT / font, 1080 * 0.84, 58, 36, max_lines=2)
+    story_filters = ['scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=2:1',
+                     'drawbox=x=0:y=ih*0.70:w=iw:h=ih*0.18:color=black@0.45:t=fill']
+    for row, text in enumerate(story_lines):
+        (OUT / f'story{row}.txt').write_text(text, encoding='utf-8')
+        y = round(1920 * 0.79 + (row - (len(story_lines) - 1) / 2) * story_size * 1.3)
+        story_filters.append(f'drawtext=fontfile={font}:textfile=story{row}.txt:expansion=none:fontcolor=white:'
+                             f'fontsize={story_size}:x=(w-tw)/2:y={y}-th/2:borderw=2:bordercolor=black@0.6')
+    media.run('-i', picture.resolve(), '-vf', ','.join(story_filters), '-q:v', 2, 'story.jpg', cwd=OUT)
     hashtags = ' '.join('#' + h.lstrip('#').replace(' ', '') for h in plan['hashtags'][:18])
     caption = f'{plan["caption"]}\n\n{hashtags}'
+    owner_face = source.startswith('owner-face')  # only the face pipeline that uses Sourav's reference photos
     meta = {'type': 'photo', 'theme': theme, 'caption': caption[:2200], 'story': plan.get('story', ''),
-            'image_source': source, 'face': 'generic (reference photos not set up yet)'}
+            'image_source': source, 'owner_face': owner_face}
+    lock = '' if owner_face else ('🔒 TEST ONLY: ye AI ka banaya koi aur chehra hai, aapka nahi. '
+                                  'Lock ki wajah se ye kabhi post nahi hoga.\n\n')
     try:
-        telegram.photo(OUT / 'post.jpg', f'📸 Insta post preview ({theme})\n\n{caption}'[:1000])
-        telegram.photo(OUT / 'story.jpg', '📱 Story preview')
+        telegram.photo(OUT / 'post.jpg', f'{lock}📸 FEED POST (exact jo post hoga, 4:5)\nTheme: {theme}\n\n{caption}'[:1000])
+        telegram.photo(OUT / 'story.jpg', f'{lock}📱 STORY (exact jo story mein lagega, 9:16)'[:1000])
+        telegram.document(OUT / 'post.jpg', 'Full quality post file')
     except Exception as error:
         log(f'Telegram preview failed: {error}')
     return meta
 
 
 # ---------------- shayari reel ----------------
+SHAYARI = SETTINGS['instagram'].get('shayari', {})
+FILLERS = ('इरशाद', 'वाह', 'तालियाँ', 'तालियां', 'मुकर्रर', 'क्या बात')
+
+
+def reference_style():
+    """Captions of the reference shayari profiles, used only to learn tone and delivery.
+
+    Profiles come from settings and from Instagram links sent to the bot. Captions are read with the
+    Instagram Graph API business discovery call, which works for public creator/business accounts.
+    """
+    names = list(SHAYARI.get('reference_profiles') or [])
+    try:
+        for item in worker_api.memory_get('references') or []:
+            match = re.search(r'instagram\.com/([A-Za-z0-9_.]+)/?(?:$|\?)', item.get('url', ''))
+            if match and match.group(1) not in ('reel', 'reels', 'p', 'stories') and match.group(1) not in names:
+                names.append(match.group(1))
+    except Exception as error:
+        log(f'references unavailable: {error}')
+    user, token = os.environ.get('IG_USER_ID'), os.environ.get('IG_ACCESS_TOKEN')
+    if not (names and user and token):
+        return []
+    examples = []
+    for name in names[:6]:
+        fields = f'business_discovery.username({name}){{media.limit(12){{caption}}}}'
+        try:
+            with urlopen(f'https://graph.facebook.com/v21.0/{user}?fields={quote(fields)}&access_token={token}',
+                         timeout=30) as response:
+                media_list = json.load(response)['business_discovery']['media']['data']
+        except Exception as error:
+            log(f'reference @{name} unreadable: {str(error)[:120]}')
+            continue
+        examples += [m['caption'][:400] for m in media_list if media_devanagari(m.get('caption'))][:5]
+    log(f'Style references: {len(examples)} captions from {len(names)} profiles')
+    return examples[:20]
+
+
+def overlaps(lines, examples, n=4):
+    """True when any n-word run of our lines appears in a reference: we learn style, never copy."""
+    source = ' '.join(examples).split()
+    seen = {' '.join(source[i:i + n]) for i in range(len(source) - n + 1)}
+    for line in lines:
+        words = line.split()
+        if any(' '.join(words[i:i + n]) in seen for i in range(len(words) - n + 1)):
+            return True
+    return False
+
+
 def write_shayari(topic, brief=''):
+    examples = reference_style()
+    classic = SHAYARI.get('source') == 'classic_public_domain'
+
     def check(answer):
         lines = answer.get('lines') or []
         problems = []
@@ -77,16 +136,36 @@ def write_shayari(topic, brief=''):
         for n, line in enumerate(lines, 1):
             if not media_devanagari(line) or not 3 <= len(line.split()) <= 11:
                 problems.append(f'Line {n} must be Devanagari with three to eleven words.')
+            if any(word in line for word in FILLERS):
+                problems.append(f'Line {n}: no audience words (irshad, wah, taaliyan), only the poem.')
+        if examples and not classic and overlaps(lines, examples):
+            problems.append('Some words repeat a reference poem. Write completely new lines in that style.')
+        if classic and not answer.get('poet'):
+            problems.append('Name the poet.')
         return problems
+
+    style = ''
+    if examples:
+        style = ('\n\nStudy ONLY the style of these reference shayaris: their tone, meter, word choice, how the '
+                 'first line sets up and the last line lands. Do NOT reuse their lines or phrases.\n<references>\n'
+                 + '\n---\n'.join(examples) + '\n</references>')
+    if classic:
+        task = (f'Choose a real sher or short ghazal excerpt (four to six lines) on: {topic}, by a poet who died before '
+                '1960 so the text is public domain in India (Ghalib, Mir Taqi Mir, Momin, Zauq, Dagh, Iqbal, Kabir). '
+                'Quote it exactly in Devanagari and add "poet".')
+    else:
+        task = (f'Write a completely ORIGINAL Hindi-Urdu shayari (four to six lines, Devanagari) on: {topic}. '
+                'It must not copy or paraphrase any existing poet. Simple everyday words, strong imagery, '
+                'an emotional turn in the last line.')
     return ai.ask(
-        f'Write a completely ORIGINAL Hindi-Urdu shayari (nazm style, four to six lines, Devanagari) on: {topic}.'
-        f'{(" Owner feedback: " + brief) if brief else ""}\n'
-        'It must not copy or paraphrase any existing poet (no Jaun Elia, Rahat Indori, Ghalib, Gulzar lines). '
-        'Simple everyday words, strong imagery, an emotional turn in the last line. '
-        'Return JSON {"title": short Hinglish title, "lines": the lines, "mood": one of sad, romantic, hopeful, spiritual, '
+        f'{task}{(" Owner feedback: " + brief) if brief else ""}{style}\n'
+        'Only the poem itself: no "irshad", "wah", applause or stage talk. '
+        'Return JSON {"title": short Hinglish title, "lines": the lines, "poet": poet name or "", '
+        '"mood": one of sad, romantic, hopeful, spiritual, '
         '"visual": English description of a moody cinematic background scene without people\'s faces, '
         '"caption": two-line Hinglish caption, "hashtags": 12 to 16 hashtags}',
-        'You are a modern Hindi-Urdu poet writing original verse for a young audience.', json_mode=True, check=check)
+        'You are a modern Hindi-Urdu poet and performer who knows how Instagram shayari is recited.',
+        json_mode=True, check=check)
 
 
 def media_devanagari(text):
@@ -115,12 +194,21 @@ def reel(job):
     speech, timings, cursor = [], [], 1.2
     gap = np.zeros(int(media.RATE * 0.9), np.float32)
     speech.append(np.zeros(int(media.RATE * cursor), np.float32))
-    for line in lines:
-        audio = media.speak(line, speed=0.86)
+    speed = SHAYARI.get('speed', 0.82)
+    spoken = list(lines)
+    if SHAYARI.get('repeat_first_line', True) and len(lines) >= 4:
+        spoken = [lines[0]] + lines  # mushaira andaaz: the opening line is said twice
+    for n, line in enumerate(spoken):
+        audio = media.speak(line, speed=speed)
         seconds = len(audio) / media.RATE
+        pause = gap if n != len(spoken) - 2 else np.zeros(int(media.RATE * 1.6), np.float32)  # hold before the last line
+        if n == 0 and len(spoken) > len(lines):
+            cursor += seconds + len(pause) / media.RATE  # the first saying is heard over an empty screen
+            speech += [audio, pause]
+            continue
         timings.append((cursor, seconds))
-        speech += [audio, gap]
-        cursor += seconds + len(gap) / media.RATE
+        speech += [audio, pause]
+        cursor += seconds + len(pause) / media.RATE
     voice = np.concatenate(speech + [np.zeros(int(media.RATE * 1.5), np.float32)])
     total = len(voice) / media.RATE
     mix = voice * 0.95 + pad(total, poem.get('mood', 'sad'))[:len(voice)]
@@ -132,6 +220,8 @@ def reel(job):
                f":d={round(total * media.FPS)}:s=1080x1920:fps={media.FPS}",
                'eq=contrast=1.08:saturation=0.75:brightness=-0.08', 'vignette=PI/3.8', 'noise=alls=4:allf=t']
     rows = len(lines)
+    # One size for every line, the largest at which the longest line still fits inside the frame.
+    size = min(media.fit_text(line, OUT / font, 1080 * 0.84, 66, 30, max_lines=1)[1] for line in lines)
     for row, (line, (start, seconds)) in enumerate(zip(lines, timings)):
         words = line.split()
         y = f'h*{0.30 + row * (0.4 / max(1, rows - 1)):.3f}'
@@ -145,11 +235,11 @@ def reel(job):
             name = f'w{row}_{index}.txt'
             (OUT / name).write_text(built, encoding='utf-8')
             color = '0xFFD23F' if index == len(words) - 1 else 'white'
-            filters.append(f"drawtext=fontfile={font}:textfile={name}:expansion=none:fontcolor={color}:fontsize=66:"
+            filters.append(f"drawtext=fontfile={font}:textfile={name}:expansion=none:fontcolor={color}:fontsize={size}:"
                            f"x=(w-tw)/2:y={y}:borderw=3:bordercolor=black@0.7:enable='between(t,{at:.2f},{until:.2f})'")
         # After the line is complete it stays on screen in a softer colour.
         (OUT / f'l{row}.txt').write_text(line, encoding='utf-8')
-        filters.append(f"drawtext=fontfile={font}:textfile=l{row}.txt:expansion=none:fontcolor=white@0.8:fontsize=66:"
+        filters.append(f"drawtext=fontfile={font}:textfile=l{row}.txt:expansion=none:fontcolor=white@0.8:fontsize={size}:"
                        f"x=(w-tw)/2:y={y}:borderw=3:bordercolor=black@0.7:enable='gte(t,{end:.2f})'")
     (OUT / 'handle.txt').write_text('@' + SETTINGS['instagram']['handle'], encoding='utf-8')
     latin = media._local(OUT, media.FONT_LATIN)
@@ -161,7 +251,8 @@ def reel(job):
               '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-af', 'loudnorm=I=-14:TP=-1.5',
               '-movflags', '+faststart', '-shortest', 'reel.mp4', cwd=OUT)
     hashtags = ' '.join('#' + h.lstrip('#').replace(' ', '') for h in poem.get('hashtags', [])[:16])
-    caption = f'{poem.get("caption", "")}\n\n' + '\n'.join(lines) + f'\n\n{hashtags}'
+    credit = f'\n— {poem["poet"]}' if poem.get('poet') else ''
+    caption = f'{poem.get("caption", "")}\n\n' + '\n'.join(lines) + f'{credit}\n\n{hashtags}'
     meta = {'type': 'reel', 'title': poem['title'], 'caption': caption[:2200], 'seconds': round(total, 1),
             'lines': lines}
     try:

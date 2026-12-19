@@ -10,15 +10,83 @@
     "produce_hour": 16,
     "approval": "auto_post_unless_stopped",
     "week": {
-      "mon": [{"kind": "short", "story": "A", "part": 1, "time": "19:00"}],
-      "tue": [{"kind": "short", "story": "A", "part": 2, "time": "19:00"}],
-      "wed": [{"kind": "short", "story": "A", "part": 3, "time": "18:00"},
-              {"kind": "long", "story": "A", "minutes": [10, 15], "time": "20:30"}],
-      "thu": [{"kind": "short", "story": "B", "part": 1, "time": "19:00"}],
-      "fri": [{"kind": "short", "story": "B", "part": 2, "time": "19:00"}],
-      "sat": [{"kind": "short", "story": "B", "part": 3, "time": "18:00"},
-              {"kind": "long", "story": "B", "minutes": [10, 15], "time": "20:30"}],
-      "sun": [{"kind": "documentary", "story": "C", "minutes": [20, 25], "time": "11:00"}]
+      "mon": [
+        {
+          "kind": "short",
+          "story": "A",
+          "part": 1,
+          "time": "19:00"
+        }
+      ],
+      "tue": [
+        {
+          "kind": "short",
+          "story": "A",
+          "part": 2,
+          "time": "19:00"
+        }
+      ],
+      "wed": [
+        {
+          "kind": "short",
+          "story": "A",
+          "part": 3,
+          "time": "18:00"
+        },
+        {
+          "kind": "long",
+          "story": "A",
+          "minutes": [
+            10,
+            15
+          ],
+          "time": "20:30"
+        }
+      ],
+      "thu": [
+        {
+          "kind": "short",
+          "story": "B",
+          "part": 1,
+          "time": "19:00"
+        }
+      ],
+      "fri": [
+        {
+          "kind": "short",
+          "story": "B",
+          "part": 2,
+          "time": "19:00"
+        }
+      ],
+      "sat": [
+        {
+          "kind": "short",
+          "story": "B",
+          "part": 3,
+          "time": "18:00"
+        },
+        {
+          "kind": "long",
+          "story": "B",
+          "minutes": [
+            10,
+            15
+          ],
+          "time": "20:30"
+        }
+      ],
+      "sun": [
+        {
+          "kind": "documentary",
+          "story": "C",
+          "minutes": [
+            20,
+            25
+          ],
+          "time": "11:00"
+        }
+      ]
     },
     "evergreen_topics": [
       "Operation Neptune Spear: Osama bin Laden ka aakhri din",
@@ -32,7 +100,18 @@
       "Ram Mandir: 500 saal ka safar",
       "Ajit Doval: jasoos se NSA tak"
     ],
-    "sensitive_keywords": ["terror", "attack", "gaza", "epstein", "riot", "hijack", "370", "mandir", "masjid", "doval"]
+    "sensitive_keywords": [
+      "terror",
+      "attack",
+      "gaza",
+      "epstein",
+      "riot",
+      "hijack",
+      "370",
+      "mandir",
+      "masjid",
+      "doval"
+    ]
   },
   "instagram": {
     "handle": "sourav_mahadev",
@@ -40,17 +119,52 @@
     "preview_hour": 21,
     "approval": "required",
     "max_regenerations": 3,
-    "themes": ["fashion", "travel", "bike", "thar", "nature", "trending"]
+    "themes": [
+      "fashion",
+      "travel",
+      "bike",
+      "thar",
+      "nature",
+      "trending"
+    ],
+    "shayari": {
+      "source": "original_in_style",
+      "reference_profiles": [],
+      "repeat_first_line": true,
+      "speed": 0.82
+    }
   },
   "ai": {
-    "text_chain": ["gemini", "groq", "openrouter", "cloudflare", "anthropic", "openai"],
+    "text_chain": [
+      "gemini",
+      "groq",
+      "openrouter",
+      "cloudflare",
+      "anthropic",
+      "openai"
+    ],
     "models": {
-      "gemini": ["gemini-flash-latest", "gemini-flash-lite-latest"],
-      "groq": ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"],
-      "openrouter": ["deepseek/deepseek-chat-v3-0324:free", "meta-llama/llama-3.3-70b-instruct:free"],
-      "cloudflare": ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"],
-      "anthropic": ["claude-haiku-5-5"],
-      "openai": ["gpt-5-mini"]
+      "gemini": [
+        "gemini-flash-latest",
+        "gemini-flash-lite-latest"
+      ],
+      "groq": [
+        "llama-3.3-70b-versatile",
+        "openai/gpt-oss-120b"
+      ],
+      "openrouter": [
+        "deepseek/deepseek-chat-v3-0324:free",
+        "meta-llama/llama-3.3-70b-instruct:free"
+      ],
+      "cloudflare": [
+        "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+      ],
+      "anthropic": [
+        "claude-haiku-5-5"
+      ],
+      "openai": [
+        "gpt-5-mini"
+      ]
     }
   },
   "storage": {

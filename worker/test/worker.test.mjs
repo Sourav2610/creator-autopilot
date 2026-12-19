@@ -194,3 +194,22 @@ test('photos and voice notes sent to the bot are saved as private references', a
   assert.deepEqual(JSON.parse(await env.STATE.get('memory:face_refs')), ['big']);
   assert.deepEqual(JSON.parse(await env.STATE.get('memory:voice_refs')), ['v1']);
 });
+
+test('links and videos sent to the bot are saved as references', async () => {
+  const env = fakeEnv();
+  capture();
+  const base = {from: {id: 42}, chat: {id: 42, type: 'private'}};
+  await tgUpdate(env, {message: {...base, text: 'ye style dekho https://www.instagram.com/reel/abc https://youtu.be/xyz'}});
+  await tgUpdate(env, {message: {...base, video: {file_id: 'vid1'}}});
+  const refs = JSON.parse(await env.STATE.get('memory:references'));
+  assert.deepEqual(refs.map(r => r.kind), ['instagram', 'youtube']);
+  assert.deepEqual(JSON.parse(await env.STATE.get('memory:bg_videos')), ['vid1']);
+});
+
+test('a locked Instagram photo is not retried', async () => {
+  const env = fakeEnv();
+  const calls = capture();
+  await env.STATE.put('job:ig-l', JSON.stringify({id: 'ig-l', platform: 'instagram', status: 'publishing', publishing: true}));
+  await jobReportCall(env, {job: 'ig-l', status: 'failed', message: 'Locked: this photo does not use the owner face'});
+  assert.equal(calls.filter(c => c.url.includes('publish.yml')).length, 0);
+});

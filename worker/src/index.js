@@ -111,9 +111,19 @@ const HELP = [
   '/autopilot on | off — roz ka schedule chalu/band',
   '/test — poora cloud loop test',
   '/connect youtube — YouTube channel jodo (ek baar)',
+  '/refs — saved reference links, photos, voice, videos',
+  '',
+  'Link bhejo → style reference save. Photo → chehra reference. Voice note → aawaz. Video → reel background.',
 ].join('\n');
 
 async function onMessage(env, message) {
+  if (/^\/refs/i.test(message.text || '')) {
+    const refs = (await env.STATE.get('memory:references', 'json')) || [];
+    const count = async key => ((await env.STATE.get(key, 'json')) || []).length;
+    return say(env, `References:\n${refs.slice(-15).map(r => `• ${r.kind}: ${r.url}`).join('\n') || '—'}\n\n`
+      + `Photos: ${await count('memory:face_refs')} · Voice: ${await count('memory:voice_refs')} · `
+      + `Videos: ${await count('memory:bg_videos')}`);
+  }
   const text = (message.text || '').trim();
   const now = new Date();
   const offset = settings.timezone_offset_minutes;
@@ -208,7 +218,8 @@ async function telegram(request, env) {
         await startJob(env, job, WORKFLOWS[job.platform]);
         await say(env, '👍 Samajh gaya, aapke hisaab se naya version bana raha hoon.');
       }
-    } else if (message.photo || message.voice || message.audio || message.document) {
+    } else if (message.photo || message.voice || message.audio || message.document || message.video
+      || message.video_note || (message.text && !message.text.startsWith('/') && /https?:\/\//.test(message.text))) {
       await saveReference(env, message);
     } else if (message.text) await onMessage(env, message);
   }
@@ -217,16 +228,30 @@ async function telegram(request, env) {
 
 // Photos and voice notes sent to the bot become private references (face sheet, voice clone).
 async function saveReference(env, message) {
+  if (message.text) {
+    const links = message.text.match(/https?:\/\/\S+/g) || [];
+    const list = (await env.STATE.get('memory:references', 'json')) || [];
+    const note = message.text.replace(/https?:\/\/\S+/g, '').trim().slice(0, 300);
+    for (const url of links) {
+      const kind = /instagram\.com/.test(url) ? 'instagram' : /youtu\.?be/.test(url) ? 'youtube' : 'web';
+      if (!list.some(item => item.url === url)) list.push({url, kind, note, saved: new Date().toISOString()});
+    }
+    await env.STATE.put('memory:references', JSON.stringify(list.slice(-200)));
+    return say(env, `🔗 ${links.length} reference link save (kul ${list.length}). Inse style/andaaz seekha jayega, `
+      + 'kisi ka content copy karke post nahi hoga.');
+  }
   const isImage = message.photo || message.document?.mime_type?.startsWith('image/');
+  const isVideo = message.video || message.video_note || message.document?.mime_type?.startsWith('video/');
   const fileId = message.photo ? message.photo.at(-1).file_id
-    : (message.voice || message.audio || message.document)?.file_id;
+    : (message.video || message.video_note || message.voice || message.audio || message.document)?.file_id;
   if (!fileId) return null;
-  const key = isImage ? 'memory:face_refs' : 'memory:voice_refs';
+  const key = isImage ? 'memory:face_refs' : isVideo ? 'memory:bg_videos' : 'memory:voice_refs';
   const list = (await env.STATE.get(key, 'json')) || [];
   if (!list.includes(fileId)) list.push(fileId);
   await env.STATE.put(key, JSON.stringify(list.slice(-40)));
   return say(env, isImage
     ? `📷 Photo save (${list.length}). 15-20 alag angle/light wali photos best rahengi. Ye kabhi post nahi hongi.`
+    : isVideo ? `🎞️ Video save (${list.length}). Shayari reels ke background mein aapke apne clips chalenge.`
     : `🎙️ Voice sample save (${list.length}). 1-2 minute saaf aawaz kaafi hai.`);
 }
 
@@ -281,7 +306,7 @@ async function jobReport(request, env) {
   } else if (status === 'failed') {
     job.retries = (job.retries || 0) + 1;
     const workflow = job.publishing ? WORKFLOWS.publish : WORKFLOWS[job.platform];
-    if (job.retries <= 1 && workflow) {
+    if (job.retries <= 1 && workflow && !/^Locked|Locked:/.test(message || '')) {
       await putJob(env, job);
       await startJob(env, job, workflow);
       await say(env, `🔧 ${job.id} fail hua (${(message || '').slice(0, 160)}). Apne aap dobara chala raha hoon.`);
