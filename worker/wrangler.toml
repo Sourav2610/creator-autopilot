@@ -1,0 +1,16 @@
+name = "creator-autopilot"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+# KV holds job state and temporary media; media keys expire on their own (24h default).
+# `id` is filled in by .github/workflows/deploy-worker.yml from the KV_NAMESPACE_ID secret.
+[[kv_namespaces]]
+binding = "STATE"
+id = "KV_NAMESPACE_ID"
+
+[vars]
+GITHUB_REPO = "GITHUB_REPO_PLACEHOLDER"
+
+[triggers]
+crons = ["*/15 * * * *"]

@@ -1,0 +1,139 @@
+"""Text AI with automatic fallback across providers.
+
+Every provider whose key is present in the environment is tried in the order of
+config/settings.json -> ai.text_chain. A provider that fails, hits its limit or returns
+an answer that does not pass `check` is skipped and the next one is used, so one
+provider's quota or outage never stops a job. Standard library only.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+SETTINGS = json.loads((Path(__file__).resolve().parent.parent / 'config' / 'settings.json').read_text(encoding='utf-8'))
+KEYS = {
+    'gemini': 'GEMINI_API_KEY',
+    'groq': 'GROQ_API_KEY',
+    'openrouter': 'OPENROUTER_API_KEY',
+    'cloudflare': 'CLOUDFLARE_AI_TOKEN',
+    'anthropic': 'ANTHROPIC_API_KEY',
+    'openai': 'OPENAI_API_KEY',
+}
+OPENAI_STYLE = {
+    'groq': 'https://api.groq.com/openai/v1/chat/completions',
+    'openrouter': 'https://openrouter.ai/api/v1/chat/completions',
+    'openai': 'https://api.openai.com/v1/chat/completions',
+}
+
+
+class ProviderError(Exception):
+    pass
+
+
+def _post(url, body, headers, timeout=180):
+    request = Request(url, data=json.dumps(body).encode(), method='POST',
+                      headers={'Content-Type': 'application/json', 'User-Agent': 'creator-autopilot/1.0', **headers})
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            return json.load(response)
+    except HTTPError as error:
+        detail = error.read(300).decode('utf-8', 'replace')
+        raise ProviderError(f'HTTP {error.code}: {detail}') from None
+    except (URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise ProviderError(str(error)) from None
+
+
+def _call(provider, model, system, prompt, json_mode, key):
+    if provider == 'gemini':
+        body = {'systemInstruction': {'parts': [{'text': system}]},
+                'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
+                'generationConfig': {'temperature': 0.7, **({'responseMimeType': 'application/json'} if json_mode else {})}}
+        reply = _post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+                      body, {'x-goog-api-key': key})
+        parts = ((reply.get('candidates') or [{}])[0].get('content') or {}).get('parts') or []
+        return ''.join(part.get('text', '') for part in parts)
+    if provider == 'anthropic':
+        reply = _post('https://api.anthropic.com/v1/messages',
+                      {'model': model, 'max_tokens': 8000, 'system': system,
+                       'messages': [{'role': 'user', 'content': prompt}]},
+                      {'x-api-key': key, 'anthropic-version': '2023-06-01'})
+        return ''.join(block.get('text', '') for block in reply.get('content', []))
+    if provider == 'cloudflare':
+        account = os.environ.get('CLOUDFLARE_ACCOUNT_ID', '').strip()
+        if not account:
+            raise ProviderError('CLOUDFLARE_ACCOUNT_ID is missing.')
+        url = f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions'
+    else:
+        url = OPENAI_STYLE[provider]
+    body = {'model': model, 'temperature': 0.7,
+            'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}]}
+    if json_mode and provider in ('groq', 'openai'):
+        body['response_format'] = {'type': 'json_object'}
+    reply = _post(url, body, {'Authorization': f'Bearer {key}'})
+    choices = reply.get('choices') or []
+    return (choices[0].get('message') or {}).get('content') or '' if choices else ''
+
+
+def parse_json(text):
+    """Read a JSON object from a model reply, tolerating code fences and stray prose."""
+    text = re.sub(r'^```(?:json)?\s*|\s*```$', '', text.strip())
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find('{'), text.rfind('}')
+        if start == -1 or end <= start:
+            raise
+        return json.loads(text[start:end + 1])
+
+
+def available():
+    return [name for name in SETTINGS['ai']['text_chain'] if os.environ.get(KEYS[name], '').strip()]
+
+
+def ask(prompt, system='You are a careful assistant.', json_mode=False, check=None, log=print):
+    """Return the first answer that a provider gives and `check` accepts.
+
+    `check(answer)` returns a list of problems; they are sent back to the next attempt.
+    With json_mode the answer is a parsed dict. Raises RuntimeError when every provider failed.
+    """
+    providers = available()
+    if not providers:
+        raise RuntimeError('No AI provider key is configured.')
+    failures, feedback = [], ''
+    for provider in providers:
+        key = os.environ[KEYS[provider]].strip()
+        for model in SETTINGS['ai']['models'][provider]:
+            for attempt in range(2):
+                text_prompt = prompt + (f'\n\nYour previous answer was rejected. Fix these problems:\n{feedback}'
+                                        if feedback else '')
+                try:
+                    raw = _call(provider, model, system, text_prompt, json_mode, key)
+                    if not raw.strip():
+                        raise ProviderError('empty answer')
+                    answer = parse_json(raw) if json_mode else raw.strip()
+                except (ProviderError, json.JSONDecodeError, ValueError) as error:
+                    message = str(error)
+                    failures.append(f'{provider}/{model}: {message[:160]}')
+                    log(f'AI {provider}/{model} failed: {message[:160]}')
+                    if re.search(r'HTTP (429|5\d\d)', message) and attempt == 0:
+                        time.sleep(8)
+                        continue
+                    break
+                problems = check(answer) if check else []
+                if not problems:
+                    log(f'AI answer accepted from {provider}/{model}.')
+                    return answer
+                feedback = '\n'.join(f'- {item}' for item in problems)
+                failures.append(f'{provider}/{model}: rejected ({len(problems)} problems)')
+                log(f'AI {provider}/{model} answer rejected: {"; ".join(problems)[:300]}')
+    raise RuntimeError('Every AI provider failed: ' + ' | '.join(failures[-8:]))
+
+
+if __name__ == '__main__':
+    import sys
+    print('Providers with keys:', ', '.join(available()) or 'none')
+    if len(sys.argv) > 1:
+        print(ask(' '.join(sys.argv[1:])))

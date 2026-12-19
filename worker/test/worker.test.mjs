@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import settings from '../../config/settings.json' with {type: 'json'};
+import {instagramSlots, localParts, parseMake, youtubeSlots} from '../src/schedule.js';
+import worker, {tick} from '../src/index.js';
+
+const IST = 330;
+// Cloudflare Workers provide crypto.subtle.timingSafeEqual; Node does not.
+crypto.subtle.timingSafeEqual ??= (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
+
+test('weekly YouTube plan matches the agreed cadence', () => {
+  // 2026-12-21 is a Monday.
+  const week = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']
+    .map(date => youtubeSlots(date, settings).map(slot => `${slot.kind}${slot.story}`).join('+'));
+  assert.deepEqual(week, ['shortA', 'shortA', 'shortA+longA', 'shortB', 'shortB', 'shortB+longB', 'documentaryC']);
+  const [wedShort] = youtubeSlots('2026-12-23', settings);
+  assert.equal(wedShort.publish_at, '2026-12-23T12:30:00.000Z'); // 18:00 IST
+});
+
+test('Instagram rotates themes daily at 09:00 IST', () => {
+  const a = instagramSlots('2026-12-21', settings)[0];
+  const b = instagramSlots('2026-12-22', settings)[0];
+  assert.notEqual(a.theme, b.theme);
+  assert.equal(a.publish_at, '2026-12-21T03:30:00.000Z');
+});
+
+test('/banao parses kind, topic and time', () => {
+  const now = new Date('2026-12-19T15:00:00Z'); // 20:30 IST Saturday
+  assert.deepEqual(parseMake('/banao 26/11 ki kahani', now, IST),
+    {platform: 'youtube', kind: 'short', topic: '26/11 ki kahani', publish_at: null});
+  assert.equal(parseMake('/banao long Osama ka ant @kal 20:30', now, IST).publish_at, '2026-12-20T15:00:00.000Z');
+  assert.equal(parseMake('/banao doc Ram Mandir @21:00', now, IST).publish_at, '2026-12-19T15:30:00.000Z');
+  assert.equal(parseMake('/banao short sona @10:00', now, IST).publish_at, '2026-12-20T04:30:00.000Z'); // past -> tomorrow
+  assert.equal(parseMake('/banao reel barish', now, IST).platform, 'instagram');
+  assert.equal(parseMake('/banao', now, IST), null);
+  assert.equal(localParts(now, IST).hour, 20);
+});
+
+// ---------- Worker with fake KV, Telegram and GitHub ----------
+function fakeEnv() {
+  const store = new Map();
+  const STATE = {
+    async get(key, type) { const v = store.get(key); return v === undefined ? null : type === 'json' ? JSON.parse(v.value) : v.value; },
+    async getWithMetadata(key) { const v = store.get(key); return {value: v?.value ?? null, metadata: v?.metadata}; },
+    async put(key, value, opts = {}) { store.set(key, {value, metadata: opts.metadata}); },
+    async delete(key) { store.delete(key); },
+    async list({prefix}) { return {keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({name}))}; },
+  };
+  return {STATE, store, TELEGRAM_BOT_TOKEN: 't', TELEGRAM_OWNER_ID: '42', TELEGRAM_WEBHOOK_SECRET: 'hook-secret',
+    WORKER_SECRET: 'w'.repeat(32), GITHUB_TOKEN: 'gh', GITHUB_REPO: 'me/creator-autopilot'};
+}
+
+function capture() {
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({url: String(url), body: init.body ? JSON.parse(init.body) : null});
+    if (String(url).includes('api.telegram.org')) return new Response(JSON.stringify({ok: true, result: {}}));
+    return new Response(null, {status: 204});
+  };
+  return calls;
+}
+
+const tgUpdate = (env, update) => worker.fetch(new Request('https://w.dev/telegram', {
+  method: 'POST', headers: {'X-Telegram-Bot-Api-Secret-Token': env.TELEGRAM_WEBHOOK_SECRET}, body: JSON.stringify(update),
+}), env);
+const msg = text => ({message: {text, from: {id: 42}, chat: {id: 42, type: 'private'}}});
+
+test('rejects Telegram calls without the secret and ignores strangers', async () => {
+  const env = fakeEnv();
+  const calls = capture();
+  const bad = await worker.fetch(new Request('https://w.dev/telegram', {method: 'POST', body: '{}'}), env);
+  assert.equal(bad.status, 403);
+  await tgUpdate(env, {message: {text: '/test', from: {id: 7}, chat: {id: 7, type: 'private'}}});
+  assert.equal(calls.length, 0);
+});
+
+test('/banao dispatches a YouTube job and on-demand ready auto-publishes', async () => {
+  const env = fakeEnv();
+  const calls = capture();
+  await tgUpdate(env, msg('/banao sone ka bhav kyun gira'));
+  const dispatch = calls.find(c => c.url.includes('/workflows/youtube.yml/dispatches'));
+  assert.ok(dispatch, 'youtube workflow dispatched');
+  const id = dispatch.body.inputs.job;
+  const report = await worker.fetch(new Request('https://w.dev/job', {method: 'POST',
+    headers: {Authorization: `Bearer ${env.WORKER_SECRET}`}, body: JSON.stringify({job: id, status: 'ready', title: 'T'})}), env);
+  assert.equal(report.status, 200);
+  assert.ok(calls.some(c => c.url.includes('/workflows/publish.yml/dispatches')), 'publish dispatched');
+});
+
+test('sensitive topic waits for approval instead of auto-posting', async () => {
+  const env = fakeEnv();
+  const calls = capture();
+  await tgUpdate(env, msg('/banao Mumbai 26/11 terror attack'));
+  const id = calls.find(c => c.url.includes('youtube.yml')).body.inputs.job;
+  await worker.fetch(new Request('https://w.dev/job', {method: 'POST',
+    headers: {Authorization: `Bearer ${env.WORKER_SECRET}`}, body: JSON.stringify({job: id, status: 'ready'})}), env);
+  assert.ok(!calls.some(c => c.url.includes('publish.yml')), 'not published');
+  const card = calls.filter(c => c.url.includes('sendMessage')).at(-1).body;
+  assert.equal(card.reply_markup.inline_keyboard[0][0].callback_data, `ok:${id}`);
+});
+
+test('Instagram: three rejections then asks for a brief, brief restarts the job', async () => {
+  const env = fakeEnv();
+  const calls = capture();
+  await env.STATE.put('job:ig-1', JSON.stringify({id: 'ig-1', platform: 'instagram', kind: 'photo', status: 'ready', attempt: 1}));
+  const press = data => tgUpdate(env, {callback_query: {id: 'c', data, from: {id: 42}}});
+  await press('redo:ig-1');
+  await press('redo:ig-1');
+  assert.equal(calls.filter(c => c.url.includes('instagram.yml')).length, 2);
+  await press('redo:ig-1');
+  assert.equal(JSON.parse(env.store.get('job:ig-1').value).status, 'needs_brief');
+  await tgUpdate(env, msg('Thar ke saath sunset, black jacket'));
+  const restarted = JSON.parse(env.store.get('job:ig-1').value);
+  assert.equal(restarted.brief, 'Thar ke saath sunset, black jacket');
+  assert.equal(calls.filter(c => c.url.includes('instagram.yml')).length, 3);
+});
+
+test('late approval publishes immediately; tick publishes due YouTube unless stopped', async () => {
+  const env = fakeEnv();
+  const calls = capture();
+  const past = new Date(Date.now() - 3600_000).toISOString();
+  await env.STATE.put('job:ig-2', JSON.stringify({id: 'ig-2', platform: 'instagram', status: 'ready', publish_at: past}));
+  await tgUpdate(env, {callback_query: {id: 'c', data: 'ok:ig-2', from: {id: 42}}});
+  assert.equal(calls.filter(c => c.url.includes('publish.yml')).length, 1);
+
+  await env.STATE.put('runtime', JSON.stringify({autopilot: true}));
+  const due = '2026-12-19T08:00:00Z';
+  await env.STATE.put('job:yt-a', JSON.stringify({id: 'yt-a', platform: 'youtube', status: 'ready', publish_at: due}));
+  await env.STATE.put('job:yt-b', JSON.stringify({id: 'yt-b', platform: 'youtube', status: 'stopped', publish_at: due}));
+  await env.STATE.put('job:ig-3', JSON.stringify({id: 'ig-3', platform: 'instagram', status: 'ready', publish_at: due}));
+  await tick(env, new Date('2026-12-19T09:20:00Z')); // 14:50 IST, nothing else due
+  const published = calls.filter(c => c.url.includes('publish.yml')).map(c => c.body.inputs.job);
+  assert.deepEqual(published.slice(1), ['yt-a']);
+});
+
+test('afternoon tick produces tomorrow once; media expires', async () => {
+  const env = fakeEnv();
+  const calls = capture();
+  await env.STATE.put('runtime', JSON.stringify({autopilot: true}));
+  const t = new Date('2026-12-22T10:31:00Z'); // Tue 16:01 IST -> Wednesday slots
+  await tick(env, t);
+  await tick(env, t);
+  const jobs = calls.filter(c => c.url.includes('/dispatches')).map(c => c.body.inputs.job);
+  assert.deepEqual(jobs, ['yt-2026-12-23-0', 'yt-2026-12-23-1', 'ig-2026-12-23-0']);
+
+  const up = await worker.fetch(new Request('https://w.dev/media?hours=24', {method: 'POST',
+    headers: {Authorization: `Bearer ${env.WORKER_SECRET}`, 'Content-Type': 'image/jpeg'}, body: new Uint8Array([1, 2, 3])}), env);
+  const {url} = await up.json();
+  const got = await worker.fetch(new Request(url), env);
+  assert.equal(got.headers.get('Content-Type'), 'image/jpeg');
+  assert.equal((await got.arrayBuffer()).byteLength, 3);
+});

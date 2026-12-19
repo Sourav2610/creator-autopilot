@@ -1,0 +1,6 @@
+{
+  "name": "creator-autopilot-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node --test test/"}
+}

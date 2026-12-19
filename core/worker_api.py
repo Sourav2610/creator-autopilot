@@ -1,0 +1,39 @@
+"""Report job progress from GitHub Actions to the Cloudflare Worker.
+
+The Worker owns all state and talks to Telegram, so cloud jobs only need the Worker URL
+and the shared WORKER_SECRET. Media meant for previews or Instagram is stored by the
+Worker with an automatic expiry.
+"""
+import json
+import os
+from urllib.request import Request, urlopen
+
+
+def _base():
+    url = os.environ.get('WORKER_URL', '').strip().rstrip('/')
+    secret = os.environ.get('WORKER_SECRET', '').strip()
+    if not url.startswith('https://') or len(secret) < 20:
+        raise SystemExit('WORKER_URL and WORKER_SECRET must be set.')
+    return url, {'Authorization': f'Bearer {secret}', 'User-Agent': 'creator-autopilot/1.0'}
+
+
+def report(job, status, message='', **extra):
+    """status: started | progress | ready | failed | published"""
+    url, headers = _base()
+    body = json.dumps({'job': job, 'status': status, 'message': message[:3500], **extra}).encode()
+    request = Request(f'{url}/job', data=body, method='POST',
+                      headers={**headers, 'Content-Type': 'application/json'})
+    with urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+
+def store_media(path, content_type, hours=24):
+    """Upload a file (max 25 MB) and return its public URL; the Worker deletes it after `hours`."""
+    url, headers = _base()
+    data = open(path, 'rb').read()
+    if len(data) > 25_000_000:
+        raise ValueError('Media over 25 MB cannot be stored in the Worker.')
+    request = Request(f'{url}/media?hours={int(hours)}', data=data, method='POST',
+                      headers={**headers, 'Content-Type': content_type})
+    with urlopen(request, timeout=120) as response:
+        return json.load(response)['url']

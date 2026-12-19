@@ -1,0 +1,53 @@
+name: Deploy Cloudflare Worker
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**', 'config/settings.json', '.github/workflows/deploy-worker.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Test
+        run: cd worker && node --test test/
+      - name: Fill in this repository's KV id and name
+        env:
+          KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}
+        run: |
+          sed -i "s/KV_NAMESPACE_ID/${KV_NAMESPACE_ID}/; s#GITHUB_REPO_PLACEHOLDER#${GITHUB_REPOSITORY}#" worker/wrangler.toml
+      - name: Deploy and set Worker secrets
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          secrets: |
+            TELEGRAM_BOT_TOKEN
+            TELEGRAM_OWNER_ID
+            TELEGRAM_WEBHOOK_SECRET
+            WORKER_SECRET
+            GITHUB_TOKEN
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+          GITHUB_TOKEN: ${{ secrets.DISPATCH_TOKEN }}
+      - name: Point the Telegram bot at the Worker
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+        run: |
+          [[ -n "$WORKER_URL" ]] || { echo "Set the WORKER_URL variable after the first deploy, then rerun."; exit 0; }
+          curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
+            --data-urlencode "url=${WORKER_URL}/telegram" \
+            --data-urlencode "secret_token=${TELEGRAM_WEBHOOK_SECRET}" \
+            --data-urlencode 'allowed_updates=["message","callback_query"]' | grep -q '"ok":true'
+          echo "Telegram webhook set."
