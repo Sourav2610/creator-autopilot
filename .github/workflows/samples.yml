@@ -1,0 +1,27 @@
+name: Make samples
+on:
+  push:
+    branches: [main]
+    paths: [samples/request.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start one production run per sample
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          for item in json.load(open('samples/request.json', encoding='utf-8')):
+              workflow = item.pop('workflow')
+              job = item['id']
+              subprocess.run(['gh', 'workflow', 'run', workflow, '-f', f'job={job}', '-f',
+                              f'payload={json.dumps(item, ensure_ascii=False)}'], check=True)
+              print(f'Started {workflow} for {job}')
+          PY
