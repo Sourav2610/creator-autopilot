@@ -14,6 +14,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import time
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 import wave
@@ -67,36 +68,57 @@ def speak(text, speed=1.05):
 
 
 # ---------------- images ----------------
+def _http(request, timeout):
+    """Fetch bytes; on an HTTP error keep the server's explanation for the log."""
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            return response.read()
+    except HTTPError as error:
+        raise RuntimeError(f'HTTP {error.code}: {error.read(300).decode("utf-8", "replace")}') from None
+
+
+def _worker(prompt, seed):
+    """Workers AI through our own Worker (FLUX schnell, then SDXL lightning)."""
+    url, secret = os.environ.get('WORKER_URL', '').strip().rstrip('/'), os.environ.get('WORKER_SECRET', '').strip()
+    if not url or not secret:
+        raise RuntimeError('no Worker address')
+    return _http(Request(f'{url}/image', data=json.dumps({'prompt': prompt[:2000], 'seed': seed}).encode(), method='POST',
+                         headers={'Authorization': f'Bearer {secret}', 'Content-Type': 'application/json',
+                                  'User-Agent': 'creator-autopilot/1.0'}), 90)
+
+
+def _gemini(prompt, seed):
+    key = os.environ.get('GEMINI_API_KEY', '').strip()
+    if not key:
+        raise RuntimeError('no Gemini key')
+    body = {'contents': [{'parts': [{'text': prompt}]}], 'generationConfig': {'responseModalities': ['IMAGE']}}
+    reply = json.loads(_http(Request(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent',
+        data=json.dumps(body).encode(), method='POST',
+        headers={'x-goog-api-key': key, 'Content-Type': 'application/json'}), 90))
+    for part in ((reply.get('candidates') or [{}])[0].get('content') or {}).get('parts') or []:
+        if part.get('inlineData', {}).get('data'):
+            return base64.b64decode(part['inlineData']['data'])
+    raise RuntimeError('Gemini returned no image')
+
+
 def _cloudflare(prompt, seed):
     account, token = os.environ.get('CLOUDFLARE_ACCOUNT_ID', '').strip(), os.environ.get('CLOUDFLARE_AI_TOKEN', '').strip()
     if not account or not token:
         raise RuntimeError('no Cloudflare AI credentials')
-    request = Request(f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/black-forest-labs/flux-1-schnell',
-                      data=json.dumps({'prompt': prompt, 'steps': 6, 'seed': seed}).encode(), method='POST',
-                      headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'})
-    with urlopen(request, timeout=60) as response:
-        return base64.b64decode(json.load(response)['result']['image'])
-
-
-def _huggingface(prompt, seed):
-    token = os.environ.get('HF_TOKEN', '').strip()
-    if not token:
-        raise RuntimeError('no HF token')
-    request = Request('https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell',
-                      data=json.dumps({'inputs': prompt, 'parameters': {'seed': seed}}).encode(), method='POST',
-                      headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'})
-    with urlopen(request, timeout=180) as response:
-        return response.read()
+    raw = _http(Request(f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/black-forest-labs/flux-1-schnell',
+                        data=json.dumps({'prompt': prompt[:2000], 'steps': 8, 'seed': seed}).encode(), method='POST',
+                        headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}), 60)
+    return base64.b64decode(json.loads(raw)['result']['image'])
 
 
 def _pollinations(prompt, seed, width=768, height=1344):
     url = (f'https://image.pollinations.ai/prompt/{quote(prompt[:900])}'
-           f'?width={width}&height={height}&nologo=true&seed={seed}&model=flux')
-    with urlopen(Request(url, headers={'User-Agent': 'creator-autopilot/1.0'}), timeout=120) as response:
-        return response.read()
+           f'?width={width}&height={height}&nologo=true&seed={seed}&model=flux&referrer=creator-autopilot')
+    return _http(Request(url, headers={'User-Agent': 'creator-autopilot/1.0'}), 120)
 
 
-IMAGE_CHAIN = [_cloudflare, _huggingface, _pollinations]
+IMAGE_CHAIN = [_worker, _cloudflare, _gemini, _pollinations]
 _IMAGE_POOL = ThreadPoolExecutor(max_workers=3)
 IMAGE_DEADLINE = 100  # seconds for one picture, whatever the provider does
 _BROKEN = {}  # provider -> failures this run; after two in a row it is skipped (circuit breaker)

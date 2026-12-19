@@ -9,6 +9,10 @@ workers_dev = true
 binding = "STATE"
 id = "KV_NAMESPACE_ID"
 
+# Workers AI (free daily allowance) makes the pictures for videos and posts.
+[ai]
+binding = "AI"
+
 [vars]
 GITHUB_REPO = "GITHUB_REPO_PLACEHOLDER"
 

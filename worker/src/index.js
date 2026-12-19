@@ -321,6 +321,33 @@ async function googleCallback(env, url) {
   return new Response('YouTube connected. Ab ye tab band kar sakte ho.', {headers: {'Content-Type': 'text/plain; charset=utf-8'}});
 }
 
+// ---------- pictures from Workers AI (free daily allowance) ----------
+const IMAGE_MODELS = ['@cf/black-forest-labs/flux-1-schnell', '@cf/bytedance/stable-diffusion-xl-lightning'];
+
+async function image(request, env) {
+  if (!same(request.headers.get('Authorization'), `Bearer ${env.WORKER_SECRET}`)) return new Response(null, {status: 403});
+  if (!env.AI) return json({error: 'Workers AI binding missing'}, 501);
+  const {prompt, seed} = await request.json().catch(() => ({}));
+  if (!prompt) return json({error: 'prompt required'}, 400);
+  const errors = [];
+  for (const model of IMAGE_MODELS) {
+    try {
+      const result = model.includes('flux')
+        ? await env.AI.run(model, {prompt: String(prompt).slice(0, 2000), steps: 8, seed: Number(seed) || 1})
+        : await env.AI.run(model, {prompt: String(prompt).slice(0, 2000)});
+      if (result?.image) {
+        const bytes = Uint8Array.from(atob(result.image), char => char.charCodeAt(0));
+        return new Response(bytes, {headers: {'Content-Type': 'image/jpeg', 'X-Model': model}});
+      }
+      if (result instanceof ReadableStream) return new Response(result, {headers: {'Content-Type': 'image/png', 'X-Model': model}});
+      errors.push(`${model}: no image`);
+    } catch (error) {
+      errors.push(`${model}: ${String(error.message || error).slice(0, 200)}`);
+    }
+  }
+  return json({error: errors.join(' | ')}, 502);
+}
+
 // ---------- small notes for cloud jobs (story plans, learnings) ----------
 async function memory(request, env, url) {
   if (!same(request.headers.get('Authorization'), `Bearer ${env.WORKER_SECRET}`)) return new Response(null, {status: 403});
@@ -383,6 +410,7 @@ export default {
     if (url.pathname === '/job' && request.method === 'POST') return jobReport(request, env);
     if (url.pathname.startsWith('/media')) return media(request, env, url);
     if (url.pathname.startsWith('/memory/')) return memory(request, env, url);
+    if (url.pathname === '/image' && request.method === 'POST') return image(request, env);
     if (url.pathname === '/oauth/google' && request.method === 'GET') return googleCallback(env, url);
     if (url.pathname === '/health') return json({ok: true, autopilot: (await runtime(env)).autopilot});
     return new Response('Creator Autopilot', {status: 200});
