@@ -46,7 +46,11 @@ CALL_DEADLINE = 120  # seconds for a whole answer; a slow trickling reply is aba
 
 def _fetch(request, timeout):
     with urlopen(request, timeout=timeout) as response:
-        return json.load(response)
+        raw = response.read()
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        raise ProviderError(f'not JSON ({len(raw)} bytes): {raw[:200]!r}') from None
 
 
 def _post(url, body, headers, timeout=60):
@@ -91,7 +95,10 @@ def _call(provider, model, system, prompt, json_mode, key):
         body['response_format'] = {'type': 'json_object'}
     reply = _post(url, body, {'Authorization': f'Bearer {key}'})
     choices = reply.get('choices') or []
-    return (choices[0].get('message') or {}).get('content') or '' if choices else ''
+    text = (choices[0].get('message') or {}).get('content') or '' if choices else ''
+    if not text.strip():
+        raise ProviderError(f'empty answer: {json.dumps(reply)[:200]}')
+    return text
 
 
 def parse_json(text):

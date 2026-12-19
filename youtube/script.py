@@ -135,6 +135,11 @@ def repair(answer):
                                                 if isinstance(c, dict)]
     for beats in beat_lists:
         for beat in beats:
+            if isinstance(beat, dict):  # a wrong label is not worth a new AI call
+                sfx = str(beat.get('sfx') or 'none').lower().strip()
+                beat['sfx'] = sfx if sfx in SFX else next((k for k in SFX if k in sfx), 'impact' if sfx in ('hit', 'boom', 'braam') else 'none')
+                mood = str(beat.get('mood') or '').lower().strip()
+                beat['mood'] = mood if mood in MOODS else next((k for k in MOODS if k in mood), 'tension')
             if isinstance(beat, dict) and beat.get('narration'):
                 beat['narration'] = beat['narration'].translate(DIGITS)
             for key in ('line', 'big_word'):
