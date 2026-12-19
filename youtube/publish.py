@@ -84,11 +84,19 @@ def add_to_playlist(video_id, name, token):
                                  data=body.encode(), headers=headers), timeout=30) as response:
                 found = [json.load(response)['id']]
         body = json.dumps({'snippet': {'playlistId': found[0], 'resourceId': {'kind': 'youtube#video', 'videoId': video_id}}})
-        with urlopen(Request('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', data=body.encode(),
-                             headers=headers), timeout=30):
-            return True
+        for attempt in range(4):  # a just-uploaded video or just-made playlist answers 409 for a while
+            try:
+                with urlopen(Request('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet',
+                                     data=body.encode(), headers=headers), timeout=30):
+                    return True
+            except HTTPError as error:
+                if error.code != 409 or attempt == 3:
+                    raise
+                time.sleep(30 * (attempt + 1))
     except HTTPError as error:
-        print(f'Playlist skipped ({error.code}); reconnect with /connect youtube for playlist access.')
+        detail = error.read()[:300]
+        hint = ' Reconnect with /connect youtube.' if error.code in (401, 403) else ''
+        print(f'Playlist skipped ({error.code}): {detail!r}.{hint}')
         return False
 
 
