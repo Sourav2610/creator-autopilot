@@ -15,7 +15,7 @@ SYSTEM = (
 SFX = ['whoosh', 'impact', 'riser', 'heartbeat', 'none']
 SHAPES = {
     'short': {'beats': (7, 8), 'words': (9, 19), 'total': (80, 130)},
-    'chapter': {'beats': (7, 9), 'words': (22, 38), 'total': (190, 300)},
+    'chapter': {'beats': (7, 10), 'words': (16, 42), 'total': (165, 330)},
 }
 LONG_CHAPTERS = {'long': 7, 'documentary': 12}
 
@@ -124,7 +124,7 @@ def long_film(topic, material, kind='long', previous=''):
             f'"{chapter["heading"]}". It covers: {chapter["covers"]}\n'
             f'Already told (do not repeat): {" | ".join(told[-4:]) or "nothing yet"}\n{STYLE}\n'
             f'Return JSON: {{"beats": 7 to 9 beats}}. {BEAT_FORMAT}\n'
-            f'Each narration is 22 to 38 words.\n\n<material>\n{material[:16000]}\n</material>',
+            f'Each narration is two full spoken sentences, 26 to 38 words (count them); the chapter totals 210 to 300 words.\n\n<material>\n{material[:16000]}\n</material>',
             SYSTEM, json_mode=True, check=lambda a: check_beats(a.get('beats') or [], 'chapter'))
         film['chapters'].append({'heading': chapter['heading'], 'beats': written['beats']})
         told.append(chapter['covers'])

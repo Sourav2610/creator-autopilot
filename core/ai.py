@@ -100,6 +100,42 @@ def parse_json(text):
         return json.loads(text[start:end + 1])
 
 
+MODEL_LISTS = {
+    'groq': 'https://api.groq.com/openai/v1/models',
+    'openrouter': 'https://openrouter.ai/api/v1/models',
+    'gemini': 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',
+}
+_DEAD, _DISCOVERED = set(), {}
+
+
+def discover(provider, key):
+    """When configured model names stop existing, ask the provider which chat models it has now."""
+    if provider in _DISCOVERED or provider not in MODEL_LISTS:
+        return _DISCOVERED.get(provider, [])
+    headers = {'x-goog-api-key': key} if provider == 'gemini' else {'Authorization': f'Bearer {key}'}
+    try:
+        request = Request(MODEL_LISTS[provider], headers={'User-Agent': 'creator-autopilot/1.0', **headers})
+        listing = _POOL.submit(_fetch, request, 30).result(timeout=40)
+    except Exception:
+        _DISCOVERED[provider] = []
+        return []
+    if provider == 'gemini':
+        names = [m['name'].split('/', 1)[1] for m in listing.get('models', [])
+                 if 'generateContent' in m.get('supportedGenerationMethods', [])
+                 and 'flash' in m['name'] and not re.search(r'image|tts|audio|live|embed|thinking', m['name'])]
+    else:
+        names = [m['id'] for m in listing.get('data', [])]
+        if provider == 'openrouter':
+            names = [n for n in names if n.endswith(':free')]
+        names = [n for n in names if not re.search(r'whisper|tts|guard|embed|vision|audio|image|prompt', n, re.I)]
+
+    def size(name):  # prefer the biggest models
+        found = re.findall(r'(\d+)b', name.lower())
+        return max(map(int, found)) if found else 0
+    _DISCOVERED[provider] = sorted(names, key=size, reverse=True)[:3]
+    return _DISCOVERED[provider]
+
+
 def available():
     return [name for name in SETTINGS['ai']['text_chain'] if os.environ.get(KEYS[name], '').strip()]
 
@@ -116,7 +152,13 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
     failures, feedback = [], ''
     for provider in providers:
         key = os.environ[KEYS[provider]].strip()
-        for model in SETTINGS['ai']['models'][provider]:
+        models = list(SETTINGS['ai']['models'][provider])
+        index = 0
+        while index < len(models):
+            model = models[index]
+            index += 1
+            if (provider, model) in _DEAD:
+                continue
             for attempt in range(2):
                 text_prompt = prompt + (f'\n\nYour previous answer was rejected. Fix these problems:\n{feedback}'
                                         if feedback else '')
@@ -129,6 +171,13 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                     message = str(error)
                     failures.append(f'{provider}/{model}: {message[:160]}')
                     log(f'AI {provider}/{model} failed: {message[:160]}')
+                    if re.search(r'HTTP (404|400).*(model|not found|does not exist|decommission)', message, re.I | re.S):
+                        _DEAD.add((provider, model))  # renamed or retired: find what exists now
+                        extra = [m for m in discover(provider, key) if m not in models]
+                        if extra:
+                            log(f'AI {provider}: using current models {extra}')
+                            models += extra
+                        break
                     if 'quota' in message.lower() or 'exceeded' in message.lower():
                         break  # daily quota gone: retrying this model is pointless
                     if re.search(r'HTTP (429|5\d\d)', message) and attempt == 0:
