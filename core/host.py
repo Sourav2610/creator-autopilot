@@ -11,11 +11,29 @@ import numpy as np
 from core import telegram, worker_api
 
 
+YUNET = 'https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx'
+
+
+def _model():
+    from urllib.request import urlopen
+    path = Path.home() / '.cache' / 'yunet.onnx'
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with urlopen(YUNET, timeout=60) as response:
+            path.write_bytes(response.read())
+    return str(path)
+
+
 def _faces(rgb):
+    """Face boxes (x, y, w, h) with OpenCV's YuNet detector (the old Haar cascades are gone in OpenCV 5)."""
     import cv2
-    grey = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
-    cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
-    return cascade.detectMultiScale(grey, 1.1, 6, minSize=(max(60, grey.shape[1] // 10),) * 2)
+    h, w = rgb.shape[:2]
+    scale = min(1.0, 960 / max(h, w))
+    small = cv2.resize(rgb, (int(w * scale), int(h * scale))) if scale < 1 else rgb
+    detector = cv2.FaceDetectorYN.create(_model(), '', (small.shape[1], small.shape[0]), 0.8)
+    _, found = detector.detect(cv2.cvtColor(small, cv2.COLOR_RGB2BGR))
+    boxes = [] if found is None else [tuple(int(v / scale) for v in f[:4]) for f in found]
+    return [b for b in boxes if b[2] >= max(60, w // 10)]
 
 
 def host_photos(folder, limit=12, log=print):

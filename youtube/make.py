@@ -203,7 +203,12 @@ def make(job):
         beats = add_source_cards(beats, found, facts, 1 if vertical else 6)
     log('Generating pictures')
     sources = pictures(beats, OUT / 'images', vertical, both=vertical)
-    face = add_host(beats, vertical) if cinematic else None
+    face = None
+    if cinematic:
+        try:
+            face = add_host(beats, vertical)
+        except Exception as error:  # the owner's face is a bonus; never lose the video over it
+            log(f'Host shot skipped: {error!r}')
     log('Recording voice and rendering')
     OUT.mkdir(exist_ok=True)
     video = OUT / 'video.mp4'
