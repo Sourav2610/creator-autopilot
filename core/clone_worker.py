@@ -26,6 +26,17 @@ torch.load = _cpu_load
 def main():
     job = json.loads(open(sys.argv[1], encoding='utf-8').read())
     torch.set_num_threads(4)
+    if job.get('mode') == 'convert':
+        # Voice conversion: a clear Hindi narrator says the words, then only the voice is swapped for the
+        # owner's, so pronunciation stays exact and the timbre is his.
+        from chatterbox.vc import ChatterboxVC
+        model = ChatterboxVC.from_pretrained(device='cpu')
+        model.set_target_voice(job['ref'])
+        for n, source in enumerate(job['sources']):
+            wav = model.generate(source)
+            torchaudio.save(f"{job['out']}/line_{n:02d}.wav", wav, model.sr)
+            print(f'voice line {n + 1}/{len(job["sources"])} (converted)', flush=True)
+        return
     model = ChatterboxMultilingualTTS.from_pretrained(device='cpu')  # must be the string: the loader compares it to "cpu"
     model.prepare_conditionals(job['ref'], exaggeration=job.get('emotion', 0.5))
     for n, line in enumerate(job['lines']):

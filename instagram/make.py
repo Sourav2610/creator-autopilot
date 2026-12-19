@@ -298,7 +298,10 @@ def reel(job):
     if SHAYARI.get('repeat_first_line', True) and len(lines) >= 4:
         spoken = [lines[0]] + lines  # mushaira andaaz: the opening line is said twice
     from core import owner_voice
-    cloned = owner_voice.speak_lines(spoken, OUT, pace=0.35, emotion=0.55, log=log)
+    mode = job.get('voice_mode') or SHAYARI.get('voice_mode', 'convert')
+    cloned = owner_voice.speak_lines(spoken, OUT, pace=0.35, emotion=0.55, speed=speed, mode=mode, log=log)
+    if cloned is None and mode == 'convert':
+        cloned = owner_voice.speak_lines(spoken, OUT, pace=0.35, emotion=0.55, mode='clone', log=log)
     owner_voice_used = cloned is not None
     for n, line in enumerate(spoken):
         audio = cloned[n] if cloned else media.speak(line, speed=speed)

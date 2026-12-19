@@ -41,6 +41,23 @@ def _seconds(path):
         return handle.getnframes() / handle.getframerate()
 
 
+def best_window(path, seconds):
+    """Start of the stretch with the most steady speech (fewest pauses, no clipping)."""
+    with wave.open(str(path)) as handle:
+        rate = handle.getframerate()
+        audio = np.frombuffer(handle.readframes(handle.getnframes()), np.int16).astype(np.float32) / 32768
+    frame = rate // 10
+    energy = np.array([np.sqrt(np.mean(audio[i:i + frame] ** 2)) for i in range(0, len(audio) - frame, frame)])
+    if len(energy) <= seconds * 10:
+        return 0.0
+    voiced = (energy > max(0.01, np.percentile(energy, 30))).astype(float)
+    clipped = np.array([np.max(np.abs(audio[i:i + frame])) > 0.98 for i in range(0, len(audio) - frame, frame)], float)
+    score = voiced - 2 * clipped
+    span = int(seconds * 10)
+    sums = np.convolve(score, np.ones(span), 'valid')
+    return float(np.argmax(sums)) / 10
+
+
 def reference(folder, log=print):
     """Download the owner's voice notes and cut the best reference: ~12 s of speech from the longest one."""
     folder = Path(folder)
@@ -60,14 +77,39 @@ def reference(folder, log=print):
         return None
     length, best = max(clips)
     ref = folder / 'reference.wav'
-    start = 1.0 if length > 16 else 0.0
-    media.run('-ss', start, '-t', 12, '-i', best, '-af', 'loudnorm=I=-18', '-ac', 1, '-ar', 24000, ref)
-    log(f'Voice reference: {min(12, length):.0f}s from a {length:.0f}s note ({len(clips)} notes)')
+    start = best_window(best, 10.0)
+    media.run('-ss', round(start, 2), '-t', 10, '-i', best, '-af', 'loudnorm=I=-18', '-ac', 1, '-ar', 24000, ref)
+    log(f'Voice reference: 10s from {start:.0f}s of a {length:.0f}s note ({len(clips)} notes)')
     return ref
 
 
-def speak_lines(lines, folder, pace=0.4, emotion=0.5, log=print):
-    """[audio array at media.RATE] in the owner's voice, one per line; None when cloning is not possible."""
+def _run(request, folder, count, log):
+    out = folder / 'cloned'
+    out.mkdir(parents=True, exist_ok=True)
+    for stale in out.glob('*.wav'):
+        stale.unlink()
+    request['out'] = str(out)
+    path = folder / 'clone.json'
+    path.write_text(json.dumps(request, ensure_ascii=False), encoding='utf-8')
+    worker = Path(__file__).with_name('clone_worker.py')
+    subprocess.run([str(_python()), str(worker), str(path)], check=True, timeout=3600)
+    result = []
+    for n in range(count):
+        wav = out / f'line_{n:02d}.wav'
+        fixed = out / f'line_{n:02d}_24k.wav'
+        media.run('-i', wav, '-ac', 1, '-ar', media.RATE, '-c:a', 'pcm_s16le', fixed)
+        with wave.open(str(fixed)) as handle:
+            audio = np.frombuffer(handle.readframes(handle.getnframes()), np.int16).astype(np.float32) / 32768
+        result.append((audio / max(1e-6, float(np.max(np.abs(audio)))) * 0.9).astype(np.float32))
+    return result
+
+
+def speak_lines(lines, folder, pace=0.4, emotion=0.5, speed=0.85, mode='convert', log=print):
+    """[audio array at media.RATE] in the owner's voice, one per line; None when it is not possible.
+
+    mode 'convert' (default): the Hindi narrator voice reads each line with exact pronunciation and only the
+    voice is converted to the owner's. mode 'clone': the cloned voice reads the text itself.
+    """
     folder = Path(folder)
     try:
         ref = reference(folder / 'voice_ref', log)
@@ -75,22 +117,15 @@ def speak_lines(lines, folder, pace=0.4, emotion=0.5, log=print):
             log('No voice notes from the owner yet: send a 1-2 minute voice note to the bot.')
             return None
         setup(log)
-        out = folder / 'cloned'
-        out.mkdir(parents=True, exist_ok=True)
-        request = folder / 'clone.json'
-        request.write_text(json.dumps({'ref': str(ref), 'lines': list(lines), 'out': str(out), 'pace': pace,
-                                       'emotion': emotion}, ensure_ascii=False), encoding='utf-8')
-        worker = Path(__file__).with_name('clone_worker.py')
-        subprocess.run([str(_python()), str(worker), str(request)], check=True, timeout=3600)
-        result = []
-        for n in range(len(lines)):
-            wav = out / f'line_{n:02d}.wav'
-            fixed = out / f'line_{n:02d}_24k.wav'
-            media.run('-i', wav, '-ac', 1, '-ar', media.RATE, '-c:a', 'pcm_s16le', fixed)
-            with wave.open(str(fixed)) as handle:
-                audio = np.frombuffer(handle.readframes(handle.getnframes()), np.int16).astype(np.float32) / 32768
-            result.append((audio / max(1e-6, float(np.max(np.abs(audio)))) * 0.9).astype(np.float32))
-        return result
+        if mode == 'convert':
+            sources = []
+            for n, line in enumerate(lines):
+                source = folder / f'narrator_{n:02d}.wav'
+                media.write_wav(media.speak(line, speed=speed), source)
+                sources.append(str(source))
+            return _run({'mode': 'convert', 'ref': str(ref), 'sources': sources}, folder, len(lines), log)
+        return _run({'mode': 'clone', 'ref': str(ref), 'lines': list(lines), 'pace': pace, 'emotion': emotion},
+                    folder, len(lines), log)
     except Exception as error:
-        log(f'Owner voice failed: {str(error)[:300]}')
+        log(f'Owner voice ({mode}) failed: {str(error)[:300]}')
         return None
