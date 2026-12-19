@@ -26,7 +26,7 @@ torch.load = _cpu_load
 def main():
     job = json.loads(open(sys.argv[1], encoding='utf-8').read())
     torch.set_num_threads(4)
-    model = ChatterboxMultilingualTTS.from_pretrained(device=torch.device('cpu'))
+    model = ChatterboxMultilingualTTS.from_pretrained(device='cpu')  # must be the string: the loader compares it to "cpu"
     model.prepare_conditionals(job['ref'], exaggeration=job.get('emotion', 0.5))
     for n, line in enumerate(job['lines']):
         wav = model.generate(line, language_id='hi', exaggeration=job.get('emotion', 0.5),
