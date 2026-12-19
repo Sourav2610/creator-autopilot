@@ -12,6 +12,17 @@ import torchaudio
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
 
+_load = torch.load
+
+
+def _cpu_load(*args, **kwargs):  # the published checkpoints were saved on GPU; this runner has none
+    kwargs.setdefault('map_location', torch.device('cpu'))
+    return _load(*args, **kwargs)
+
+
+torch.load = _cpu_load
+
+
 def main():
     job = json.loads(open(sys.argv[1], encoding='utf-8').read())
     torch.set_num_threads(4)

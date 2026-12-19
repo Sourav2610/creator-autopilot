@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from core import ai, telegram, worker_api
@@ -35,8 +36,15 @@ def gh(path, raw=False):
     request = Request(f'https://api.github.com/repos/{REPO}/{path}', headers={
         'Authorization': f'Bearer {os.environ["GITHUB_TOKEN"]}', 'Accept': 'application/vnd.github+json',
         'User-Agent': 'creator-autopilot'})
-    with urlopen(request, timeout=60) as response:
-        data = response.read()
+    try:
+        with urlopen(request, timeout=60) as response:
+            data = response.read()
+    except HTTPError as error:
+        # Logs answer with a redirect to signed storage, which refuses the GitHub token: follow it bare.
+        if error.code != 401 or not error.url or 'api.github.com' in error.url:
+            raise
+        with urlopen(Request(error.url, headers={'User-Agent': 'creator-autopilot'}), timeout=60) as response:
+            data = response.read()
     return data.decode('utf-8', 'replace') if raw else json.loads(data)
 
 

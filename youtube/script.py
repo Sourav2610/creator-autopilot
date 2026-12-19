@@ -211,6 +211,10 @@ def long_film(topic, material, kind='long', previous='', facts=None):
         SYSTEM, json_mode=True,
         check=lambda a: [] if len(a.get('chapters') or []) == chapters and a.get('title') else
         [f'Return exactly {chapters} chapters and a title.'])
+    for chapter in outline['chapters']:  # models sometimes answer with lists where text was asked for
+        for key in ('heading', 'covers'):
+            value = chapter.get(key, '')
+            chapter[key] = '; '.join(map(str, value)) if isinstance(value, list) else str(value)
     film = {key: outline[key] for key in ('title', 'description', 'tags')}
     film['chapters'] = []
     told = []

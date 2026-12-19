@@ -285,6 +285,8 @@ def main():
                           platform='youtube', kind=job.get('kind', 'short'),
                           artifact=f'youtube-{job["id"]}', preview_url=meta.get('preview_url', ''))
     except Exception as error:
+        import traceback
+        traceback.print_exc()  # the doctor reads the traceback to find the file and line
         log(f'FAILED: {error!r}')
         try:
             worker_api.report(job['id'], 'failed', f'{type(error).__name__}: {error}'[:500])
