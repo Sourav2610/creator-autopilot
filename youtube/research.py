@@ -136,13 +136,14 @@ def collect(topic, queries=None, keys=None, extra_urls=None):
     """
     queries = queries or {'en': [topic], 'hi': [topic]}
     keys = keys or topic.split()
-    blocks, sources, seen = [], [], set()
+    blocks, sources, texts, seen = [], [], [], set()
 
     def add(title, url, text):
         if url in seen:
             return
         seen.add(url)
         sources.append({'title': title, 'url': url})
+        texts.append(text)
         blocks.append(f'[S{len(sources)}] {title}\n{text}')
 
     for url in extra_urls or []:
@@ -177,4 +178,4 @@ def collect(topic, queries=None, keys=None, extra_urls=None):
                         add(item['title'], item['url'], f'News headline ({item["date"][:16]}): {item["title"]}')
             except Exception as error:
                 print(f'News unavailable: {error}')
-    return {'material': '\n\n'.join(blocks)[:30000], 'sources': sources[:20]}
+    return {'material': '\n\n'.join(blocks)[:30000], 'sources': sources[:20], 'texts': texts[:20]}

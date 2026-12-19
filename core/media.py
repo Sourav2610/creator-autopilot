@@ -261,6 +261,53 @@ def _text_file(work, name, text):
     return name
 
 
+def text_layers(work, index, big, line, vertical=True, card=False, brand='', show_big=True, fade_line=True):
+    """drawtext filters for one shot: kinetic big word, caption and channel name, always inside the frame."""
+    work = Path(work)
+    font, font_latin = _local(work, FONT), _local(work, FONT_LATIN)
+    w, h = (1080, 1920) if vertical else (1920, 1080)
+    accent = ACCENTS[index % len(ACCENTS)]
+    safe = w * (0.82 if vertical else 0.86)
+    big_lines, big_size = fit_text(big or '', work / font, safe, round(h / (8.5 if vertical else 7.5)),
+                                   round(h / 22), max_lines=2)
+    line_lines, line_size = fit_text(line or '', work / font, safe, round(h / (30 if vertical else 24)),
+                                     round(h / 48), max_lines=2)
+    filters = []
+
+    def lines_at(lines, size, centre, style, name, scale='1'):
+        """One drawtext per line at a fixed pitch, so lines never collide whatever the font."""
+        pitch = round(size * 1.3)
+        first = centre - pitch * (len(lines) - 1) / 2
+        out = []
+        for row, text in enumerate(lines):
+            if not text:
+                continue
+            file = _text_file(work, f'{name}{index}_{row}.txt', text)
+            out.append(f"drawtext=fontfile={font}:textfile={file}:expansion=none:fontsize='{size}*{scale}':"
+                       f"x=(w-tw)/2:y={round(first + row * pitch)}-th/2:{style}")
+        return out
+
+    if card:
+        size = min(big_size, round(h / 12))
+        filters += lines_at(big_lines, size, h / 2, f"fontcolor={accent}:borderw=4:bordercolor=black@0.7:"
+                            f"alpha='min(1,t/0.35)'", 'big')
+        filters += lines_at(line_lines, line_size, h * 0.62, "fontcolor=white:borderw=3:bordercolor=black@0.8:"
+                            "alpha='if(lt(t,0.3),0,min(1,(t-0.3)/0.3))'", 'line')
+    else:
+        if show_big:
+            filters += lines_at(big_lines, big_size, h * (0.27 if vertical else 0.2),
+                                f"fontcolor={accent}:borderw=5:bordercolor=black@0.75:shadowcolor=black@0.6:"
+                                f"shadowx=6:shadowy=6:alpha='min(1,t/0.18)'", 'big', scale='min(1,0.55+t*2.6)')
+        line_alpha = "alpha='if(lt(t,0.25),0,min(1,(t-0.25)/0.3))'" if fade_line else 'alpha=1'
+        filters += lines_at(line_lines, line_size, h * (0.73 if vertical else 0.84),
+                            f"fontcolor=white:borderw=3:bordercolor=black@0.8:{line_alpha}", 'line')
+    if brand:
+        brand_file = _text_file(work, 'brand.txt', brand)
+        filters.append(f'drawtext=fontfile={font_latin}:textfile={brand_file}:expansion=none:fontcolor=white@0.75:'
+                       f'fontsize={round(h / 60)}:x=w*0.05:y=h*0.04')
+    return filters
+
+
 def clip(work, index, picture, seconds, big, line, vertical=True, brand='', card=False):
     """Render one beat: moving picture, colour grade, grain, kinetic big word and caption."""
     font, font_latin = _local(work, FONT), _local(work, FONT_LATIN)
@@ -284,36 +331,7 @@ def clip(work, index, picture, seconds, big, line, vertical=True, brand='', card
         'noise=alls=4:allf=t',
         f'drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.38:color=black@0.45:t=fill',
     ]
-    def lines_at(lines, size, centre, style, name, scale='1'):
-        """One drawtext per line at a fixed pitch, so lines never collide whatever the font."""
-        pitch = round(size * 1.3)
-        first = centre - pitch * (len(lines) - 1) / 2
-        out = []
-        for row, text in enumerate(lines):
-            file = _text_file(work, f'{name}{index}_{row}.txt', text)
-            out.append(f"drawtext=fontfile={font}:textfile={file}:expansion=none:fontsize='{size}*{scale}':"
-                       f"x=(w-tw)/2:y={round(first + row * pitch)}-th/2:{style}")
-        return out
-
-    if card:
-        size = min(big_size, round(h / 12))
-        filters.append('boxblur=8:2')
-        filters += lines_at(big_lines, size, h / 2, f"fontcolor={accent}:borderw=4:bordercolor=black@0.7:"
-                            f"alpha='min(1,t/0.35)'", 'big')
-        if line_lines and line_lines[0]:
-            filters += lines_at(line_lines, line_size, h * 0.62, "fontcolor=white:borderw=3:bordercolor=black@0.8:"
-                                "alpha='if(lt(t,0.3),0,min(1,(t-0.3)/0.3))'", 'line')
-    else:
-        filters += lines_at(big_lines, big_size, h * (0.27 if vertical else 0.2),
-                            f"fontcolor={accent}:borderw=5:bordercolor=black@0.75:shadowcolor=black@0.6:"
-                            f"shadowx=6:shadowy=6:alpha='min(1,t/0.18)'", 'big', scale='min(1,0.55+t*2.6)')
-        filters += lines_at(line_lines, line_size, h * (0.73 if vertical else 0.84),
-                            "fontcolor=white:borderw=3:bordercolor=black@0.8:"
-                            "alpha='if(lt(t,0.25),0,min(1,(t-0.25)/0.3))'", 'line')
-    if brand:
-        brand_file = _text_file(work, 'brand.txt', brand)
-        filters.append(f'drawtext=fontfile={font_latin}:textfile={brand_file}:expansion=none:fontcolor=white@0.75:'
-                       f'fontsize={round(h / 60)}:x=w*0.05:y=h*0.04')
+    filters += (['boxblur=8:2'] if card else []) + text_layers(work, index, big, line, vertical, card, brand)
     filters.append(f"fade=in:0:{4 if index % 3 else 6}:color={'white' if index % 4 == 2 else 'black'}")
     out = work / f'clip{index:03d}.mp4'
     run('-i', Path(picture).resolve(), '-vf', ','.join(filters), '-frames:v', frames, '-an',

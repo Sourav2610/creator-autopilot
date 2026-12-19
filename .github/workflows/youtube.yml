@@ -21,7 +21,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: hf-kokoro-v1
+          key: hf-models-v2
+          restore-keys: hf-kokoro-v1
       - name: Install voice and video tools
         run: |
           sudo apt-get update -qq &

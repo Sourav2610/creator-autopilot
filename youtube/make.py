@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 import time
 
-from core import ai, media, telegram, worker_api
+from core import ai, cinema, host, media, telegram, worker_api
 from youtube import research, script
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -90,16 +90,68 @@ def full_film_slot(job):
     return None
 
 
-def pictures(beats, folder, vertical):
+def pictures(beats, folder, vertical, both=True):
+    """One picture per visual. Shorts use both visuals of a beat; long films the second on every third beat."""
     folder.mkdir(parents=True, exist_ok=True)
-    used = {}
+    used, count = {}, 0
     for index, beat in enumerate(beats):
-        path = folder / f'img{index:03d}.jpg'
-        source = media.image(beat['visual'], path, vertical=vertical)
-        used[source] = used.get(source, 0) + 1
-        beat['picture'] = path
+        if beat.get('source_card'):
+            continue
+        prompts = [beat['visual']] + ([beat['visual2']] if beat.get('visual2') and (both or index % 3 == 1) else [])
+        beat['pictures'] = []
+        for prompt in prompts:
+            path = folder / f'img{count:03d}.jpg'
+            count += 1
+            source = media.image(prompt, path, vertical=vertical)
+            used[source] = used.get(source, 0) + 1
+            beat['pictures'].append(path)
+        beat['picture'] = beat['pictures'][0]
+    for index, beat in enumerate(beats):  # a source card sits on a blurred copy of the next picture
+        if beat.get('source_card'):
+            following = next((b for b in beats[index + 1:] if b.get('pictures')), None) or \
+                next(b for b in reversed(beats[:index]) if b.get('pictures'))
+            beat['pictures'] = following['pictures'][:1]
     log(f'Images: {used}')
     return used
+
+
+def add_host(beats, vertical):
+    """Sourav's own face: it introduces every long film and sits behind the Short's closing card."""
+    photos = host.host_photos(OUT / 'host', log=log)
+    if not photos:
+        log('No host photos yet: send clear face photos to the bot')
+        return
+    face = host.portrait(*photos[0], vertical=vertical)
+    if vertical:
+        for beat in beats:
+            if beat.get('card') and beat is beats[-1]:
+                beat['pictures'] = [face]
+                beat['mood'] = 'warm'
+    else:
+        beats.insert(1, {'narration': 'नमस्कार, मैं हूँ सौरव महादेव, और आप देख रहे हैं कहानी का सबूत।',
+                         'big_word': 'सौरव महादेव', 'line': 'कहानी का सबूत', 'pictures': [face],
+                         'mood': 'warm', 'sfx': 'impact'})
+
+
+def add_source_cards(beats, found, facts, limit):
+    """Before the first beat that relies on a source, show that source on screen with the sentence it gave."""
+    shown, out = set(), []
+    for beat in beats:
+        ref = str(beat.get('source') or '').split(',')[0].strip()
+        if ref.startswith('S') and ref[1:].isdigit() and ref not in shown and len(shown) < limit:
+            number = int(ref[1:]) - 1
+            if 0 <= number < len(found['sources']):
+                claims = ' '.join(f.get('fact', '') for f in facts.get('facts', [])
+                                  if ref in [x.strip() for x in str(f.get('source', '')).split(',')])
+                quote = cinema.find_quote(found['texts'][number], claims)
+                if not quote:
+                    quote = next((s for s in found['texts'][number].split('. ') if 60 < len(s) < 300), '')
+                if quote:
+                    out.append({'source_card': {'source': found['sources'][number], 'quote': quote.strip()},
+                                'mood': 'news', 'narration': '', 'big_word': '', 'line': ''})
+                    shown.add(ref)
+        out.append(beat)
+    return out
 
 
 def thumbnail(picture, title, path):
@@ -169,16 +221,21 @@ def make(job):
         title, description, tags = film['title'], film['description'], film.get('tags', [])
     worker_api.report(job['id'], 'progress', f'Script ready: {title} ({len(beats)} beats)', title=title)
 
+    cinematic = SETTINGS['youtube'].get('style', 'cinematic') == 'cinematic'
+    if cinematic:
+        beats = add_source_cards(beats, found, facts, 1 if vertical else 6)
     log('Generating pictures')
-    sources = pictures(beats, OUT / 'images', vertical)
+    sources = pictures(beats, OUT / 'images', vertical, both=vertical)
+    if cinematic:
+        add_host(beats, vertical)
     log('Recording voice and rendering')
     OUT.mkdir(exist_ok=True)
     video = OUT / 'video.mp4'
-    seconds = media.assemble(OUT / 'work', beats, video, vertical=vertical,
-                             brand=SETTINGS['youtube']['channel_name'], log=log)
+    render = cinema.assemble if cinematic else media.assemble
+    seconds = render(OUT / 'work', beats, video, vertical=vertical, brand=SETTINGS['youtube']['channel_name'], log=log)
     log(f'Rendered {seconds:.1f}s, {video.stat().st_size / 1e6:.1f} MB')
     if not vertical:
-        thumbnail(next(b['picture'] for b in beats if not b.get('card')), title, OUT / 'thumbnail.jpg')
+        thumbnail(next(b['picture'] for b in beats if not b.get('card') and b.get('picture')), title, OUT / 'thumbnail.jpg')
 
     hashtags = ' '.join('#' + t.replace(' ', '') for t in (tags[:3] if vertical else []))
     full = full_film_slot(job) if vertical else None
