@@ -180,6 +180,7 @@ async function onButton(env, callback) {
       await env.STATE.put('awaiting_brief', job.id, {expirationTtl: 2 * DAY});
       return say(env, `${limit} version reject ho gaye. Batao kaisa chahiye? Bas reply mein likh do.`);
     }
+    job.retries = 0;
     await startJob(env, job, WORKFLOWS[job.platform]);
     return say(env, `🔁 Naya version (${job.attempt}/${limit}) ban raha hai.`);
   }
@@ -207,9 +208,26 @@ async function telegram(request, env) {
         await startJob(env, job, WORKFLOWS[job.platform]);
         await say(env, '👍 Samajh gaya, aapke hisaab se naya version bana raha hoon.');
       }
+    } else if (message.photo || message.voice || message.audio || message.document) {
+      await saveReference(env, message);
     } else if (message.text) await onMessage(env, message);
   }
   return new Response(null, {status: 204});
+}
+
+// Photos and voice notes sent to the bot become private references (face sheet, voice clone).
+async function saveReference(env, message) {
+  const isImage = message.photo || message.document?.mime_type?.startsWith('image/');
+  const fileId = message.photo ? message.photo.at(-1).file_id
+    : (message.voice || message.audio || message.document)?.file_id;
+  if (!fileId) return null;
+  const key = isImage ? 'memory:face_refs' : 'memory:voice_refs';
+  const list = (await env.STATE.get(key, 'json')) || [];
+  if (!list.includes(fileId)) list.push(fileId);
+  await env.STATE.put(key, JSON.stringify(list.slice(-40)));
+  return say(env, isImage
+    ? `📷 Photo save (${list.length}). 15-20 alag angle/light wali photos best rahengi. Ye kabhi post nahi hongi.`
+    : `🎙️ Voice sample save (${list.length}). 1-2 minute saaf aawaz kaafi hai.`);
 }
 
 // ---------- jobs reporting from GitHub ----------
@@ -232,6 +250,8 @@ async function previewCard(env, job) {
 
 async function publishJob(env, job) {
   job.status = 'publishing';
+  job.publishing = true;
+  job.retries = 0;
   await putJob(env, job);
   return startJob(env, job, WORKFLOWS.publish);
 }
@@ -254,7 +274,15 @@ async function jobReport(request, env) {
       await previewCard(env, job);
     }
   } else if (status === 'failed') {
-    await say(env, `❌ ${job.id} fail: ${message || 'unknown error'}`);
+    job.retries = (job.retries || 0) + 1;
+    const workflow = job.publishing ? WORKFLOWS.publish : WORKFLOWS[job.platform];
+    if (job.retries <= 1 && workflow) {
+      await putJob(env, job);
+      await startJob(env, job, workflow);
+      await say(env, `🔧 ${job.id} fail hua (${(message || '').slice(0, 160)}). Apne aap dobara chala raha hoon.`);
+    } else {
+      await say(env, `❌ ${job.id} do baar fail: ${message || 'unknown error'}\nMain code dekh ke theek karunga; tab tak ye item skip.`);
+    }
   } else if (status === 'published') {
     await say(env, `🎉 Post ho gaya: ${job.title || job.topic || job.id}\n${job.url || ''}`);
   }

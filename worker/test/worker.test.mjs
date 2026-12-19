@@ -169,3 +169,28 @@ test('review mode: ready items only get a card, nothing publishes without approv
     settings.review_mode = false;
   }
 });
+
+const jobReportCall = (env, body) => worker.fetch(new Request('https://w.dev/job', {
+  method: 'POST', headers: {Authorization: `Bearer ${env.WORKER_SECRET}`}, body: JSON.stringify(body),
+}), env);
+
+test('a failed job is retried once automatically, then reported', async () => {
+  const env = fakeEnv();
+  const calls = capture();
+  await env.STATE.put('job:yt-f', JSON.stringify({id: 'yt-f', platform: 'youtube', status: 'queued'}));
+  await jobReportCall(env, {job: 'yt-f', status: 'failed', message: 'boom'});
+  assert.equal(calls.filter(c => c.url.includes('youtube.yml')).length, 1);
+  await jobReportCall(env, {job: 'yt-f', status: 'failed', message: 'boom again'});
+  assert.equal(calls.filter(c => c.url.includes('youtube.yml')).length, 1);
+  assert.ok(calls.some(c => c.body?.text?.includes('do baar fail')));
+});
+
+test('photos and voice notes sent to the bot are saved as private references', async () => {
+  const env = fakeEnv();
+  capture();
+  const base = {from: {id: 42}, chat: {id: 42, type: 'private'}};
+  await tgUpdate(env, {message: {...base, photo: [{file_id: 'small'}, {file_id: 'big'}]}});
+  await tgUpdate(env, {message: {...base, voice: {file_id: 'v1'}}});
+  assert.deepEqual(JSON.parse(await env.STATE.get('memory:face_refs')), ['big']);
+  assert.deepEqual(JSON.parse(await env.STATE.get('memory:voice_refs')), ['v1']);
+});
