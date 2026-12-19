@@ -147,7 +147,8 @@
       "openrouter",
       "cloudflare",
       "anthropic",
-      "openai"
+      "openai",
+      "ollama"
     ],
     "models": {
       "gemini": [
@@ -186,6 +187,10 @@
       "mistral": [
         "mistral-medium-latest",
         "mistral-small-latest"
+      ],
+      "ollama": [
+        "gemma3:4b",
+        "qwen2.5:7b"
       ]
     }
   },

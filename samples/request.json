@@ -1,1 +1,1 @@
-[{"workflow": "youtube.yml", "id": "yt-cine-5", "platform": "youtube", "kind": "short", "topic": "PNS Ghazi submarine ka rahasya 1971", "story": "A", "part": 3, "date": "2026-12-16", "source": "telegram", "attempt": 1, "round": 7}]
+[{"workflow": "hello.yml", "id": "test-ai-health-2"}, {"workflow": "youtube.yml", "id": "yt-ollama-1", "platform": "youtube", "kind": "short", "topic": "PNS Ghazi submarine ka rahasya 1971", "story": "A", "part": 3, "date": "2026-12-16", "source": "telegram", "attempt": 1, "round": 8, "ai_only": "ollama"}]

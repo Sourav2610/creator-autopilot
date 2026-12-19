@@ -25,6 +25,7 @@ KEYS = {
     'github': 'GITHUB_MODELS_TOKEN',  # free GitHub Models, the Actions token is enough
     'cerebras': 'CEREBRAS_API_KEY',
     'mistral': 'MISTRAL_API_KEY',
+    'ollama': 'OLLAMA_LOCAL',  # an open model run on the runner itself: no key, no quota, the last resort
 }
 OPENAI_STYLE = {
     'groq': 'https://api.groq.com/openai/v1/chat/completions',
@@ -67,7 +68,61 @@ def _post(url, body, headers, timeout=60):
         raise ProviderError(str(error)) from None
 
 
+OLLAMA = 'http://127.0.0.1:11434'
+OLLAMA_DEADLINE = 1800  # a CPU-only runner writes slowly; it is the fallback, so it may take its time
+
+
+def _ollama_up(model):
+    """Install Ollama on the runner, start it and pull the model the first time it is needed."""
+    import shutil
+    import subprocess
+
+    def alive():
+        try:
+            with urlopen(f'{OLLAMA}/api/tags', timeout=3) as response:
+                return [m['name'] for m in json.load(response).get('models', [])]
+        except (URLError, OSError, ValueError):
+            return None
+    if alive() is None:
+        if not shutil.which('ollama'):
+            subprocess.run('curl -fsSL https://ollama.com/install.sh | sh', shell=True, check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, timeout=600)
+        subprocess.Popen(['ollama', 'serve'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         env={**os.environ, 'OLLAMA_KEEP_ALIVE': '2h'})
+        for _ in range(60):
+            if alive() is not None:
+                break
+            time.sleep(1)
+    names = alive() or []
+    if not any(n == model or n == f'{model}:latest' for n in names):
+        subprocess.run(['ollama', 'pull', model], check=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.STDOUT, timeout=1200)
+
+
+def _call_ollama(model, system, prompt, json_mode):
+    try:
+        _ollama_up(model)
+    except Exception as error:
+        raise ProviderError(f'Ollama setup failed: {error}') from None
+    body = {'model': model, 'stream': False, 'options': {'temperature': 0.7, 'num_ctx': 16384},
+            'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}],
+            **({'format': 'json'} if json_mode else {})}
+    request = Request(f'{OLLAMA}/api/chat', data=json.dumps(body).encode(), method='POST',
+                      headers={'Content-Type': 'application/json'})
+    try:
+        with urlopen(request, timeout=OLLAMA_DEADLINE) as response:
+            reply = json.load(response)
+    except (HTTPError, URLError, TimeoutError, ValueError) as error:
+        raise ProviderError(f'Ollama: {error}') from None
+    text = (reply.get('message') or {}).get('content') or ''
+    if not text.strip():
+        raise ProviderError('Ollama gave an empty answer')
+    return text
+
+
 def _call(provider, model, system, prompt, json_mode, key):
+    if provider == 'ollama':
+        return _call_ollama(model, system, prompt, json_mode)
     if provider == 'gemini':
         body = {'systemInstruction': {'parts': [{'text': system}]},
                 'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
@@ -150,7 +205,9 @@ def discover(provider, key):
 
 
 def available():
-    return [name for name in SETTINGS['ai']['text_chain'] if os.environ.get(KEYS.get(name, '-'), '').strip()]
+    names = [name for name in SETTINGS['ai']['text_chain'] if os.environ.get(KEYS.get(name, '-'), '').strip()]
+    only = [n.strip() for n in os.environ.get('AI_ONLY', '').split(',') if n.strip()]  # for tests
+    return [n for n in names if n in only] if only else names
 
 
 def ask(prompt, system='You are a careful assistant.', json_mode=False, check=None, log=print, only=None, repair=None):
