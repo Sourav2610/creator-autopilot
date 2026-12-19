@@ -72,12 +72,34 @@ def _relevant(text, keys):
     return hits >= min(2, len(keys))
 
 
+def tavily(query, limit=8):
+    """Tavily web search (free plan, 1000 searches a month): [{title, url, text}] with page text included."""
+    key = os.environ.get('TAVILY_API_KEY', '').strip()
+    if not key:
+        return []
+    body = json.dumps({'query': query, 'max_results': limit, 'search_depth': 'advanced',
+                       'include_raw_content': True}).encode()
+    request = Request('https://api.tavily.com/search', data=body,
+                      headers={**AGENT, 'Content-Type': 'application/json', 'Authorization': f'Bearer {key}'})
+    try:
+        with urlopen(request, timeout=60) as response:
+            results = json.load(response).get('results', [])
+    except Exception as error:
+        print(f'Tavily search failed: {str(error)[:120]}')
+        return []
+    return [{'title': r.get('title') or r['url'], 'url': r['url'],
+             'text': (r.get('raw_content') or r.get('content') or '')[:9000]} for r in results if r.get('url')]
+
+
 def web_search(query, limit=8):
-    """Google Search through Gemini grounding (free tier): returns [{title, url}] of real web pages."""
+    """Tavily first, then Google Search through Gemini grounding: [{title, url, text?}] of real web pages."""
+    found = tavily(query, limit)
+    if found:
+        return found
     key = os.environ.get('GEMINI_API_KEY', '').strip()
     if not key:
         return []
-    for model in ('gemini-2.5-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'):
+    for model in ('gemini-flash-latest', 'gemini-flash-lite-latest'):
         body = json.dumps({'contents': [{'parts': [{'text': f'Search the web for reliable sources about: {query}. '
                                                               'List what each source says in one line.'}]}],
                            'tools': [{'google_search': {}}]}).encode()
@@ -135,7 +157,7 @@ def collect(topic, queries=None, keys=None, extra_urls=None):
             if hit['url'] in seen or 'youtube.com' in hit['url']:
                 continue
             try:
-                title, text = page_text(hit['url'])
+                title, text = (hit['title'], hit['text']) if len(hit.get('text') or '') > 400 else page_text(hit['url'])
             except Exception as error:
                 print(f'Source page unreadable {hit["url"][:80]}: {error}')
                 continue

@@ -48,6 +48,12 @@ While `"review_mode": true` is set in `config/settings.json` (the testing phase)
 4. Put the client ID and secret into GitHub secrets `YT_CLIENT_ID` and `YT_CLIENT_SECRET`, then run **Deploy Cloudflare Worker** once.
 5. Send `/connect youtube` to the bot, open the link, pick the channel. The bot confirms with the channel name.
 
+## 12. Web search for sources (free, needed for fact-checked videos)
+Every video is written only from sources it can show in the description; with no sources it stops instead of guessing.
+1. app.tavily.com → sign up with Google (free plan: 1000 searches a month, no card).
+2. Copy the API key → GitHub secret `TAVILY_API_KEY`.
+You can also give sources yourself: `/banao <topic> <link1> <link2>`.
+
 ## Changing behaviour
 Edit `config/settings.json` (posting times, weekly plan, Instagram themes, topic list, AI model order) and push. The Worker redeploys itself.
 
