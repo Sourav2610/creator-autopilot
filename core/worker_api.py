@@ -37,3 +37,19 @@ def store_media(path, content_type, hours=24):
                       headers={**headers, 'Content-Type': content_type})
     with urlopen(request, timeout=120) as response:
         return json.load(response)['url']
+
+
+def memory_get(key):
+    """Small JSON notes kept by the Worker (story plans, learnings); None when missing."""
+    url, headers = _base()
+    request = Request(f'{url}/memory/{key}', headers=headers)
+    with urlopen(request, timeout=30) as response:
+        return json.load(response).get('value')
+
+
+def memory_put(key, value, days=60):
+    url, headers = _base()
+    request = Request(f'{url}/memory/{key}?days={int(days)}', data=json.dumps(value).encode(), method='PUT',
+                      headers={**headers, 'Content-Type': 'application/json'})
+    with urlopen(request, timeout=30) as response:
+        return json.load(response)

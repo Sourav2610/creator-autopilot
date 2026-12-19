@@ -1,0 +1,285 @@
+"""Voice, images, sound design and rendering for every video the system makes.
+
+All tools are free: Kokoro (open Hindi voice) on the runner, AI images from a fallback
+chain (Cloudflare Workers AI -> Hugging Face -> Pollinations -> generated backdrop),
+synthesised sound effects and FFmpeg for the edit.
+"""
+import base64
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import time
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+import wave
+
+import numpy as np
+
+RATE, FPS = 24000, 30
+FONT = os.environ.get('FONT_HINDI', '/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf')
+FONT_LATIN = os.environ.get('FONT_LATIN', '/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf')
+ACCENTS = ['0xFFD23F', '0xFF4040', '0xFFFFFF', '0x4FC3F7']
+
+
+def run(*args, cwd=None):
+    subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', *map(str, args)],
+                   check=True, cwd=cwd)
+
+
+def duration(path):
+    out = subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                                   '-of', 'default=nw=1:nk=1', str(path)])
+    return float(out)
+
+
+# ---------------- voice ----------------
+_VOICE = None
+
+
+def narrator():
+    global _VOICE
+    if _VOICE is None:
+        import torch
+        from huggingface_hub import hf_hub_download
+        from kokoro import KModel, KPipeline
+        repo, revision = 'hexgrad/Kokoro-82M', 'f3ff3571791e39611d31c381e3a41a3af07b4987'
+        files = {name: hf_hub_download(repo, name, revision=revision)
+                 for name in ('config.json', 'kokoro-v1_0.pth', 'voices/hm_omega.pt')}
+        torch.set_num_threads(4)
+        model = KModel(repo_id=repo, config=files['config.json'], model=files['kokoro-v1_0.pth']).eval()
+        pack = torch.load(files['voices/hm_omega.pt'], map_location='cpu', weights_only=True)
+        _VOICE = (KPipeline(lang_code='h', repo_id=repo, model=model, device='cpu'), pack)
+    return _VOICE
+
+
+def speak(text, speed=1.05):
+    pipeline, pack = narrator()
+    audio = np.concatenate([result.audio.numpy() for result in pipeline(text, voice=pack, speed=speed)])
+    active = np.flatnonzero(np.abs(audio) > 0.006)
+    if active.size:
+        audio = audio[max(0, active[0] - 300):active[-1] + 900]
+    return (audio / max(1e-6, np.max(np.abs(audio))) * 0.9).astype(np.float32)
+
+
+# ---------------- images ----------------
+def _cloudflare(prompt, seed):
+    account, token = os.environ.get('CLOUDFLARE_ACCOUNT_ID', '').strip(), os.environ.get('CLOUDFLARE_AI_TOKEN', '').strip()
+    if not account or not token:
+        raise RuntimeError('no Cloudflare AI credentials')
+    request = Request(f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/black-forest-labs/flux-1-schnell',
+                      data=json.dumps({'prompt': prompt, 'steps': 6, 'seed': seed}).encode(), method='POST',
+                      headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'})
+    with urlopen(request, timeout=120) as response:
+        return base64.b64decode(json.load(response)['result']['image'])
+
+
+def _huggingface(prompt, seed):
+    token = os.environ.get('HF_TOKEN', '').strip()
+    if not token:
+        raise RuntimeError('no HF token')
+    request = Request('https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell',
+                      data=json.dumps({'inputs': prompt, 'parameters': {'seed': seed}}).encode(), method='POST',
+                      headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'})
+    with urlopen(request, timeout=180) as response:
+        return response.read()
+
+
+def _pollinations(prompt, seed, width=768, height=1344):
+    url = (f'https://image.pollinations.ai/prompt/{quote(prompt[:900])}'
+           f'?width={width}&height={height}&nologo=true&seed={seed}&model=flux')
+    with urlopen(Request(url, headers={'User-Agent': 'creator-autopilot/1.0'}), timeout=180) as response:
+        return response.read()
+
+
+IMAGE_CHAIN = [_cloudflare, _huggingface, _pollinations]
+
+
+def image(prompt, path, vertical=True, style='cinematic film still, dramatic lighting, high detail, 35mm, moody color grade'):
+    """Create one image at `path`; never fails (falls back to a generated backdrop)."""
+    path = Path(path)
+    full = f'{prompt}. {style}. {"vertical 9:16 composition" if vertical else "wide 16:9 composition"}, no text, no watermark'
+    seed = int(hashlib.sha1(full.encode()).hexdigest()[:8], 16) % 2_000_000
+    for maker in IMAGE_CHAIN:
+        for attempt in range(2):
+            try:
+                data = maker(full, seed) if maker is not _pollinations else _pollinations(
+                    full, seed, *((768, 1344) if vertical else (1344, 768)))
+                if len(data) < 8000 or data[:2] not in (b'\xff\xd8', b'\x89P', b'RI'):
+                    raise RuntimeError('not an image')
+                path.write_bytes(data)
+                return maker.__name__.strip('_')
+            except Exception as error:
+                print(f'image {maker.__name__} attempt {attempt + 1} failed: {str(error)[:120]}')
+                time.sleep(3)
+    w, h = (1080, 1920) if vertical else (1920, 1080)
+    run('-f', 'lavfi', '-i', f'gradients=s={w}x{h}:c0=0x0b0f1a:c1=0x3a0d0d:x0=0:y0=0:x1={w}:y1={h}:seed={seed}',
+        '-frames:v', 1, str(path.with_suffix('.png')))
+    path.with_suffix('.png').replace(path)
+    return 'backdrop'
+
+
+# ---------------- sound ----------------
+def sfx(kind, seconds=1.6):
+    t = np.arange(int(RATE * seconds)) / RATE
+    noise = np.random.default_rng(len(kind)).standard_normal(t.size)
+    if kind == 'whoosh':
+        env = np.exp(-((t - 0.35) ** 2) / 0.02)
+        return 0.22 * env * np.convolve(noise, np.ones(30) / 30, 'same')
+    if kind == 'impact':
+        return (0.55 * np.sin(2 * np.pi * (60 * t - 25 * t * t)) * np.exp(-t * 6)
+                + 0.12 * noise * np.exp(-t * 30))
+    if kind == 'riser':
+        env = np.clip(t / seconds, 0, 1) ** 2
+        return 0.16 * env * (np.sin(2 * np.pi * (200 + 600 * t / seconds) * t) * 0.5
+                             + np.convolve(noise, np.ones(8) / 8, 'same'))
+    if kind == 'heartbeat':
+        beat = lambda start: np.where(t > start, np.sin(2 * np.pi * 48 * (t - start)) * np.exp(-(t - start) * 14), 0)
+        return 0.5 * (beat(0.0) + 0.7 * beat(0.28) + beat(0.85) + 0.7 * beat(1.13))
+    return np.zeros(t.size)
+
+
+def drone(seconds, seed=7):
+    t = np.arange(int(RATE * seconds)) / RATE
+    rng = np.random.default_rng(seed)
+    base = rng.choice([43.65, 49.0, 55.0])
+    pad = (np.sin(2 * np.pi * base * t) + 0.5 * np.sin(2 * np.pi * base * 1.5 * t + 1)
+           + 0.3 * np.sin(2 * np.pi * base * 2.01 * t)) * (0.6 + 0.4 * np.sin(2 * np.pi * t / 9))
+    hiss = np.convolve(rng.standard_normal(t.size), np.ones(200) / 200, 'same')
+    return (0.045 * pad + 0.02 * hiss).astype(np.float32)
+
+
+def write_wav(samples, path):
+    samples = np.clip(samples / max(1.0, np.max(np.abs(samples)) / 0.95), -1, 1)
+    with wave.open(str(path), 'wb') as handle:
+        handle.setparams((1, 2, RATE, 0, 'NONE', 'not compressed'))
+        handle.writeframes((samples * 32767).astype('<i2').tobytes())
+
+
+# ---------------- edit ----------------
+MOTIONS = [
+    ("1+0.13*on/{n}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"),           # slow push in
+    ("1.13-0.13*on/{n}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"),        # pull out
+    ("1.14", "(iw-iw/zoom)*on/{n}", "ih/2-(ih/zoom/2)"),                  # pan left to right
+    ("1.14", "iw/2-(iw/zoom/2)", "(ih-ih/zoom)*(1-on/{n})"),              # tilt up
+    ("1+0.08*on/{n}", "(iw-iw/zoom)*(1-on/{n})", "(ih-ih/zoom)*0.3"),     # drift
+]
+
+
+def _local(work, source):
+    """drawtext reads files relative to the work folder, so filter strings never hold drive colons."""
+    source = Path(source)
+    target = work / f'font_{source.name}'
+    if not target.exists():
+        shutil.copyfile(source, target)
+    return target.name
+
+
+def _text_file(work, name, text):
+    (work / name).write_text(text, encoding='utf-8')
+    return name
+
+
+def clip(work, index, picture, seconds, big, line, vertical=True, brand='', card=False):
+    """Render one beat: moving picture, colour grade, grain, kinetic big word and caption."""
+    font, font_latin = _local(work, FONT), _local(work, FONT_LATIN)
+    w, h = (1080, 1920) if vertical else (1920, 1080)
+    frames = max(1, round(seconds * FPS))
+    z, x, y = (m.format(n=frames) for m in MOTIONS[index % len(MOTIONS)])
+    accent = ACCENTS[index % len(ACCENTS)]
+    big_file = _text_file(work, f'big{index}.txt', big)
+    line_file = _text_file(work, f'line{index}.txt', line)
+    big_size = round(h / (8.5 if vertical else 7.5)) if len(big) <= 10 else round(h / (11 if vertical else 10))
+    filters = [
+        'crop=iw:ih*0.94:0:0',  # drop the bottom strip where free generators put a watermark
+        f'scale={round(w * 1.5)}:{round(h * 1.5)}:force_original_aspect_ratio=increase',
+        f'crop={round(w * 1.5)}:{round(h * 1.5)}',
+        f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={w}x{h}:fps={FPS}",
+        'eq=contrast=1.12:saturation=0.82:brightness=-0.04',
+        'colorbalance=rs=0.03:bs=0.06:rh=0.04',
+        'vignette=PI/4.2',
+        'noise=alls=4:allf=t',
+        f'drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.38:color=black@0.45:t=fill',
+    ]
+    if card:
+        filters += ['boxblur=8:2', f"drawtext=fontfile={font}:textfile={big_file}:expansion=none:fontcolor={accent}:"
+                    f"fontsize={round(h / 12)}:x=(w-tw)/2:y=(h-th)/2:borderw=4:bordercolor=black@0.7:"
+                    f"alpha='min(1,t/0.35)'"]
+    else:
+        filters += [
+            f"drawtext=fontfile={font}:textfile={big_file}:expansion=none:fontcolor={accent}:"
+            f"fontsize='{big_size}*min(1,0.55+t*2.6)':x=(w-tw)/2:y=h*{0.27 if vertical else 0.2}-th/2:"
+            f"borderw=5:bordercolor=black@0.75:shadowcolor=black@0.6:shadowx=6:shadowy=6:alpha='min(1,t/0.18)'",
+            f"drawtext=fontfile={font}:textfile={line_file}:expansion=none:fontcolor=white:"
+            f"fontsize={round(h / (30 if vertical else 24))}:x=(w-tw)/2:y=h*{0.74 if vertical else 0.8}:"
+            f"borderw=3:bordercolor=black@0.8:alpha='if(lt(t,0.25),0,min(1,(t-0.25)/0.3))'",
+        ]
+    if brand:
+        brand_file = _text_file(work, 'brand.txt', brand)
+        filters.append(f'drawtext=fontfile={font_latin}:textfile={brand_file}:expansion=none:fontcolor=white@0.75:'
+                       f'fontsize={round(h / 60)}:x=w*0.05:y=h*0.04')
+    filters.append(f"fade=in:0:{4 if index % 3 else 6}:color={'white' if index % 4 == 2 else 'black'}")
+    out = work / f'clip{index:03d}.mp4'
+    run('-i', Path(picture).resolve(), '-vf', ','.join(filters), '-frames:v', frames, '-an',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', 24, '-maxrate', '6M', '-bufsize', '12M', '-pix_fmt', 'yuv420p', '-r', FPS, out.name, cwd=work)
+    return out
+
+
+def assemble(work, beats, output, vertical=True, brand='', speed=1.05, log=print):
+    """beats: [{narration, big_word, line, picture, sfx, card?}] -> finished MP4 with mixed audio."""
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    voice_track, cues, clips, cursor = [], [], [], 0.0
+    for index, beat in enumerate(beats):
+        if beat.get('card'):
+            speech = np.zeros(int(RATE * 2.2), dtype=np.float32)
+            lead, tail = 0, 0
+        else:
+            speech = speak(beat['narration'], speed)
+            lead, tail = int(RATE * 0.18), int(RATE * 0.32)
+        segment = np.concatenate([np.zeros(lead, np.float32), speech, np.zeros(tail, np.float32)])
+        seconds = len(segment) / RATE
+        # Round each clip to whole frames and pad audio to match, so picture and sound never drift.
+        frames = max(1, round(seconds * FPS))
+        segment = np.pad(segment, (0, max(0, round(frames / FPS * RATE) - len(segment))))[:round(frames / FPS * RATE)]
+        voice_track.append(segment)
+        cues.append((cursor, beat.get('sfx') or ('whoosh' if beat.get('card') else 'none')))
+        clips.append(clip(work, index, beat['picture'], frames / FPS, beat.get('big_word', ''), beat.get('line', ''),
+                          vertical, brand, bool(beat.get('card'))))
+        cursor += frames / FPS
+        if index % 10 == 9:
+            log(f'Rendered {index + 1}/{len(beats)} beats')
+    voice = np.concatenate(voice_track)
+    mix = voice * 0.95 + drone(len(voice) / RATE)[:len(voice)]
+    for start, kind in cues:
+        effect = sfx(kind)
+        at = int(start * RATE)
+        end = min(len(mix), at + len(effect))
+        mix[at:end] += effect[:end - at]
+        if kind == 'none' and start > 0:  # a soft whoosh on every cut keeps the pace
+            soft = 0.5 * sfx('whoosh')
+            end = min(len(mix), at + len(soft))
+            mix[at:end] += soft[:end - at]
+    audio = work / 'mix.wav'
+    write_wav(mix, audio)
+    listing = work / 'clips.txt'
+    listing.write_text(''.join(f"file '{c.name}'\n" for c in clips), encoding='utf-8')
+    run('-f', 'concat', '-safe', 0, '-i', listing, '-i', audio, '-map', '0:v', '-map', '1:a',
+        '-c:v', 'copy', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '160k',
+        '-ar', '48000', '-movflags', '+faststart', '-shortest', output)
+    run('-xerror', '-v', 'error', '-i', output, '-f', 'null', '-')
+    return duration(output)
+
+
+def fit_for_telegram(source, target, limit=48_000_000):
+    """A smaller copy for the Telegram preview when the master is over the bot upload limit."""
+    if Path(source).stat().st_size <= limit:
+        return source
+    seconds = duration(source)
+    kbps = max(300, int(limit * 8 / seconds / 1000) - 160)
+    run('-i', source, '-c:v', 'libx264', '-preset', 'veryfast', '-b:v', f'{kbps}k', '-maxrate', f'{kbps}k',
+        '-bufsize', f'{2 * kbps}k', '-vf', 'scale=-2:720', '-c:a', 'aac', '-b:a', '96k', target)
+    return target

@@ -4,6 +4,9 @@ import settings from '../../config/settings.json' with {type: 'json'};
 import {instagramSlots, localParts, parseMake, youtubeSlots} from '../src/schedule.js';
 import worker, {tick} from '../src/index.js';
 
+// The repository ships in review mode; these tests cover the live behaviour, plus one review-mode test.
+settings.review_mode = false;
+
 const IST = 330;
 // Cloudflare Workers provide crypto.subtle.timingSafeEqual; Node does not.
 crypto.subtle.timingSafeEqual ??= (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
@@ -149,4 +152,20 @@ test('afternoon tick produces tomorrow once; media expires', async () => {
   const got = await worker.fetch(new Request(url), env);
   assert.equal(got.headers.get('Content-Type'), 'image/jpeg');
   assert.equal((await got.arrayBuffer()).byteLength, 3);
+});
+
+test('review mode: ready items only get a card, nothing publishes without approval', async () => {
+  settings.review_mode = true;
+  try {
+    const env = fakeEnv();
+    const calls = capture();
+    await env.STATE.put('runtime', JSON.stringify({autopilot: true}));
+    const due = '2026-12-19T08:00:00Z';
+    await env.STATE.put('job:yt-r', JSON.stringify({id: 'yt-r', platform: 'youtube', status: 'ready', publish_at: due}));
+    await tick(env, new Date('2026-12-19T09:20:00Z'));
+    assert.equal(JSON.parse(await env.STATE.get('job:yt-r')).status, 'ready');
+    assert.equal(calls.filter(c => c.url.includes('publish.yml')).length, 0);
+  } finally {
+    settings.review_mode = false;
+  }
 });

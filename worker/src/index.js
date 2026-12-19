@@ -210,13 +210,18 @@ async function telegram(request, env) {
 }
 
 // ---------- jobs reporting from GitHub ----------
+// While settings.review_mode is on (the testing phase) every item waits for an explicit approval.
+function needsApproval(job) {
+  return Boolean(settings.review_mode) || job.platform === 'instagram' || Boolean(job.sensitive);
+}
+
 async function previewCard(env, job) {
   const at = job.publish_at ? new Date(job.publish_at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'}) : 'abhi';
-  const needsApproval = job.platform === 'instagram' || job.sensitive;
+  const approval = needsApproval(job);
   const head = `${job.platform === 'youtube' ? '▶️ YouTube' : '📸 Instagram'} ${job.kind}: ${job.title || job.topic || ''}`;
-  const body = `${head}\nPreview: ${job.preview_url || '—'}\nPost time: ${at}\n` +
-    (needsApproval ? 'Approve karoge tabhi post hoga.' : 'Kuch na karo to apne time pe post ho jayega.');
-  const buttons = needsApproval
+  const body = `${head}\n${job.preview_url ? `Preview: ${job.preview_url}\n` : 'Preview upar bheja hai.\n'}Post time: ${at}\n` +
+    (approval ? 'Approve karoge tabhi post hoga.' : 'Kuch na karo to apne time pe post ho jayega.');
+  const buttons = approval
     ? [[{text: '✅ Approve', callback_data: `ok:${job.id}`}, {text: '🔁 Dobara banao', callback_data: `redo:${job.id}`}]]
     : [[{text: '⏹️ Rok do', callback_data: `stop:${job.id}`}, {text: '🚀 Abhi post', callback_data: `go:${job.id}`}]];
   return say(env, body, buttons);
@@ -239,9 +244,8 @@ async function jobReport(request, env) {
   await putJob(env, job);
   if (status === 'ready') {
     const due = !job.publish_at || new Date(job.publish_at) <= new Date();
-    const needsApproval = job.platform === 'instagram' || job.sensitive;
     if (job.platform === 'test') await say(env, `🧪 Test pass: ${message}`);
-    else if (due && (!needsApproval || job.approved)) await publishJob(env, job);
+    else if (due && (!needsApproval(job) || job.approved)) await publishJob(env, job);
     // Scheduled items get their card from the 21:00 tick (or now, if that already passed).
     else if (job.source === 'telegram' || due || job.attempt > 1 || await env.STATE.get(`previewed:${job.date}`)) {
       await previewCard(env, job);
@@ -275,6 +279,23 @@ async function media(request, env, url) {
   return new Response(null, {status: 405});
 }
 
+// ---------- small notes for cloud jobs (story plans, learnings) ----------
+async function memory(request, env, url) {
+  if (!same(request.headers.get('Authorization'), `Bearer ${env.WORKER_SECRET}`)) return new Response(null, {status: 403});
+  const key = decodeURIComponent(url.pathname.slice('/memory/'.length));
+  if (!/^[\w:.-]{1,120}$/.test(key)) return json({error: 'bad key'}, 400);
+  if (request.method === 'GET') return json({value: await env.STATE.get(`memory:${key}`, 'json')});
+  if (request.method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 100_000) return json({error: 'too large'}, 413);
+    JSON.parse(text);
+    const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 60));
+    await env.STATE.put(`memory:${key}`, text, {expirationTtl: days * DAY});
+    return json({ok: true});
+  }
+  return new Response(null, {status: 405});
+}
+
 // ---------- calendar tick (every 15 minutes) ----------
 export async function tick(env, now = new Date()) {
   const state = await runtime(env);
@@ -303,8 +324,7 @@ export async function tick(env, now = new Date()) {
   for (const key of list.keys) {
     const job = await env.STATE.get(key.name, 'json');
     if (!job || job.status !== 'ready' || !job.publish_at || new Date(job.publish_at) > now) continue;
-    const needsApproval = job.platform === 'instagram' || job.sensitive;
-    if (!needsApproval || job.approved) await publishJob(env, job);
+    if (!needsApproval(job) || job.approved) await publishJob(env, job);
   }
   // Weekly audit, Sunday 23:00 local.
   const local = localParts(now, offset);
@@ -320,6 +340,7 @@ export default {
     if (url.pathname === '/telegram' && request.method === 'POST') return telegram(request, env);
     if (url.pathname === '/job' && request.method === 'POST') return jobReport(request, env);
     if (url.pathname.startsWith('/media')) return media(request, env, url);
+    if (url.pathname.startsWith('/memory/')) return memory(request, env, url);
     if (url.pathname === '/health') return json({ok: true, autopilot: (await runtime(env)).autopilot});
     return new Response('Creator Autopilot', {status: 200});
   },

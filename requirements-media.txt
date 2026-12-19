@@ -1,0 +1,4 @@
+numpy
+kokoro==0.9.4
+espeakng-loader
+transformers<5
