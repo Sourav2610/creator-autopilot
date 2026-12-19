@@ -75,6 +75,7 @@ def main():
         link = call(media_id, fields='permalink').get('permalink', '')
         worker_api.report(job, 'published', link, url=link, media_id=media_id)
     except BaseException as error:
+        print(f'Publish stopped: {type(error).__name__}: {error}', flush=True)
         worker_api.report(job, 'failed', f'Instagram: {type(error).__name__}: {error}'[:500])
         sys.exit(1)
 

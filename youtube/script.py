@@ -131,9 +131,13 @@ def verify(text, facts):
 
 def repair(answer):
     """Small slips are fixed here instead of costing another AI call: Devanagari digits become 0-9."""
-    beat_lists = [answer.get('beats') or []] + [c.get('beats') or [] for c in answer.get('chapters') or []
-                                                if isinstance(c, dict)]
+    if not isinstance(answer, dict):
+        return answer
+    chapters = answer.get('chapters') if isinstance(answer.get('chapters'), list) else []
+    beat_lists = [answer.get('beats') or []] + [c.get('beats') or [] for c in chapters if isinstance(c, dict)]
     for beats in beat_lists:
+        if not isinstance(beats, list):  # e.g. a count where the list belongs; the structure check asks again
+            continue
         for beat in beats:
             if isinstance(beat, dict):  # a wrong label is not worth a new AI call
                 sfx = str(beat.get('sfx') or 'none').lower().strip()
