@@ -56,6 +56,10 @@ def document(path, caption=''):
     return _api('sendDocument', {'chat_id': str(owner()), 'caption': caption[:1000]}, {'document': path})
 
 
+def audio(path, caption=''):
+    return _api('sendAudio', {'chat_id': str(owner()), 'caption': caption[:1000]}, {'audio': path})
+
+
 def download(file_id, target):
     """Fetch a file the owner sent to the bot (reference photos, voice, clips); bots may read files up to 20 MB."""
     info = _api('getFile', {'file_id': file_id})

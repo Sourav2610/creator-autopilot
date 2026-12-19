@@ -297,8 +297,11 @@ def reel(job):
     spoken = list(lines)
     if SHAYARI.get('repeat_first_line', True) and len(lines) >= 4:
         spoken = [lines[0]] + lines  # mushaira andaaz: the opening line is said twice
+    from core import owner_voice
+    cloned = owner_voice.speak_lines(spoken, OUT, pace=0.35, emotion=0.55, log=log)
+    owner_voice_used = cloned is not None
     for n, line in enumerate(spoken):
-        audio = media.speak(line, speed=speed)
+        audio = cloned[n] if cloned else media.speak(line, speed=speed)
         seconds = len(audio) / media.RATE
         pause = gap if n != len(spoken) - 2 else np.zeros(int(media.RATE * 1.6), np.float32)  # hold before the last line
         if n == 0 and len(spoken) > len(lines):
@@ -357,9 +360,10 @@ def reel(job):
     except Exception as error:
         log(f'post memory skipped: {error}')
     meta = {'type': 'reel', 'title': poem['title'], 'caption': caption[:2200], 'seconds': round(total, 1),
-            'lines': lines}
+            'lines': lines, 'owner_voice': owner_voice_used}
+    lock = '' if owner_voice_used else ('🔒 TEST ONLY: ye aawaz aapki nahi hai, isliye ye reel kabhi post nahi hogi.\n\n')
     try:
-        telegram.video(OUT / 'reel.mp4', f'🎙️ Shayari reel preview: {poem["title"]}\n\n' + '\n'.join(lines))
+        telegram.video(OUT / 'reel.mp4', f'{lock}🎙️ Shayari reel preview: {poem["title"]}\n\n' + '\n'.join(lines))
     except Exception as error:
         log(f'Telegram preview failed: {error}')
     return meta

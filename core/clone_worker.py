@@ -1,0 +1,28 @@
+"""Runs inside the separate voice environment (see core/owner_voice.py), so its pinned packages never clash
+with the main ones. Reads {"ref": wav, "lines": [...], "out": folder, "pace": float}; writes line_NN.wav files.
+
+Chatterbox Multilingual (Resemble AI, MIT licence) clones a voice from ~10 seconds of reference audio and
+speaks Hindi. Every clip carries Resemble's inaudible PerTh watermark.
+"""
+import json
+import sys
+
+import torch
+import torchaudio
+from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+
+
+def main():
+    job = json.loads(open(sys.argv[1], encoding='utf-8').read())
+    torch.set_num_threads(4)
+    model = ChatterboxMultilingualTTS.from_pretrained(device=torch.device('cpu'))
+    model.prepare_conditionals(job['ref'], exaggeration=job.get('emotion', 0.5))
+    for n, line in enumerate(job['lines']):
+        wav = model.generate(line, language_id='hi', exaggeration=job.get('emotion', 0.5),
+                             cfg_weight=job.get('pace', 0.4), temperature=0.7)
+        torchaudio.save(f"{job['out']}/line_{n:02d}.wav", wav, model.sr)
+        print(f'voice line {n + 1}/{len(job["lines"])}', flush=True)
+
+
+if __name__ == '__main__':
+    main()

@@ -60,6 +60,9 @@ def main():
         if meta['type'] == 'photo' and not meta.get('owner_face'):
             # Hard lock: the account only ever shows Sourav's own face.
             raise RuntimeError('Locked: this photo does not use the owner\'s face, so it is never posted.')
+        if meta['type'] == 'reel' and not meta.get('owner_voice'):
+            # Hard lock: reels are only ever posted in Sourav's own voice.
+            raise RuntimeError('Locked: this reel is not in the owner\'s voice, so it is never posted.')
         if meta['type'] == 'reel':
             video = worker_api.store_media(IN / 'reel.mp4', 'video/mp4', hours=6)
             media_id = post(user, media_type='REELS', video_url=video, caption=meta['caption'], share_to_feed='true')
