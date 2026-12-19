@@ -105,6 +105,13 @@ def make(job):
     if len(found['material']) < 800:
         found['material'] += '\n' + ai.ask(f'Write 400 words of accurate, well-known background facts (English) about: {topic}. '
                                             'Only widely documented facts; say "reportedly" for disputed points.')
+    try:
+        learned = worker_api.memory_get('learnings') or {}
+        if learned.get('rules'):
+            found['material'] = ('Channel rules learned from last week\'s analytics (follow them): '
+                                 + '; '.join(learned['rules']) + '\n\n' + found['material'])
+    except Exception as error:
+        log(f'Learnings unavailable: {error}')
     if job.get('brief'):
         found['material'] = f'Owner feedback for this version (follow it): {job["brief"]}\n\n' + found['material']
     saved, previous = previous_parts(job)
