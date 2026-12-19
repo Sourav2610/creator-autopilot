@@ -254,9 +254,13 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                         time.sleep(8)
                         continue
                     break
-                if repair:
-                    answer = repair(answer)  # fix small slips locally instead of spending another call
-                problems = check(answer) if check else []
+                try:
+                    if repair:
+                        answer = repair(answer)  # fix small slips locally instead of spending another call
+                    problems = check(answer) if check else []
+                except Exception as error:  # a malformed answer (wrong types) is a rejection, never a crash
+                    problems = [f'The JSON does not have the requested shape ({type(error).__name__}: {error}). '
+                                'Follow the requested structure exactly: lists of objects with the named fields.']
                 if not problems:
                     log(f'AI answer accepted from {provider}/{model}.')
                     return answer
