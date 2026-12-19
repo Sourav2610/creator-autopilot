@@ -82,6 +82,68 @@ BEAT_FORMAT = (
     'look (age, clothes, colours) and repeat that exact description in every visual where they appear.'
 )
 
+def search_plan(topic):
+    """Search phrases only (no facts): English and Hindi queries plus words a relevant page must contain."""
+    return ai.ask(
+        f'Topic for a factual documentary: {topic}\n'
+        'Give web search phrases to find reliable sources about exactly this case/event. '
+        'Return JSON {"en": two or three English queries, "hi": one or two Hindi queries, '
+        '"keys": three to six distinctive words (English and Devanagari) that any relevant article must contain}. '
+        'Do not state any facts.', json_mode=True,
+        check=lambda a: [] if a.get('en') and a.get('keys') else ['Give en queries and keys.'])
+
+
+def fact_sheet(topic, material):
+    """Everything the script may say, each item tied to a numbered source. Nothing from memory."""
+    def check(answer):
+        facts = answer.get('facts') or []
+        problems = []
+        if len(facts) < 6:
+            problems.append('List at least six facts, each with its source number, only from the material.')
+        if any(not re.fullmatch(r'S\d+(,\s*S\d+)*', str(f.get('source', ''))) for f in facts):
+            problems.append('Every fact needs "source" like "S2" or "S1, S3".')
+        return problems
+    return ai.ask(
+        f'Topic: {topic}\nFrom the numbered sources below ONLY (never from your own memory), build a fact sheet. '
+        'Return JSON {"people": [{"name": exact name as written in the source, "name_hi": same name in Devanagari, '
+        '"role": who they are, "source": "S1"}], "places": [{"name", "name_hi", "source"}], '
+        '"dates": [{"when", "what", "source"}], "facts": [{"fact": one English sentence, "source": "S1, S2"}], '
+        '"disputed": [claims the sources call alleged, claimed or unproven], '
+        '"enough": true if the sources really describe this topic, else false}. '
+        'If sources disagree on a name or date, list both in disputed and use the one most sources give.\n\n'
+        f'<sources>\n{material[:28000]}\n</sources>', json_mode=True, check=check)
+
+
+def verify(text, facts):
+    """Problems in a script: names, places, dates, numbers or claims that the fact sheet does not support."""
+    result = ai.ask(
+        'You are a strict fact checker for a documentary. Compare the Hindi narration with the fact sheet. '
+        'List every person name, place, date, number, quote or claim in the narration that the fact sheet does '
+        'NOT support, or that contradicts it (for example a different name for the same person). '
+        'Dramatic wording, questions and suspense are fine; disputed claims are fine only when narrated as claims. '
+        'Return JSON {"problems": [short English descriptions, empty if everything is supported]}.\n\n'
+        f'<fact_sheet>\n{json.dumps(facts, ensure_ascii=False)[:12000]}\n</fact_sheet>\n'
+        f'<narration>\n{text[:12000]}\n</narration>', json_mode=True,
+        check=lambda a: [] if isinstance(a.get('problems'), list) else ['Return {"problems": [...]}.'])
+    return [str(p) for p in result['problems']][:8]
+
+
+def checked(beat_check, facts):
+    """Wrap a structure check so that a script is also rejected when it says anything unsupported."""
+    def check(answer):
+        problems = beat_check(answer)
+        if problems or not facts:
+            return problems
+        narration = ' '.join(b.get('narration', '') + ' | ' + b.get('line', '') for b in answer.get('beats') or [])
+        return [f'Fact check: {p}. Use only the fact sheet; fix or drop it.' for p in verify(narration, facts)]
+    return check
+
+
+def fact_block(facts):
+    return ('Fact sheet (the ONLY facts you may state; use names exactly as listed, never invent a name, date '
+            'or number; narrate disputed items as claims):\n' + json.dumps(facts, ensure_ascii=False)[:9000])
+
+
 STYLE = (
     'Style: open with a shocking moment or question, tell it like a thriller in short spoken sentences, '
     'present tense where natural, build tension, reveal one new fact per beat, end on suspense. '
