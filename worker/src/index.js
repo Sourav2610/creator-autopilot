@@ -151,6 +151,7 @@ const HELP = [
   '/autopilot on | off — roz ka schedule chalu/band',
   '/test — poora cloud loop test',
   '/connect youtube — YouTube channel jodo (ek baar)',
+  '/connect instagram — Instagram account jodo (ek baar)',
   '/refs — saved reference links, photos, voice, videos',
   '/app — control panel (approve, plan, sujhav, settings)',
   '/yaad — jo baatein maine yaad rakhi hain',
@@ -196,6 +197,7 @@ async function onMessage(env, message) {
     return say(env, `Autopilot: ${state.autopilot ? 'ON' : 'OFF'}\n\nYouTube plan:\n${plan || '—'}\n\nHaal ki jobs:\n${jobs || '—'}`);
   }
   if (/^\/connect\s+youtube/i.test(text)) return say(env, await connectLink(env, env.PUBLIC_ORIGIN));
+  if (/^\/connect\s+(instagram|insta)/i.test(text)) return say(env, await instagramLink(env, env.PUBLIC_ORIGIN));
   if (/^\/app/i.test(text)) return openApp(env);
   if (/^\/yaad/i.test(text)) {
     const wishes = await listOf(env, 'memory:preferences');
@@ -603,6 +605,55 @@ async function googleCallback(env, url) {
   return new Response('YouTube connected. Ab ye tab band kar sakte ho.', {headers: {'Content-Type': 'text/plain; charset=utf-8'}});
 }
 
+// ---------- Instagram connection (Facebook Login, one tap from Telegram) ----------
+const META_SCOPES = 'instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management';
+const GRAPH = 'https://graph.facebook.com/v21.0';
+
+async function instagramLink(env, origin) {
+  if (!env.META_APP_ID || !env.META_APP_SECRET) {
+    return 'Pehle GitHub secrets META_APP_ID aur META_APP_SECRET daalo (SETUP.md Instagram step), phir /connect instagram.';
+  }
+  const state = crypto.randomUUID();
+  await env.STATE.put(`oauth:${state}`, 'meta', {expirationTtl: 900});
+  const query = new URLSearchParams({client_id: env.META_APP_ID, redirect_uri: `${origin}/oauth/meta`, state,
+    scope: META_SCOPES, response_type: 'code'});
+  return `Instagram jodne ke liye ye link 15 minute mein kholo, Facebook se login karo aur apna Page + `
+    + `@${settings.instagram.handle} chuno:\nhttps://www.facebook.com/v21.0/dialog/oauth?${query}`;
+}
+
+async function metaCallback(env, url) {
+  const state = url.searchParams.get('state') || '';
+  if (!state || (await env.STATE.get(`oauth:${state}`)) !== 'meta') {
+    return new Response('Link expired. Telegram mein /connect instagram dobara bhejo.', {status: 400});
+  }
+  await env.STATE.delete(`oauth:${state}`);
+  const fail = async reason => {
+    await say(env, `❌ Instagram connect nahi hua: ${reason}`);
+    return new Response('Connect failed. Telegram dekho.', {status: 400});
+  };
+  if (url.searchParams.get('error')) return fail(url.searchParams.get('error_description') || 'permission nahi mili');
+  const get = path => fetch(`${GRAPH}/${path}`).then(r => r.json()).catch(() => ({}));
+  const auth = `client_id=${env.META_APP_ID}&client_secret=${env.META_APP_SECRET}`;
+  const short = await get(`oauth/access_token?${auth}&redirect_uri=${encodeURIComponent(`${url.origin}/oauth/meta`)}`
+    + `&code=${encodeURIComponent(url.searchParams.get('code') || '')}`);
+  if (!short.access_token) return fail(short.error?.message || 'code exchange');
+  // A Page token taken from a long-lived user token does not expire.
+  const long = await get(`oauth/access_token?grant_type=fb_exchange_token&${auth}&fb_exchange_token=${short.access_token}`);
+  const pages = await get(`me/accounts?fields=name,access_token,instagram_business_account{id,username}`
+    + `&limit=50&access_token=${long.access_token || short.access_token}`);
+  const linked = (pages.data || []).filter(p => p.instagram_business_account);
+  const page = linked.find(p => p.instagram_business_account.username === settings.instagram.handle) || linked[0];
+  if (!page) {
+    return fail('koi Facebook Page jisse Instagram professional account juda ho, nahi mila. Instagram app → '
+      + 'Settings → Account type → Professional, aur Page se link karo.');
+  }
+  await env.STATE.put('memory:instagram', JSON.stringify({user_id: page.instagram_business_account.id,
+    token: page.access_token, username: page.instagram_business_account.username, page: page.name,
+    connected: new Date().toISOString()}));
+  await say(env, `✅ Instagram juda: @${page.instagram_business_account.username} (Page: ${page.name})`);
+  return new Response('Instagram connected. Ab ye tab band kar sakte ho.', {headers: {'Content-Type': 'text/plain; charset=utf-8'}});
+}
+
 // ---------- pictures from Workers AI (free daily allowance) ----------
 const IMAGE_MODELS = ['@cf/black-forest-labs/flux-1-schnell', '@cf/bytedance/stable-diffusion-xl-lightning',
   '@cf/lykon/dreamshaper-8-lcm'];
@@ -706,6 +757,7 @@ export default {
     if (url.pathname.startsWith('/memory/')) return memory(request, env, url);
     if (url.pathname === '/image' && request.method === 'POST') return image(request, env);
     if (url.pathname === '/oauth/google' && request.method === 'GET') return googleCallback(env, url);
+    if (url.pathname === '/oauth/meta' && request.method === 'GET') return metaCallback(env, url);
     if (url.pathname === '/app' && request.method === 'GET') {
       return new Response(APP_HTML, {headers: {'Content-Type': 'text/html; charset=utf-8'}});
     }

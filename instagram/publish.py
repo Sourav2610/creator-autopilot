@@ -53,8 +53,8 @@ def post(user, **fields):
 def main():
     job = os.environ['JOB']
     try:
-        if not os.environ.get('IG_ACCESS_TOKEN', '').strip() or not os.environ.get('IG_USER_ID', '').strip():
-            raise SystemExit('Instagram is not connected yet (IG_USER_ID / IG_ACCESS_TOKEN missing, see SETUP.md).')
+        if not worker_api.load_instagram():
+            raise SystemExit('Instagram is not connected yet: send /connect instagram to the bot.')
         user = os.environ['IG_USER_ID'].strip()
         meta = json.loads((IN / 'meta.json').read_text(encoding='utf-8'))
         if meta['type'] == 'photo' and not meta.get('owner_face'):

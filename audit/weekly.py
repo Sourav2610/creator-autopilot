@@ -62,6 +62,7 @@ def key_health():
             ai.ask('Reply with JSON {"ok": true}', json_mode=True, only=[provider])
         except Exception as error:
             problems.append(f'{provider} AI kaam nahi kar raha: {str(error)[:80]}')
+    worker_api.load_instagram()
     user, token = os.environ.get('IG_USER_ID', '').strip(), os.environ.get('IG_ACCESS_TOKEN', '').strip()
     if user and token:
         try:

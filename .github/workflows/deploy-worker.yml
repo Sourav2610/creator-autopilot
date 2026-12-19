@@ -49,6 +49,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          META_APP_ID: ${{ secrets.META_APP_ID }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
         run: |
           python3 - > secrets.json <<'PY'
           import json, os
@@ -58,7 +60,7 @@ jobs:
           missing = [name for name, value in values.items() if not value]
           if missing:
               raise SystemExit('Missing secrets: ' + ', '.join(missing))
-          for optional in ('YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY'):
+          for optional in ('YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY', 'META_APP_ID', 'META_APP_SECRET'):
               if os.environ.get(optional, '').strip():
                   values[optional] = os.environ[optional].strip()
           print(json.dumps(values))

@@ -122,6 +122,7 @@ def reference_style():
                 names.append(match.group(1))
     except Exception as error:
         log(f'references unavailable: {error}')
+    worker_api.load_instagram()
     user, token = os.environ.get('IG_USER_ID'), os.environ.get('IG_ACCESS_TOKEN')
     if not (names and user and token):
         return []

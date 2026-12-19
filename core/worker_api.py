@@ -70,3 +70,17 @@ def guidance():
         if items:
             parts.append(f'{title}: ' + '; '.join(items))
     return '\n'.join(parts)
+
+
+def load_instagram():
+    """IG_USER_ID / IG_ACCESS_TOKEN from the environment, else from /connect instagram (kept by the Worker)."""
+    if os.environ.get('IG_USER_ID', '').strip() and os.environ.get('IG_ACCESS_TOKEN', '').strip():
+        return True
+    try:
+        saved = memory_get('instagram') or {}
+    except Exception:
+        return False
+    if saved.get('user_id') and saved.get('token'):
+        os.environ['IG_USER_ID'], os.environ['IG_ACCESS_TOKEN'] = saved['user_id'], saved['token']
+        return True
+    return False

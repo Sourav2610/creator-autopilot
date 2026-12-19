@@ -140,3 +140,29 @@ test('quota failures wait and retry instead of failing', async () => {
   await tick(env, new Date(Date.now() + 3 * 3600_000));
   assert.ok(calls.some(c => c.url.includes('youtube.yml/dispatches')), 'retried later');
 });
+
+test('/connect instagram saves the Page token and Instagram id', async () => {
+  const env = {...fakeEnv(), META_APP_ID: 'app', META_APP_SECRET: 'sec'};
+  const said = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.includes('sendMessage')) said.push(JSON.parse(init.body).text);
+    if (u.includes('oauth/access_token') && u.includes('code=')) return new Response(JSON.stringify({access_token: 'short'}));
+    if (u.includes('fb_exchange_token')) return new Response(JSON.stringify({access_token: 'long'}));
+    if (u.includes('me/accounts')) {
+      assert.ok(u.includes('access_token=long'), 'pages read with the long-lived token');
+      return new Response(JSON.stringify({data: [{name: 'Other', access_token: 'x'},
+        {name: 'Sourav Page', access_token: 'page-token', instagram_business_account: {id: '1784', username: 'sourav_mahadev'}}]}));
+    }
+    return new Response(JSON.stringify({ok: true, result: {}}));
+  };
+  await worker.fetch(new Request('https://w.dev/telegram', {method: 'POST', headers: {'X-Telegram-Bot-Api-Secret-Token': 's'},
+    body: JSON.stringify({message: {text: '/connect instagram', from: {id: 42}, chat: {id: 42, type: 'private'}}})}), env);
+  const state = new URL(said.at(-1).match(/https:\S+/)[0]).searchParams.get('state');
+  const done = await worker.fetch(new Request(`https://w.dev/oauth/meta?code=c&state=${state}`), env);
+  assert.equal(done.status, 200);
+  const saved = JSON.parse(env.store.get('memory:instagram'));
+  assert.deepEqual([saved.user_id, saved.token, saved.username], ['1784', 'page-token', 'sourav_mahadev']);
+  const replay = await worker.fetch(new Request(`https://w.dev/oauth/meta?code=c&state=${state}`), env);
+  assert.equal(replay.status, 400, 'a link works once');
+});
