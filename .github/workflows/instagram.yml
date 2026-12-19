@@ -1,0 +1,62 @@
+name: Make Instagram post
+run-name: 'Instagram ${{ inputs.job }}'
+on:
+  workflow_dispatch:
+    inputs:
+      job: {description: Job id from the Worker, required: true, type: string}
+      payload: {description: Job JSON, required: false, type: string, default: '{}'}
+permissions:
+  contents: read
+concurrency:
+  group: instagram-${{ inputs.job }}
+  cancel-in-progress: true
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip, cache-dependency-path: requirements-media.txt}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-kokoro-v1
+      - name: Install voice and video tools
+        run: |
+          sudo apt-get update -qq &
+          apt_pid=$!
+          python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet -r requirements-media.txt
+          wait "$apt_pid"
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core
+      - name: Write, picture, voice, render and preview
+        env:
+          JOB: ${{ inputs.job }}
+          PAYLOAD: ${{ inputs.payload }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python -m instagram.make
+      - name: Keep the finished video for publishing (auto-deleted after 3 days)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-${{ inputs.job }}
+          path: |
+            out/meta.json
+            out/post.jpg
+            out/story.jpg
+            out/reel.mp4
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0

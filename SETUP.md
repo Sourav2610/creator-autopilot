@@ -39,5 +39,14 @@ Send `/start` to your bot, then `/test`. Within about a minute the bot replies "
 ## 8. Switch on
 `/autopilot on` starts the daily schedule from `config/settings.json`. `/autopilot off` pauses it.
 
+While `"review_mode": true` is set in `config/settings.json` (the testing phase), every video and post waits for your ✅ in Telegram. Set it to `false` when you are happy with the samples: then YouTube posts on time unless you press ⏹️, and Instagram still waits for approval.
+
+## 9. Connect YouTube (one time)
+1. console.cloud.google.com → choose (or create) a project → APIs & Services → Library → enable **YouTube Data API v3** and **YouTube Analytics API**.
+2. APIs & Services → OAuth consent screen → External → app name "Creator Autopilot" → add your Gmail as a test user → then press **Publish app** (Production). In Testing status Google expires the login every 7 days; in Production it keeps working. Google shows an "unverified app" warning to you only; choose Advanced → continue.
+3. Credentials → Create credentials → OAuth client ID → **Web application** → Authorised redirect URI: `<WORKER_URL>/oauth/google` (for this setup: `https://creator-autopilot.sourav-yadav-9803.workers.dev/oauth/google`).
+4. Put the client ID and secret into GitHub secrets `YT_CLIENT_ID` and `YT_CLIENT_SECRET`, then run **Deploy Cloudflare Worker** once.
+5. Send `/connect youtube` to the bot, open the link, pick the channel. The bot confirms with the channel name.
+
 ## Changing behaviour
 Edit `config/settings.json` (posting times, weekly plan, Instagram themes, topic list, AI model order) and push. The Worker redeploys itself.
