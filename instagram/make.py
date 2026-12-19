@@ -179,6 +179,7 @@ def main():
         (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
         worker_api.report(job['id'], 'ready', meta.get('title') or meta.get('theme', ''),
                           title=meta.get('title') or f'{meta.get("theme")} photo',
+                          platform='instagram', kind=job.get('kind', 'photo'),
                           run_id=os.environ.get('GITHUB_RUN_ID', ''), artifact=f'instagram-{job["id"]}')
     except Exception as error:
         log(f'FAILED: {error!r}')

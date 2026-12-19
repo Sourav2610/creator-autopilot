@@ -179,6 +179,7 @@ def main():
         meta = make(job)
         worker_api.report(job['id'], 'ready', f'{meta["title"]} ({meta["seconds"]}s)', title=meta['title'],
                           topic=job.get('topic'), run_id=os.environ.get('GITHUB_RUN_ID', ''),
+                          platform='youtube', kind=job.get('kind', 'short'),
                           artifact=f'youtube-{job["id"]}')
     except Exception as error:
         log(f'FAILED: {error!r}')

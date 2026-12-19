@@ -16,7 +16,7 @@ Cloud-only automation for a Hindi YouTube documentary channel and a personal Ins
 **Always**
 - Temporary videos and images are deleted from the cloud 24 hours after posting (never from YouTube or Instagram).
 - AI never blocks on one provider: Gemini → Groq → OpenRouter → Cloudflare AI → optional Claude/GPT.
-- Weekly audit of channel analytics and competitors, with automatic small tweaks and suggestions on Telegram.
+- Weekly audit of channel analytics and trends: learned writing rules feed next week's scripts; settings changes are suggested on Telegram for your approval.
 
 ## How it fits together
 ```
@@ -24,16 +24,23 @@ Telegram ⇄ Cloudflare Worker (bot, schedule, state, 24h media) ⇄ GitHub Acti
 ```
 - `config/settings.json`: everything you might want to change.
 - `worker/`: the bot and scheduler. Tests: `cd worker && node --test test/*.test.mjs`.
-- `core/`: shared Python for cloud jobs (AI chain, reporting back to the Worker). Tests: `python -m unittest discover tests`.
+- `core/`: shared Python for cloud jobs (AI chain, media/voice/render, Telegram, Worker API). Tests: `python -m unittest discover tests`.
+- `youtube/`, `instagram/`, `audit/`: production, publishing and the weekly audit.
 - `.github/workflows/`: cloud jobs.
 
 ## Status
 | Phase | Contents | State |
 |---|---|---|
-| 1 Foundation | Telegram bot, scheduler, AI chain, 24h media, setup guide | built, local tests pass |
-| 2 YouTube Shorts | suspense script, voice, motion graphics, upload, publish | next |
-| 3 Long films | 10–15 and 20–25 minute documentaries, weekly audit | |
-| 4 Instagram | AI photo of you, story, shayari reel, 3-try approval | |
-| 5 Extras | voice clone, thumbnails, competitor learning, self-fix suggestions | |
+| 1 Foundation | Telegram bot, scheduler, AI chain, 24h media, setup guide | live, `/test` passes |
+| 2 YouTube Shorts | research, suspense script, Kokoro voice, AI pictures, kinetic edit, sound design, Telegram preview, upload | samples made in the cloud; upload waits for `/connect youtube` |
+| 3 Long films + audit | 10–15 and 20–25 minute films with chapters and thumbnail, weekly audit with learnings and token health | built; first long sample running |
+| 4 Instagram | themed photo + caption + story, kinetic shayari reel, 3-try approval, Graph API posting | samples made; posting waits for the Instagram connection |
+| 5 Extras | your face in photos, your cloned voice, competitor learning | waits for your reference photos and voice sample |
+
+**Review mode** (`"review_mode": true` in settings) is on while samples are checked: nothing is posted without your ✅.
+
+**Self-healing**: every AI and picture call has a deadline and falls through to the next free provider; a failed job is retried once automatically before you are told.
+
+**Samples**: edit `samples/request.json` and push; each entry starts one production run whose preview arrives on Telegram.
 
 Setup: see [SETUP.md](SETUP.md).

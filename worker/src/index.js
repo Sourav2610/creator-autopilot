@@ -249,6 +249,11 @@ async function previewCard(env, job) {
 }
 
 async function publishJob(env, job) {
+  if (!['youtube', 'instagram'].includes(job.platform)) {
+    job.status = 'failed';
+    await putJob(env, job);
+    return say(env, `⚠️ ${job.id}: platform pata nahi, isliye post nahi kiya. /banao se dobara banao.`);
+  }
   job.status = 'publishing';
   job.publishing = true;
   job.retries = 0;
