@@ -23,8 +23,12 @@ ROOT = Path(__file__).resolve().parent.parent
 SETTINGS = json.loads((ROOT / 'config' / 'settings.json').read_text(encoding='utf-8'))
 OUT = Path(os.environ.get('OUT_DIR', 'out'))
 SYSTEM = ('You write for the Instagram account of Sourav Mahadev, a young Indian man: confident, warm, '
-          'spiritual (Mahadev devotee), loves bikes, his Thar, travel and nature. Hinglish captions, no cringe, '
-          'no fake claims, no brand names.')
+          'spiritual (Mahadev devotee), loves travel, nature, style and the occasional ride. Hinglish captions, '
+          'no cringe, no fake claims, no brand names.')
+SIGNATURE = SETTINGS['instagram'].get('signature', 'Sourav Mahadev')
+SIGN_FONT = 'https://github.com/google/fonts/raw/main/ofl/greatvibes/GreatVibes-Regular.ttf'
+VEHICLE_RULE = ('If any car or bike is in the picture, its number plate must not be readable: show it from an angle '
+                'where the plate is hidden, or out of focus.')
 
 
 def log(text):
@@ -32,14 +36,54 @@ def log(text):
 
 
 # ---------------- photo ----------------
+def sign(image, vertical=False):
+    """The owner's signature in the corner of every picture, the way photographers sign their work."""
+    font = OUT / 'font_signature.ttf'
+    if not font.exists():
+        try:
+            with urlopen(SIGN_FONT, timeout=60) as response:
+                font.write_bytes(response.read())
+        except Exception as error:
+            log(f'signature font unavailable ({error}); using the bold font')
+            font = OUT / media._local(OUT, media.FONT_LATIN)
+    (OUT / 'signature.txt').write_text(SIGNATURE, encoding='utf-8')
+    size = 64 if vertical else 58
+    signed = image.with_name(image.stem + '_signed.jpg')
+    media.run('-i', image.name, '-vf',
+              f'drawtext=fontfile={font.name}:textfile=signature.txt:expansion=none:fontcolor=white@0.88:'
+              f'fontsize={size}:x=w-tw-46:y=h-th-{150 if vertical else 40}:shadowcolor=black@0.55:shadowx=2:shadowy=2',
+              '-q:v', 1, signed.name, cwd=image.parent)
+    signed.replace(image)
+
+
+def own_style():
+    """Captions of the owner's own recent posts, so new posts look like his feed (read with his token)."""
+    worker_api.load_instagram()
+    user, token = os.environ.get('IG_USER_ID'), os.environ.get('IG_ACCESS_TOKEN')
+    if not (user and token):
+        return []
+    try:
+        with urlopen(f'https://graph.facebook.com/v21.0/{user}/media?fields=caption,media_type&limit=15'
+                     f'&access_token={token}', timeout=30) as response:
+            return [m['caption'][:300] for m in json.load(response).get('data', []) if m.get('caption')][:12]
+    except Exception as error:
+        log(f'own posts unreadable: {str(error)[:120]}')
+        return []
+
+
 def photo(job):
     theme = job.get('theme') or job.get('topic') or 'nature'
     brief = f' Owner feedback for this version: {job["brief"]}' if job.get('brief') else ''
     rules = worker_api.guidance()
     brief += f'\n{rules}' if rules else ''
+    mine = own_style()
+    if mine:
+        brief += ('\nThe owner\'s own recent captions (match this voice and kind of post, never copy them):\n- '
+                  + '\n- '.join(mine))
     plan = ai.ask(
         f'Plan today\'s Instagram photo post. Theme: {theme}.{brief}\n'
-        f'Recent posts (do not repeat their scene or caption): {"; ".join(used_lines()[-25:])}\n'
+        f'Recent posts (do not repeat their scene, place, vehicle or caption): {"; ".join(used_lines()[-25:])}\n'
+        f'{VEHICLE_RULE}\n'
         'Return JSON {"scene": detailed English photo prompt of one Indian man in his twenties (describe outfit, pose, '
         'place, light, lens; photorealistic, candid, no text), "caption": Hinglish caption of two to four lines with one '
         'emoji at most per line, "hashtags": 12 to 18 relevant hashtags without spaces, '
@@ -51,8 +95,10 @@ def photo(job):
     source = media.image(plan['scene'], picture, vertical=False,
                          style='photorealistic, natural skin texture, shot on 50mm, golden hour, Instagram aesthetic')
     # Instagram feed: 4:5 portrait.
-    media.run('-i', picture.resolve(), '-vf', 'scale=1080:1350:force_original_aspect_ratio=increase,crop=1080:1350',
-              '-q:v', 2, (OUT / 'post.jpg').resolve())
+    # Instagram feed: 4:5 portrait at its full 1080 width, sharpened and signed.
+    media.run('-i', picture.resolve(), '-vf', 'scale=1080:1350:force_original_aspect_ratio=increase:flags=lanczos,'
+              'crop=1080:1350,unsharp=5:5:0.6', '-q:v', 1, (OUT / 'post.jpg').resolve())
+    sign(OUT / 'post.jpg')
     font = media._local(OUT, media.FONT)
     story_lines, story_size = media.fit_text(plan.get('story', ''), OUT / font, 1080 * 0.84, 58, 36, max_lines=2)
     story_filters = ['scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=2:1',
@@ -62,7 +108,8 @@ def photo(job):
         y = round(1920 * 0.79 + (row - (len(story_lines) - 1) / 2) * story_size * 1.3)
         story_filters.append(f'drawtext=fontfile={font}:textfile=story{row}.txt:expansion=none:fontcolor=white:'
                              f'fontsize={story_size}:x=(w-tw)/2:y={y}-th/2:borderw=2:bordercolor=black@0.6')
-    media.run('-i', picture.resolve(), '-vf', ','.join(story_filters), '-q:v', 2, 'story.jpg', cwd=OUT)
+    media.run('-i', picture.resolve(), '-vf', ','.join(story_filters), '-q:v', 1, 'story.jpg', cwd=OUT)
+    sign(OUT / 'story.jpg', vertical=True)
     hashtags = ' '.join('#' + h.lstrip('#').replace(' ', '') for h in plan['hashtags'][:18])
     caption = f'{plan["caption"]}\n\n{hashtags}'
     owner_face = source.startswith('owner-face')  # only the face pipeline that uses Sourav's reference photos

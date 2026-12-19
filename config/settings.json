@@ -123,10 +123,16 @@
     "themes": [
       "fashion",
       "travel",
-      "bike",
-      "thar",
       "nature",
-      "trending"
+      "cafe",
+      "city night",
+      "traditional",
+      "sunset",
+      "monsoon",
+      "fitness",
+      "temple",
+      "trending",
+      "ride"
     ],
     "shayari": {
       "source": "credited_reference",
@@ -135,7 +141,8 @@
       "speed": 0.82
     },
     "meta_app_id": "2329222297930205",
-    "meta_config_id": "1642617574311243"
+    "meta_config_id": "1642617574311243",
+    "signature": "Sourav Mahadev"
   },
   "ai": {
     "text_chain": [
