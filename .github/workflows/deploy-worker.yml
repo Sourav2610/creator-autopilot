@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - name: Test
-        run: cd worker && node --test test/
+        run: cd worker && node --test test/*.test.mjs
       - name: Fill in this repository's KV id and name
         env:
           KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}

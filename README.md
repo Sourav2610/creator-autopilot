@@ -23,7 +23,7 @@ Cloud-only automation for a Hindi YouTube documentary channel and a personal Ins
 Telegram ⇄ Cloudflare Worker (bot, schedule, state, 24h media) ⇄ GitHub Actions (AI, voice, render, upload)
 ```
 - `config/settings.json`: everything you might want to change.
-- `worker/`: the bot and scheduler. Tests: `cd worker && node --test test/`.
+- `worker/`: the bot and scheduler. Tests: `cd worker && node --test test/*.test.mjs`.
 - `core/`: shared Python for cloud jobs (AI chain, reporting back to the Worker). Tests: `python -m unittest discover tests`.
 - `.github/workflows/`: cloud jobs.
 
