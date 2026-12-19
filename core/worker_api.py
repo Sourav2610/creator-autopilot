@@ -53,3 +53,20 @@ def memory_put(key, value, days=60):
                       headers={**headers, 'Content-Type': 'application/json'})
     with urlopen(request, timeout=30) as response:
         return json.load(response)
+
+
+def guidance():
+    """Owner's remembered wishes, last week's learnings and current platform-policy rules, for every writer prompt."""
+    parts = []
+    for key, title in (('preferences', "Owner's standing wishes (follow them)"),
+                       ('learnings', "Rules learned from last week's analytics"),
+                       ('policy_rules', 'Platform policy rules (never break them)')):
+        try:
+            value = memory_get(key) or {}
+        except Exception:
+            continue
+        items = [v.get('note', '') for v in value] if isinstance(value, list) else value.get('rules', [])
+        items = [i for i in items if i]
+        if items:
+            parts.append(f'{title}: ' + '; '.join(items))
+    return '\n'.join(parts)

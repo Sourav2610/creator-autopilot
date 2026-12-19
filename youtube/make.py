@@ -12,7 +12,7 @@ import sys
 import time
 
 from core import ai, cinema, host, media, telegram, worker_api
-from youtube import research, script
+from youtube import radar, research, script, seo
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTINGS = json.loads((ROOT / 'config' / 'settings.json').read_text(encoding='utf-8'))
@@ -31,27 +31,14 @@ def story_key(job):
 
 
 def pick_topic(job):
-    """Scheduled slots carry no topic: rotate through evergreen topics, or use a fresh trend."""
+    """Scheduled slots carry no topic: the radar finds a fresh one (owner queue first, never a repeat)."""
     if job.get('topic'):
         return job['topic']
-    key, week = story_key(job)
+    key, _ = story_key(job)
     saved = worker_api.memory_get(f'story:{key}')
     if saved and saved.get('topic'):
         return saved['topic']
-    topics = SETTINGS['youtube']['evergreen_topics']
-    topic = topics[(week * 3 + STORY_INDEX.get(job.get('story'), 0)) % len(topics)]
-    if job.get('story') == 'B':  # one story a week follows the news when there is a strong one
-        try:
-            headlines = research.trending()
-            choice = ai.ask(
-                'From these Indian news headlines, pick one story that would make a gripping, factual, '
-                'non-hateful Hindi suspense documentary for a general audience (crime mystery, investigation, '
-                'espionage, disaster, history). Avoid ongoing elections, communal conflict and personal tragedy '
-                'of private people. Return JSON {"topic": short Hinglish topic or "" if none is suitable}.\n'
-                + '\n'.join(f'- {h}' for h in headlines), json_mode=True)
-            topic = choice.get('topic') or topic
-        except Exception as error:
-            log(f'Trend pick skipped: {error}')
+    topic = radar.choose(job.get('story', 'A'), SETTINGS['youtube']['evergreen_topics'], log=log)
     worker_api.memory_put(f'story:{key}', {'topic': topic, 'parts': {}})
     return topic
 
@@ -120,8 +107,9 @@ def add_host(beats, vertical):
     photos = host.host_photos(OUT / 'host', log=log)
     if not photos:
         log('No host photos yet: send clear face photos to the bot')
-        return
+        return None
     face = host.portrait(*photos[0], vertical=vertical)
+    thumb_face = host.portrait(*photos[0], vertical=True)
     if vertical:
         for beat in beats:
             if beat.get('card') and beat is beats[-1]:
@@ -131,6 +119,7 @@ def add_host(beats, vertical):
         beats.insert(1, {'narration': 'नमस्कार, मैं हूँ सौरव महादेव, और आप देख रहे हैं कहानी का सबूत।',
                          'big_word': 'सौरव महादेव', 'line': 'कहानी का सबूत', 'pictures': [face],
                          'mood': 'warm', 'sfx': 'impact'})
+    return thumb_face
 
 
 def add_source_cards(beats, found, facts, limit):
@@ -154,26 +143,16 @@ def add_source_cards(beats, found, facts, limit):
     return out
 
 
-def thumbnail(picture, title, path):
-    words = title.split()
-    text = ' '.join(words[:5]) if len(' '.join(words[:5])) <= 32 else ' '.join(words[:3])
-    work = path.parent
-    (work / 'thumb.txt').write_text(text, encoding='utf-8')
-    font = media._local(work, media.FONT)
-    media.run('-i', Path(picture).resolve(), '-vf',
-              'scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,eq=contrast=1.2:saturation=1.1,'
-              'vignette=PI/3.5,drawbox=x=0:y=ih*0.58:w=iw:h=ih*0.42:color=black@0.55:t=fill,'
-              f'drawtext=fontfile={font}:textfile=thumb.txt:expansion=none:fontcolor=0xFFD23F:fontsize=92:'
-              'x=(w-tw)/2:y=h*0.7:borderw=6:bordercolor=black',
-              '-frames:v', 1, '-q:v', 3, path.name, cwd=work)
-
-
 def make(job):
     kind = job.get('kind', 'short')
     vertical = kind == 'short'
     topic = pick_topic(job)
     job['topic'] = topic
     log(f'{job["id"]}: {kind} on "{topic}"')
+    try:
+        radar.remember(topic, kind)
+    except Exception as error:
+        log(f'Topic memory skipped: {error}')
     worker_api.report(job['id'], 'progress', f'Research: {topic}', topic=topic)
     plan = script.search_plan(topic)
     found = research.collect(topic, plan, plan.get('keys'), extra_urls=job.get('sources'))
@@ -186,13 +165,9 @@ def make(job):
     log(f'Fact sheet: {len(facts.get("facts", []))} facts; people: {names}')
     worker_api.report(job['id'], 'progress', f'{len(found["sources"])} sources, {len(facts["facts"])} facts. '
                       f'Log: {names}', topic=topic)
-    try:
-        learned = worker_api.memory_get('learnings') or {}
-        if learned.get('rules'):
-            found['material'] = ('Channel rules learned from last week\'s analytics (follow them): '
-                                 + '; '.join(learned['rules']) + '\n\n' + found['material'])
-    except Exception as error:
-        log(f'Learnings unavailable: {error}')
+    rules = worker_api.guidance()
+    if rules:
+        found['material'] = rules + '\n\n' + found['material']
     if job.get('brief'):
         found['material'] = f'Owner feedback for this version (follow it): {job["brief"]}\n\n' + found['material']
     saved, previous = previous_parts(job)
@@ -219,6 +194,8 @@ def make(job):
                           'card': True, 'visual': chapter['beats'][0]['visual'], 'sfx': 'impact'})
             beats.extend(chapter['beats'])
         title, description, tags = film['title'], film['description'], film.get('tags', [])
+    packed = seo.package(topic, title, description, tags, facts, vertical, plan.get('keys') or [], log=log)
+    title, description, tags = packed['title'], packed['description'], packed['tags']
     worker_api.report(job['id'], 'progress', f'Script ready: {title} ({len(beats)} beats)', title=title)
 
     cinematic = SETTINGS['youtube'].get('style', 'cinematic') == 'cinematic'
@@ -226,18 +203,23 @@ def make(job):
         beats = add_source_cards(beats, found, facts, 1 if vertical else 6)
     log('Generating pictures')
     sources = pictures(beats, OUT / 'images', vertical, both=vertical)
-    if cinematic:
-        add_host(beats, vertical)
+    face = add_host(beats, vertical) if cinematic else None
     log('Recording voice and rendering')
     OUT.mkdir(exist_ok=True)
     video = OUT / 'video.mp4'
     render = cinema.assemble if cinematic else media.assemble
     seconds = render(OUT / 'work', beats, video, vertical=vertical, brand=SETTINGS['youtube']['channel_name'], log=log)
     log(f'Rendered {seconds:.1f}s, {video.stat().st_size / 1e6:.1f} MB')
+    chapters = []
     if not vertical:
-        thumbnail(next(b['picture'] for b in beats if not b.get('card') and b.get('picture')), title, OUT / 'thumbnail.jpg')
+        scene = next(b['picture'] for b in beats if not b.get('card') and isinstance(b.get('picture'), Path))
+        look = seo.thumbnail(scene, packed['thumb'], OUT / 'thumbnail.jpg', face)
+        log(f'Thumbnail: {packed["thumb"]} (contrast {look["contrast"]:.0f})')
+        chapters = seo.chapter_lines(beats)
+        if len(chapters) >= 3:
+            description = description + '\n\n⏱️ Chapters\n' + '\n'.join(f'{seo.stamp(s)} {t}' for s, t in chapters)
 
-    hashtags = ' '.join('#' + t.replace(' ', '') for t in (tags[:3] if vertical else []))
+    hashtags = ' '.join('#' + t for t in packed.get('hashtags', [])[:3])
     full = full_film_slot(job) if vertical else None
     source_list = '\n'.join(f'{n}. {s["title"][:90]}\n   {s["url"]}' for n, s in enumerate(found['sources'], 1))
     full_description = (
@@ -248,11 +230,15 @@ def make(job):
         + 'Kahani kehne ka andaaz hamara hai; tathya upar diye sources se liye gaye hain. Jo baatein sources mein '
           'daave ya aarop ke roop mein hain, unhe daave ki tarah hi bataya gaya hai. Visuals AI se bane '
           'illustrations hain, asli tasveerein nahi; aawaz synthetic hai.\n'
-        + (f'\n#Shorts {hashtags}' if vertical else ''))
+        + (f'\n#Shorts {hashtags}' if vertical else f'\n{hashtags}'))
     meta = {'title': title[:100], 'description': full_description[:4900], 'tags': tags[:15],
+            'keyword': packed.get('keyword', ''),
             'sources': found['sources'], 'facts': facts,
             'vertical': vertical, 'seconds': round(seconds, 1), 'images': sources,
             'summary': written.get('summary', '') if kind == 'short' else ''}
+    meta['seo_problems'] = seo.check(meta, vertical, chapters if not vertical else None)
+    if meta['seo_problems']:
+        log(f'SEO check: {meta["seo_problems"]}')
     (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
 
     if kind == 'short' and job.get('story'):
@@ -265,11 +251,18 @@ def make(job):
     caption = (f'▶️ {kind.upper()} preview ({minutes}) — exactly what goes on YouTube\n{title}\n'
                f'Version {job.get("attempt", 1)} | ID {job["id"]}')
     people = ', '.join(f'{p.get("name_hi") or p.get("name")} ({p.get("role", "")[:40]})' for p in facts.get('people', [])[:8])
+    seo_note = ('\n\n🏷️ SEO: ' + ('sab theek ✅' if not meta['seo_problems'] else '; '.join(meta['seo_problems']))
+                + f'\nKeyword: {meta["keyword"]}\nTags: {", ".join(meta["tags"])}')
     check_note = (f'🔎 Fact check: {title}\nLog (sources ke mutabik): {people or "—"}\n\n'
                   f'Sources ({len(found["sources"])}):\n' + '\n'.join(f'{n}. {s["url"]}' for n, s in enumerate(found['sources'], 1)))
     try:
+        preview = media.fit_for_telegram(video, OUT / 'preview.mp4')
+        meta['preview_url'] = worker_api.store_media(preview, 'video/mp4', hours=72)
+    except Exception as error:
+        log(f'App preview upload skipped: {error}')
+    try:
         telegram.video(media.fit_for_telegram(video, OUT / 'preview.mp4'), caption)
-        telegram.message(check_note[:4000])
+        telegram.message((check_note + seo_note)[:4000])
         if not vertical:
             telegram.photo(OUT / 'thumbnail.jpg', 'Thumbnail')
     except Exception as error:
@@ -285,7 +278,7 @@ def main():
         worker_api.report(job['id'], 'ready', f'{meta["title"]} ({meta["seconds"]}s)', title=meta['title'],
                           topic=job.get('topic'), run_id=os.environ.get('GITHUB_RUN_ID', ''),
                           platform='youtube', kind=job.get('kind', 'short'),
-                          artifact=f'youtube-{job["id"]}')
+                          artifact=f'youtube-{job["id"]}', preview_url=meta.get('preview_url', ''))
     except Exception as error:
         log(f'FAILED: {error!r}')
         try:

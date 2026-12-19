@@ -144,11 +144,18 @@ def image(prompt, path, vertical=True, style='cinematic film still, dramatic lig
             started = time.time()
             try:
                 args = (full, seed) if maker is not _pollinations else (
-                    full, seed, *((768, 1344) if vertical else (1344, 768)))
+                    full, seed, *((768, 1440) if vertical else (1344, 824)))
                 data = _IMAGE_POOL.submit(maker, *args).result(timeout=IMAGE_DEADLINE)
                 if len(data) < 8000 or data[:2] not in (b'\xff\xd8', b'\x89P', b'RI'):
                     raise RuntimeError('not an image')
                 path.write_bytes(data)
+                if maker is _pollinations:  # the free tier stamps a logo in the bottom-right corner: cut it off
+                    from PIL import Image
+                    with Image.open(path) as picture:
+                        w, h = picture.size
+                        picture.convert('RGB').crop((0, 0, w, int(h * 0.93))).save(path.with_suffix('.jpg'), quality=95)
+                    if path.suffix.lower() != '.jpg':
+                        path.with_suffix('.jpg').replace(path)
                 _BROKEN[name] = 0
                 print(f'image {path.name}: {name} in {time.time() - started:.0f}s', flush=True)
                 return name

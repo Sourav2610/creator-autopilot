@@ -339,6 +339,7 @@ def assemble(work, beats, output, vertical=True, brand='', speed=1.05, log=print
 
     for b, beat in enumerate(beats):
         mood = beat.get('mood') or 'tension'
+        beat['start'] = cursor
         if not moods or moods[-1][1] != mood:
             moods.append((cursor, mood))
         if beat.get('card') or beat.get('source_card'):

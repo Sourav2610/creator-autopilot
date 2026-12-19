@@ -22,11 +22,17 @@ KEYS = {
     'cloudflare': 'CLOUDFLARE_AI_TOKEN',
     'anthropic': 'ANTHROPIC_API_KEY',
     'openai': 'OPENAI_API_KEY',
+    'github': 'GITHUB_MODELS_TOKEN',  # free GitHub Models, the Actions token is enough
+    'cerebras': 'CEREBRAS_API_KEY',
+    'mistral': 'MISTRAL_API_KEY',
 }
 OPENAI_STYLE = {
     'groq': 'https://api.groq.com/openai/v1/chat/completions',
     'openrouter': 'https://openrouter.ai/api/v1/chat/completions',
     'openai': 'https://api.openai.com/v1/chat/completions',
+    'github': 'https://models.github.ai/inference/chat/completions',
+    'cerebras': 'https://api.cerebras.ai/v1/chat/completions',
+    'mistral': 'https://api.mistral.ai/v1/chat/completions',
 }
 
 
@@ -81,7 +87,7 @@ def _call(provider, model, system, prompt, json_mode, key):
         url = OPENAI_STYLE[provider]
     body = {'model': model, 'temperature': 0.7,
             'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}]}
-    if json_mode and provider in ('groq', 'openai'):
+    if json_mode and provider in ('groq', 'openai', 'github', 'cerebras', 'mistral'):
         body['response_format'] = {'type': 'json_object'}
     reply = _post(url, body, {'Authorization': f'Bearer {key}'})
     choices = reply.get('choices') or []
@@ -137,16 +143,16 @@ def discover(provider, key):
 
 
 def available():
-    return [name for name in SETTINGS['ai']['text_chain'] if os.environ.get(KEYS[name], '').strip()]
+    return [name for name in SETTINGS['ai']['text_chain'] if os.environ.get(KEYS.get(name, '-'), '').strip()]
 
 
-def ask(prompt, system='You are a careful assistant.', json_mode=False, check=None, log=print):
+def ask(prompt, system='You are a careful assistant.', json_mode=False, check=None, log=print, only=None, repair=None):
     """Return the first answer that a provider gives and `check` accepts.
 
     `check(answer)` returns a list of problems; they are sent back to the next attempt.
     With json_mode the answer is a parsed dict. Raises RuntimeError when every provider failed.
     """
-    providers = available()
+    providers = [p for p in available() if not only or p in only]
     if not providers:
         raise RuntimeError('No AI provider key is configured.')
     failures, feedback = [], ''
@@ -184,6 +190,8 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                         time.sleep(8)
                         continue
                     break
+                if repair:
+                    answer = repair(answer)  # fix small slips locally instead of spending another call
                 problems = check(answer) if check else []
                 if not problems:
                     log(f'AI answer accepted from {provider}/{model}.')

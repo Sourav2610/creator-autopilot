@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {test} from 'node:test';
+import settings from '../../config/settings.json' with {type: 'json'};
+import {applyTime, cleanActions, merged, think} from '../src/brain.js';
+import {ownerFromInitData} from '../src/app.js';
+import worker from '../src/index.js';
+
+crypto.subtle.timingSafeEqual ??= (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
+
+test('chat falls through to the next AI when one fails', async () => {
+  const providers = [
+    ['down', async () => { throw new Error('429 quota'); }],
+    ['garbage', async () => 'no json here'],
+    ['ok', async () => '{"reply":"Theek hai","actions":[{"do":"status"}]}'],
+  ];
+  const answer = await think({}, 'sys', [], providers);
+  assert.equal(answer.provider, 'ok');
+  assert.equal(answer.reply, 'Theek hai');
+  const none = await think({}, 'sys', [], providers.slice(0, 2));
+  assert.equal(none.provider, 'none');
+});
+
+test('only known actions with clean values survive', () => {
+  const actions = cleanActions([
+    {do: 'make', platform: 'youtube', kind: 'long', topic: 'Bermuda triangle', when: '20:30'},
+    {do: 'delete_everything'},
+    {do: 'set_time', platform: 'instagram', time: '10:00'},
+    {do: 'set_time', platform: 'youtube', kind: 'short', day: 'mon', time: '25:00'},
+    {do: 'remember', note: 'thumbnail pe mera chehra'},
+  ]);
+  assert.deepEqual(actions.map(a => a.do), ['make', 'set_time', 'remember']);
+  assert.equal(actions[0].when, '20:30');
+});
+
+test('time changes land in overrides and merge over settings', () => {
+  let overrides = applyTime({}, settings, {platform: 'youtube', day: 'all', kind: 'short', time: '17:30'});
+  overrides = applyTime(overrides, settings, {platform: 'instagram', time: '10:00'});
+  const conf = merged(settings, overrides);
+  assert.equal(conf.instagram.post_time, '10:00');
+  assert.ok(Object.values(conf.youtube.week).flat().filter(s => s.kind === 'short').every(s => s.time === '17:30'));
+  assert.equal(conf.youtube.week.sun[0].time, settings.youtube.week.sun[0].time);
+  assert.equal(settings.youtube.week.mon[0].time, '19:00', 'settings itself untouched');
+});
+
+test('the app only opens for the owner with valid Telegram data', async () => {
+  const token = '123:abc';
+  const sign = fields => {
+    const check = Object.entries(fields).map(([k, v]) => `${k}=${v}`).sort().join('\n');
+    const secret = createHmac('sha256', 'WebAppData').update(token).digest();
+    return new URLSearchParams({...fields, hash: createHmac('sha256', secret).update(check).digest('hex')}).toString();
+  };
+  const now = Date.now();
+  const fields = {auth_date: String(Math.floor(now / 1000)), user: JSON.stringify({id: 42})};
+  assert.equal(await ownerFromInitData(sign(fields), token, '42', now), true);
+  assert.equal(await ownerFromInitData(sign({...fields, user: JSON.stringify({id: 7})}), token, '42', now), false);
+  assert.equal(await ownerFromInitData(sign(fields).replace('hash=', 'hash=0'), token, '42', now), false);
+  assert.equal(await ownerFromInitData(sign(fields), token, '42', now + 2 * 86_400_000), false);
+});
+
+function fakeEnv() {
+  const store = new Map();
+  return {store, STATE: {
+    async get(key, type) { const v = store.get(key); return v === undefined ? null : type === 'json' ? JSON.parse(v) : v; },
+    async put(key, value) { store.set(key, value); },
+    async delete(key) { store.delete(key); },
+    async list({prefix}) { return {keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({name}))}; },
+  }, TELEGRAM_BOT_TOKEN: 't', TELEGRAM_OWNER_ID: '42', TELEGRAM_WEBHOOK_SECRET: 's', WORKER_SECRET: 'w'.repeat(32),
+  GITHUB_TOKEN: 'gh', GITHUB_REPO: 'me/repo', GEMINI_API_KEY: 'k'};
+}
+
+test('a normal message becomes actions; schedule changes wait for a tap', async () => {
+  const env = fakeEnv();
+  const calls = [];
+  let answer = {reply: 'Kar deta hoon', actions: [
+    {do: 'remember', note: 'har video mein suspense music'},
+    {do: 'make', platform: 'youtube', kind: 'short', topic: 'Bermuda triangle ka sach'},
+    {do: 'set_time', platform: 'instagram', time: '10:30'}]};
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({url: String(url), body: init.body ? JSON.parse(init.body) : null});
+    if (String(url).includes('generativelanguage')) {
+      return new Response(JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(answer)}]}}]}));
+    }
+    return new Response(JSON.stringify({ok: true, result: {}}));
+  };
+  const send = update => worker.fetch(new Request('https://w.dev/telegram', {method: 'POST',
+    headers: {'X-Telegram-Bot-Api-Secret-Token': 's'}, body: JSON.stringify(update)}), env);
+  await send({message: {text: 'Bermuda pe ek short banao, music suspense wala rakho, insta 10:30 pe', from: {id: 42}, chat: {id: 42, type: 'private'}}});
+  assert.equal(JSON.parse(env.store.get('memory:preferences'))[0].note, 'har video mein suspense music');
+  assert.ok(calls.some(c => c.url.includes('youtube.yml/dispatches')));
+  assert.equal(env.store.get('memory:overrides'), undefined, 'not applied before the tap');
+  const card = calls.filter(c => c.url.includes('sendMessage')).find(c => c.body.reply_markup);
+  const data = card.body.reply_markup.inline_keyboard[0][0].callback_data;
+  await send({callback_query: {id: 'c', data, from: {id: 42}}});
+  assert.equal(JSON.parse(env.store.get('memory:overrides')).instagram.post_time, '10:30');
+  assert.equal(JSON.parse(env.store.get('memory:chat')).length, 2);
+});
+
+test('second failure calls the bug doctor; its tested fix waits for one tap', async () => {
+  const env = fakeEnv();
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({url: String(url), body: init.body ? JSON.parse(init.body) : null, method: init.method});
+    return new Response(JSON.stringify({ok: true, result: {}}));
+  };
+  const report = body => worker.fetch(new Request('https://w.dev/job', {method: 'POST',
+    headers: {Authorization: `Bearer ${env.WORKER_SECRET}`}, body: JSON.stringify(body)}), env);
+  await env.STATE.put('job:yt-x', JSON.stringify({id: 'yt-x', platform: 'youtube', kind: 'short', status: 'running'}));
+  await report({job: 'yt-x', status: 'failed', message: 'TypeError: boom'});
+  await report({job: 'yt-x', status: 'failed', message: 'TypeError: boom'});
+  const doctor = calls.find(c => c.url.includes('doctor.yml/dispatches'));
+  assert.ok(doctor, 'doctor dispatched');
+  assert.equal(JSON.parse(doctor.body.inputs.payload).target, 'yt-x');
+  await report({job: 'doctor-1', status: 'fix_ready', message: 'None check', pr: 12, target: 'yt-x'});
+  assert.ok(!calls.some(c => c.url.includes('/pulls/12/merge')), 'not merged before the tap');
+  const card = calls.filter(c => c.url.includes('sendMessage')).at(-1).body;
+  const data = card.reply_markup.inline_keyboard[0][0].callback_data;
+  await worker.fetch(new Request('https://w.dev/telegram', {method: 'POST', headers: {'X-Telegram-Bot-Api-Secret-Token': 's'},
+    body: JSON.stringify({callback_query: {id: 'c', data, from: {id: 42}}})}), env);
+  assert.ok(calls.some(c => c.url.includes('/pulls/12/merge')), 'merged after the tap');
+  assert.equal(calls.filter(c => c.url.includes('youtube.yml/dispatches')).length, 2, 'retry + rerun after fix');
+});
+
+test('quota failures wait and retry instead of failing', async () => {
+  const env = fakeEnv();
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({url: String(url), body: init.body ? JSON.parse(init.body) : null});
+    return new Response(JSON.stringify({ok: true, result: {}}));
+  };
+  const {tick} = await import('../src/index.js');
+  await env.STATE.put('job:yt-q', JSON.stringify({id: 'yt-q', platform: 'youtube', kind: 'short', status: 'running'}));
+  await worker.fetch(new Request('https://w.dev/job', {method: 'POST', headers: {Authorization: `Bearer ${env.WORKER_SECRET}`},
+    body: JSON.stringify({job: 'yt-q', status: 'failed', message: 'RuntimeError: Every AI provider failed: HTTP 429'})}), env);
+  const job = JSON.parse(env.store.get('job:yt-q'));
+  assert.equal(job.status, 'waiting_retry');
+  assert.ok(!calls.some(c => c.url.includes('doctor.yml')), 'no doctor for quota');
+  await tick(env, new Date(Date.now() + 60_000));
+  assert.ok(!calls.some(c => c.url.includes('youtube.yml')), 'not before the wait');
+  await tick(env, new Date(Date.now() + 3 * 3600_000));
+  assert.ok(calls.some(c => c.url.includes('youtube.yml/dispatches')), 'retried later');
+});

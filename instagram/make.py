@@ -35,8 +35,11 @@ def log(text):
 def photo(job):
     theme = job.get('theme') or job.get('topic') or 'nature'
     brief = f' Owner feedback for this version: {job["brief"]}' if job.get('brief') else ''
+    rules = worker_api.guidance()
+    brief += f'\n{rules}' if rules else ''
     plan = ai.ask(
         f'Plan today\'s Instagram photo post. Theme: {theme}.{brief}\n'
+        f'Recent posts (do not repeat their scene or caption): {"; ".join(used_lines()[-25:])}\n'
         'Return JSON {"scene": detailed English photo prompt of one Indian man in his twenties (describe outfit, pose, '
         'place, light, lens; photorealistic, candid, no text), "caption": Hinglish caption of two to four lines with one '
         'emoji at most per line, "hashtags": 12 to 18 relevant hashtags without spaces, '
@@ -63,6 +66,10 @@ def photo(job):
     hashtags = ' '.join('#' + h.lstrip('#').replace(' ', '') for h in plan['hashtags'][:18])
     caption = f'{plan["caption"]}\n\n{hashtags}'
     owner_face = source.startswith('owner-face')  # only the face pipeline that uses Sourav's reference photos
+    try:
+        remember_used(f'photo: {plan["caption"].splitlines()[0]} | {plan["scene"][:60]}')
+    except Exception as error:
+        log(f'post memory skipped: {error}')
     meta = {'type': 'photo', 'theme': theme, 'caption': caption[:2200], 'story': plan.get('story', ''),
             'image_source': source, 'owner_face': owner_face}
     lock = '' if owner_face else ('🔒 TEST ONLY: ye AI ka banaya koi aur chehra hai, aapka nahi. '
@@ -79,6 +86,26 @@ def photo(job):
 # ---------------- shayari reel ----------------
 SHAYARI = SETTINGS['instagram'].get('shayari', {})
 FILLERS = ('इरशाद', 'वाह', 'तालियाँ', 'तालियां', 'मुकर्रर', 'क्या बात')
+
+
+REFERENCE_OWNER = {}  # caption -> profile it came from
+
+
+def used_lines():
+    try:
+        return worker_api.memory_get('ig_used') or []
+    except Exception:
+        return []
+
+
+def remember_used(text):
+    used = used_lines()
+    used.append(text[:120])
+    worker_api.memory_put('ig_used', used[-300:], days=365)
+
+
+def _plain(text):
+    return re.sub(r'[^\u0900-\u097f\w]+', '', text or '')
 
 
 def reference_style():
@@ -108,7 +135,9 @@ def reference_style():
         except Exception as error:
             log(f'reference @{name} unreadable: {str(error)[:120]}')
             continue
-        examples += [m['caption'][:400] for m in media_list if media_devanagari(m.get('caption'))][:5]
+        for item in [m for m in media_list if media_devanagari(m.get('caption'))][:5]:
+            examples.append(item['caption'][:600])
+            REFERENCE_OWNER[item['caption'][:600]] = name
     log(f'Style references: {len(examples)} captions from {len(names)} profiles')
     return examples[:20]
 
@@ -126,11 +155,24 @@ def overlaps(lines, examples, n=4):
 
 def write_shayari(topic, brief=''):
     examples = reference_style()
-    classic = SHAYARI.get('source') == 'classic_public_domain'
+    mode = SHAYARI.get('source')
+    if mode == 'credited_reference' and not examples:
+        log('No readable reference profiles yet: using a public-domain classic instead')
+        mode = 'classic_public_domain'
+    classic = mode == 'classic_public_domain'
+    credited = mode == 'credited_reference'
+    used = used_lines()
 
     def check(answer):
         lines = answer.get('lines') or []
         problems = []
+        if lines and _plain(lines[0])[:40] in {_plain(u)[:40] for u in used}:
+            problems.append('This shayari was already posted. Choose a different one.')
+        if credited:
+            source = examples[answer.get('from', 0) - 1] if 0 < int(answer.get('from') or 0) <= len(examples) else ''
+            if not source or any(_plain(line) not in _plain(source) for line in lines):
+                problems.append('Copy the lines exactly from one numbered reference post and give its number in "from".')
+            return problems
         if not 4 <= len(lines) <= 6:
             problems.append('Write four to six lines.')
         for n, line in enumerate(lines, 1):
@@ -138,7 +180,7 @@ def write_shayari(topic, brief=''):
                 problems.append(f'Line {n} must be Devanagari with three to eleven words.')
             if any(word in line for word in FILLERS):
                 problems.append(f'Line {n}: no audience words (irshad, wah, taaliyan), only the poem.')
-        if examples and not classic and overlaps(lines, examples):
+        if examples and not classic and not credited and overlaps(lines, examples):
             problems.append('Some words repeat a reference poem. Write completely new lines in that style.')
         if classic and not answer.get('poet'):
             problems.append('Name the poet.')
@@ -149,7 +191,12 @@ def write_shayari(topic, brief=''):
         style = ('\n\nStudy ONLY the style of these reference shayaris: their tone, meter, word choice, how the '
                  'first line sets up and the last line lands. Do NOT reuse their lines or phrases.\n<references>\n'
                  + '\n---\n'.join(examples) + '\n</references>')
-    if classic:
+    if credited:
+        style = '\n<references>\n' + '\n'.join(f'[{n}] {e}' for n, e in enumerate(examples, 1)) + '\n</references>'
+        task = (f'From the numbered reference posts, pick ONE shayari that fits: {topic}. Copy its four to six lines '
+                'exactly as written (only drop hashtags/emojis), put the post number in "from", and the poet\'s name in '
+                '"poet" if the post names one, else "".')
+    elif classic:
         task = (f'Choose a real sher or short ghazal excerpt (four to six lines) on: {topic}, by a poet who died before '
                 '1960 so the text is public domain in India (Ghalib, Mir Taqi Mir, Momin, Zauq, Dagh, Iqbal, Kabir). '
                 'Quote it exactly in Devanagari and add "poet".')
@@ -163,7 +210,7 @@ def write_shayari(topic, brief=''):
         'Return JSON {"title": short Hinglish title, "lines": the lines, "poet": poet name or "", '
         '"mood": one of sad, romantic, hopeful, spiritual, '
         '"visual": English description of a moody cinematic background scene without people\'s faces, '
-        '"caption": two-line Hinglish caption, "hashtags": 12 to 16 hashtags}',
+        '"caption": two-line Hinglish caption, "hashtags": 12 to 16 hashtags, "from": reference number or 0}',
         'You are a modern Hindi-Urdu poet and performer who knows how Instagram shayari is recited.',
         json_mode=True, check=check)
 
@@ -183,8 +230,12 @@ def pad(seconds, mood):
 
 def reel(job):
     topic = job.get('topic') or 'adhoori mohabbat'
-    poem = write_shayari(topic, job.get('brief', ''))
+    poem = write_shayari(topic, ' '.join(filter(None, [job.get('brief', ''), worker_api.guidance()])))
     lines = poem['lines']
+    if SHAYARI.get('source') == 'credited_reference' and int(poem.get('from') or 0) > 0:
+        owners = list(REFERENCE_OWNER.values())
+        profile = owners[int(poem['from']) - 1] if int(poem['from']) <= len(owners) else ''
+        poem['poet'] = ' '.join(filter(None, [poem.get('poet', ''), f'(@{profile})' if profile else ''])) or poem.get('poet', '')
     log(f'Shayari: {poem["title"]}')
     OUT.mkdir(exist_ok=True)
     background = OUT / 'bg.jpg'
@@ -253,6 +304,10 @@ def reel(job):
     hashtags = ' '.join('#' + h.lstrip('#').replace(' ', '') for h in poem.get('hashtags', [])[:16])
     credit = f'\n— {poem["poet"]}' if poem.get('poet') else ''
     caption = f'{poem.get("caption", "")}\n\n' + '\n'.join(lines) + f'{credit}\n\n{hashtags}'
+    try:
+        remember_used(lines[0])
+    except Exception as error:
+        log(f'post memory skipped: {error}')
     meta = {'type': 'reel', 'title': poem['title'], 'caption': caption[:2200], 'seconds': round(total, 1),
             'lines': lines}
     try:

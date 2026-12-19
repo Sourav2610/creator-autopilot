@@ -71,6 +71,27 @@ def set_thumbnail(video_id, picture, token):
         return False
 
 
+def add_to_playlist(video_id, name, token):
+    """Series playlist keeps viewers watching the next episode (more watch time). Needs the youtube.force-ssl scope."""
+    headers = {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}
+    try:
+        with urlopen(Request('https://www.googleapis.com/youtube/v3/playlists?part=snippet&mine=true&maxResults=50',
+                             headers=headers), timeout=30) as response:
+            found = [p['id'] for p in json.load(response).get('items', []) if p['snippet']['title'] == name]
+        if not found:
+            body = json.dumps({'snippet': {'title': name, 'defaultLanguage': 'hi'}, 'status': {'privacyStatus': 'public'}})
+            with urlopen(Request('https://www.googleapis.com/youtube/v3/playlists?part=snippet,status',
+                                 data=body.encode(), headers=headers), timeout=30) as response:
+                found = [json.load(response)['id']]
+        body = json.dumps({'snippet': {'playlistId': found[0], 'resourceId': {'kind': 'youtube#video', 'videoId': video_id}}})
+        with urlopen(Request('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', data=body.encode(),
+                             headers=headers), timeout=30):
+            return True
+    except HTTPError as error:
+        print(f'Playlist skipped ({error.code}); reconnect with /connect youtube for playlist access.')
+        return False
+
+
 def main():
     job = os.environ['JOB']
     try:
@@ -79,6 +100,8 @@ def main():
         video_id = upload(IN / 'video.mp4', meta, token)
         if (IN / 'thumbnail.jpg').exists():
             set_thumbnail(video_id, IN / 'thumbnail.jpg', token)
+        settings = json.loads((Path(__file__).resolve().parent.parent / 'config' / 'settings.json').read_text(encoding='utf-8'))
+        add_to_playlist(video_id, settings['youtube']['series_name'] + (' | Shorts' if meta.get('vertical') else ''), token)
         url = f'https://youtu.be/{video_id}' if not meta.get('vertical') else f'https://youtube.com/shorts/{video_id}'
         print(url)
         worker_api.report(job, 'published', url, url=url, video_id=video_id)

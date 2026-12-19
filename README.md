@@ -1,5 +1,7 @@
 # Creator Autopilot
 
+**Roz ka use, kya apne aap theek hota hai, growth plan: [docs/RUNBOOK.md](docs/RUNBOOK.md)**
+
 Cloud-only automation for a Hindi YouTube documentary channel and a personal Instagram, controlled from Telegram. Free plans only; nothing runs on a laptop.
 
 ## What it does

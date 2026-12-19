@@ -1,6 +1,8 @@
 // Creator Autopilot brain: Telegram bot, job state, calendar and GitHub job dispatch.
 import settings from '../../config/settings.json' with {type: 'json'};
-import {addDays, instagramSlots, isSensitive, isTickHour, localParts, parseMake, youtubeSlots} from './schedule.js';
+import {addDays, instagramSlots, isSensitive, isTickHour, localParts, localToUtc, parseMake, youtubeSlots} from './schedule.js';
+import {applyTime, cleanActions, merged, systemPrompt, think} from './brain.js';
+import {appApi, APP_HTML} from './app.js';
 
 const WORKFLOWS = {
   test: 'hello.yml',
@@ -8,8 +10,10 @@ const WORKFLOWS = {
   instagram: 'instagram.yml',
   publish: 'publish.yml',
   audit: 'audit.yml',
+  doctor: 'doctor.yml',
 };
 const DAY = 86_400;
+const QUOTA = /429|quota|RESOURCE_EXHAUSTED|rate.?limit|Every AI provider failed|daily free allocation|neurons/i;
 
 // ---------- helpers ----------
 const json = (body, status = 200) => new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json'}});
@@ -32,6 +36,21 @@ const say = (env, text, buttons) => tg(env, 'sendMessage', {
   chat_id: Number(env.TELEGRAM_OWNER_ID), text, disable_web_page_preview: true,
   ...(buttons ? {reply_markup: {inline_keyboard: buttons}} : {}),
 });
+
+// settings.json plus the changes the owner approved from chat or the app.
+async function cfg(env) {
+  return merged(settings, await env.STATE.get('memory:overrides', 'json'));
+}
+
+async function listOf(env, key) {
+  return (await env.STATE.get(key, 'json')) || [];
+}
+
+async function recentJobs(env, limit = 8) {
+  const list = await env.STATE.list({prefix: 'job:', limit: 200});
+  return (await Promise.all(list.keys.map(key => env.STATE.get(key.name, 'json')))).filter(Boolean)
+    .sort((a, b) => (b.updated || '').localeCompare(a.updated || '')).slice(0, limit);
+}
 
 async function runtime(env) {
   const stored = await env.STATE.get('runtime', 'json');
@@ -112,6 +131,11 @@ const HELP = [
   '/test — poora cloud loop test',
   '/connect youtube — YouTube channel jodo (ek baar)',
   '/refs — saved reference links, photos, voice, videos',
+  '/app — control panel (approve, plan, sujhav, settings)',
+  '/yaad — jo baatein maine yaad rakhi hain',
+  '',
+  'Ya bas normal likho: "kal ek Short banao Bermuda triangle pe", "Insta post 10 baje karo", '
+  + '"videos mein thumbnail pe mera chehra chahiye" — main samajh ke kar dunga.',
   '',
   'Link bhejo → style reference save. Photo → chehra reference. Voice note → aawaz. Video → reel background.',
 ].join('\n');
@@ -141,7 +165,8 @@ async function onMessage(env, message) {
   if (/^\/status/i.test(text)) {
     const state = await runtime(env);
     const today = localParts(now, offset).date;
-    const plan = [today, addDays(today, 1)].flatMap(date => youtubeSlots(date, settings))
+    const conf = await cfg(env);
+    const plan = [today, addDays(today, 1)].flatMap(date => youtubeSlots(date, conf))
       .map(slot => `• ${slot.date} ${slot.time} — ${slot.kind} (story ${slot.story})`).join('\n');
     const list = await env.STATE.list({prefix: 'job:', limit: 50});
     const jobs = (await Promise.all(list.keys.map(key => env.STATE.get(key.name, 'json')))).filter(Boolean)
@@ -150,6 +175,12 @@ async function onMessage(env, message) {
     return say(env, `Autopilot: ${state.autopilot ? 'ON' : 'OFF'}\n\nYouTube plan:\n${plan || '—'}\n\nHaal ki jobs:\n${jobs || '—'}`);
   }
   if (/^\/connect\s+youtube/i.test(text)) return say(env, await connectLink(env, env.PUBLIC_ORIGIN));
+  if (/^\/app/i.test(text)) return openApp(env);
+  if (/^\/yaad/i.test(text)) {
+    const wishes = await listOf(env, 'memory:preferences');
+    return say(env, wishes.length ? `Yaad rakhi baatein:\n${wishes.map((w, i) => `${i + 1}. ${w.note}`).join('\n')}`
+      : 'Abhi koi baat yaad nahi rakhi. Bas likh do, jaise "videos mein zyada suspense music chahiye".');
+  }
   if (/^\/(banao|make)/i.test(text)) {
     const links = text.match(/https?:\/\/\S+/g) || [];
     const request = parseMake(text.replace(/https?:\/\/\S+/g, ' ').replace(/\s+/g, ' ').trim(), now, offset);
@@ -161,29 +192,183 @@ async function onMessage(env, message) {
     const when = request.publish_at ? new Date(request.publish_at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'}) : 'banate hi';
     return say(env, `🎬 Kaam shuru: ${request.kind} — "${request.topic}"\nPost: ${when}. Taiyar hote hi yahan bataunga.`);
   }
-  return say(env, HELP);
+  if (text.startsWith('/')) return say(env, HELP);
+  return chat(env, text);
 }
 
-async function onButton(env, callback) {
-  const [action, id] = (callback.data || '').split(':');
-  const job = id && await getJob(env, id);
-  await tg(env, 'answerCallbackQuery', {callback_query_id: callback.id});
-  if (!job) return say(env, 'Ye job ab maujood nahi hai.');
+function openApp(env) {
+  return tg(env, 'sendMessage', {chat_id: Number(env.TELEGRAM_OWNER_ID),
+    text: 'Control panel: approvals, plan, sujhav aur settings ek jagah.',
+    reply_markup: {inline_keyboard: [[{text: '📱 App kholo', web_app: {url: `${env.PUBLIC_ORIGIN}/app`}}]]}});
+}
+
+// ---------- normal chat ----------
+async function context(env) {
+  const state = await runtime(env);
+  const conf = await cfg(env);
+  const today = localParts(new Date(), conf.timezone_offset_minutes).date;
+  const plan = [today, addDays(today, 1)].flatMap(date => [...youtubeSlots(date, conf), ...instagramSlots(date, conf)])
+    .map(s => `${s.date} ${s.time || conf.instagram.post_time} ${s.platform} ${s.kind}${s.story ? ` story ${s.story}` : ''}`);
+  const jobs = (await recentJobs(env)).map(j => `${j.id} [${j.status}] ${j.platform || ''} ${j.kind || ''} ${(j.title || j.topic || '').slice(0, 60)}`);
+  const wishes = (await listOf(env, 'memory:preferences')).map((w, i) => `${i + 1}. ${w.note}`);
+  const queue = (await listOf(env, 'memory:topic_queue')).map(q => q.topic);
+  const learned = (await env.STATE.get('memory:learnings', 'json')) || {};
+  return [`Autopilot: ${state.autopilot ? 'ON' : 'OFF'}; review mode ${settings.review_mode ? 'ON (every post waits for approval)' : 'off'}`,
+    `Plan: ${plan.join(' | ')}`, `Recent jobs: ${jobs.join(' | ') || 'none'}`,
+    `Remembered wishes: ${wishes.join(' | ') || 'none'}`, `Topic queue: ${queue.join(' | ') || 'empty'}`,
+    `Last weekly learnings: ${(learned.rules || []).join('; ') || 'none yet'}`,
+    `Suggested topics: ${(learned.topics || []).join('; ') || 'none yet'}`,
+    `Timezone IST. Today ${today}.`].join('\n');
+}
+
+async function chat(env, text) {
+  const history = await listOf(env, 'memory:chat');
+  const messages = [...history.slice(-10), {role: 'user', content: text.slice(0, 2000)}];
+  await tg(env, 'sendChatAction', {chat_id: Number(env.TELEGRAM_OWNER_ID), action: 'typing'});
+  const answer = await think(env, systemPrompt(await context(env)), messages);
+  const actions = cleanActions(answer.actions);
+  const notes = [];
+  for (const action of actions) notes.push(await act(env, action));
+  const reply = [answer.reply, ...notes.filter(Boolean)].join('\n\n');
+  await env.STATE.put('memory:chat', JSON.stringify([...messages, {role: 'assistant', content: answer.reply}].slice(-12)),
+    {expirationTtl: 3 * DAY});
+  return say(env, reply.slice(0, 4000));
+}
+
+async function confirmCard(env, change, question) {
+  const id = crypto.randomUUID().slice(0, 8);
+  await env.STATE.put(`pending:${id}`, JSON.stringify(change), {expirationTtl: 2 * DAY});
+  return tg(env, 'sendMessage', {chat_id: Number(env.TELEGRAM_OWNER_ID), text: question,
+    reply_markup: {inline_keyboard: [[{text: '✅ Haan, lagao', callback_data: `apply:${id}`},
+      {text: '❌ Nahi', callback_data: `cancel:${id}`}]]}});
+}
+
+export async function act(env, action) {
+  const conf = await cfg(env);
+  if (action.do === 'make') {
+    const offset = conf.timezone_offset_minutes;
+    const tomorrow = addDays(localParts(new Date(), offset).date, 1);
+    const job = {id: `${action.platform === 'youtube' ? 'yt' : 'ig'}-chat-${Date.now()}`, platform: action.platform,
+      kind: action.kind, topic: action.topic, theme: action.platform === 'instagram' ? action.topic : undefined,
+      publish_at: action.when ? localToUtc(tomorrow, action.when, offset).toISOString() : null, source: 'telegram',
+      attempt: 1, sensitive: action.platform === 'youtube' && isSensitive(action.topic, conf)};
+    await startJob(env, job, WORKFLOWS[action.platform]);
+    return `🎬 Kaam shuru: ${job.kind} "${job.topic}". Preview yahin aayega.`;
+  }
+  if (action.do === 'topic') {
+    const queue = await listOf(env, 'memory:topic_queue');
+    queue.push({topic: action.topic, story: action.story, added: new Date().toISOString()});
+    await env.STATE.put('memory:topic_queue', JSON.stringify(queue.slice(-30)));
+    return `📌 Topic line mein: "${action.topic}" (${queue.length} topics intezaar mein).`;
+  }
+  if (action.do === 'remember') {
+    const wishes = await listOf(env, 'memory:preferences');
+    wishes.push({note: action.note, saved: new Date().toISOString()});
+    await env.STATE.put('memory:preferences', JSON.stringify(wishes.slice(-40)));
+    return `🧠 Yaad rakh liya (${wishes.length}). Agli videos/posts mein lagega. /yaad se list dekho.`;
+  }
+  if (action.do === 'forget') {
+    const wishes = await listOf(env, 'memory:preferences');
+    const [gone] = wishes.splice(action.index - 1, 1);
+    await env.STATE.put('memory:preferences', JSON.stringify(wishes));
+    return gone ? `🗑️ Hata diya: ${gone.note}` : 'Wo number list mein nahi mila.';
+  }
+  if (action.do === 'set_time') {
+    await confirmCard(env, action, `⏰ Badlaav: ${action.platform} ${action.kind} ka time ${action.day === 'all' ? 'har din' : action.day} `
+      + `${action.time} karun?`);
+    return null;
+  }
+  if (action.do === 'autopilot') {
+    await confirmCard(env, action, action.on
+      ? '⚠️ Autopilot ON karne se schedule ke hisaab se videos/posts banenge (review mode mein approval ke baad hi post honge). Chalu karun?'
+      : 'Autopilot band karun? Schedule ruk jayega.');
+    return null;
+  }
+  if (action.do === 'status') return null;
+  if (action.do === 'suggest') return suggestions(env);
+  if (action.do === 'approve' || action.do === 'stop') {
+    const job = await getJob(env, action.job);
+    if (!job) return `Job ${action.job} nahi mili.`;
+    await decide(env, job, action.do === 'approve' ? 'ok' : 'stop');
+    return null;
+  }
+  return null;
+}
+
+export async function suggestions(env) {
+  const learned = (await env.STATE.get('memory:learnings', 'json')) || {};
+  const best = learned.best_times ? `Sabse achha time (pichhle hafte ke data se): ${learned.best_times}` : '';
+  const lines = [best, ...(learned.changes || []).map(c => `• ${c}`), ...(learned.topics || []).map(t => `💡 ${t}`)].filter(Boolean);
+  return lines.length ? `Is hafte ke sujhav:\n${lines.join('\n')}`
+    : 'Sujhav har Sunday raat ke audit ke baad aate hain; channel jud jaane ke baad asli data se banenge.';
+}
+
+async function decide(env, job, action) {
   if (action === 'stop') {
     job.status = 'stopped';
     await putJob(env, job);
     return say(env, `⏹️ ${job.id} roka gaya. Post nahi hoga.`);
   }
-  if (action === 'ok' || action === 'go') {
-    job.approved = true;
-    if (action === 'go') job.publish_at = new Date().toISOString();
-    await putJob(env, job);
-    const due = new Date(job.publish_at || 0) <= new Date();
-    if (job.status === 'ready' && due) await publishJob(env, job);
-    return say(env, `✅ ${job.id} approve. ${job.status !== 'ready' && job.status !== 'publishing'
-      ? 'Banne ke baad post hoga.' : due ? 'Ab post ho raha hai.' : 'Time pe post hoga.'}`);
+  job.approved = true;
+  if (action === 'go') job.publish_at = new Date().toISOString();
+  await putJob(env, job);
+  const due = new Date(job.publish_at || 0) <= new Date();
+  if (job.status === 'ready' && due) await publishJob(env, job);
+  return say(env, `✅ ${job.id} approve. ${job.status !== 'ready' && job.status !== 'publishing'
+    ? 'Banne ke baad post hoga.' : due ? 'Ab post ho raha hai.' : 'Time pe post hoga.'}`);
+}
+
+export async function applyChange(env, change) {
+  if (change.do === 'set_time') {
+    const overrides = await env.STATE.get('memory:overrides', 'json');
+    await env.STATE.put('memory:overrides', JSON.stringify(applyTime(overrides, settings, change)));
+    return `✅ Time badal diya: ${change.platform} ${change.kind} → ${change.time}`;
   }
-  if (action === 'redo') {
+  if (change.do === 'autopilot') {
+    const state = await runtime(env);
+    state.autopilot = change.on;
+    await env.STATE.put('runtime', JSON.stringify(state));
+    return `Autopilot ${change.on ? 'ON ✅' : 'OFF ⏸️'}`;
+  }
+  if (change.do === 'merge_fix') return mergeFix(env, change);
+  return 'Ye badlaav samajh nahi aaya.';
+}
+
+// The bug doctor opens a pull request with a tested fix; the owner's tap merges it.
+async function mergeFix(env, change) {
+  const token = await githubToken(env);
+  const response = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/pulls/${change.pr}/merge`, {
+    method: 'PUT', headers: {Accept: 'application/vnd.github+json', 'User-Agent': 'creator-autopilot',
+      Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
+    body: JSON.stringify({merge_method: 'squash'})});
+  if (!response.ok) return `⚠️ Fix #${change.pr} merge nahi hua (${response.status}). GitHub pe PR dekho.`;
+  const job = change.target && await getJob(env, change.target);
+  if (job && WORKFLOWS[job.platform]) {
+    job.retries = 0;
+    await startJob(env, job, job.publishing ? WORKFLOWS.publish : WORKFLOWS[job.platform]);
+    return `✅ Fix #${change.pr} lag gaya; ${job.id} naye code se dobara chal raha hai.`;
+  }
+  return `✅ Fix #${change.pr} lag gaya. Agli job naye code se chalegi.`;
+}
+
+async function onButton(env, callback) {
+  const [action, id] = (callback.data || '').split(':');
+  await tg(env, 'answerCallbackQuery', {callback_query_id: callback.id});
+  if (action === 'apply' || action === 'cancel') {
+    const change = await env.STATE.get(`pending:${id}`, 'json');
+    await env.STATE.delete(`pending:${id}`);
+    if (!change) return say(env, 'Ye sawaal purana ho gaya.');
+    return say(env, action === 'cancel' ? 'Theek hai, kuch nahi badla.' : await applyChange(env, change));
+  }
+  const job = id && await getJob(env, id);
+  if (!job) return say(env, 'Ye job ab maujood nahi hai.');
+  if (['stop', 'ok', 'go'].includes(action)) return decide(env, job, action);
+  if (action === 'redo') return redo(env, job);
+  return null;
+}
+
+export async function redo(env, job) {
+  {
     job.attempt = (job.attempt || 1) + 1;
     const limit = settings.instagram.max_regenerations;
     if (job.attempt > limit) {
@@ -196,7 +381,6 @@ async function onButton(env, callback) {
     await startJob(env, job, WORKFLOWS[job.platform]);
     return say(env, `🔁 Naya version (${job.attempt}/${limit}) ban raha hai.`);
   }
-  return null;
 }
 
 async function telegram(request, env) {
@@ -305,6 +489,15 @@ async function jobReport(request, env) {
     else if (job.source === 'telegram' || due || job.attempt > 1 || await env.STATE.get(`previewed:${job.date}`)) {
       await previewCard(env, job);
     }
+  } else if (status === 'failed' && QUOTA.test(message || '') && (job.quota_retries || 0) < 6) {
+    // Free AI/image quotas refill with time: wait two hours and try again instead of giving up.
+    job.quota_retries = (job.quota_retries || 0) + 1;
+    job.status = 'waiting_retry';
+    job.retry_at = new Date(Date.now() + 2 * 3600_000).toISOString();
+    await putJob(env, job);
+    if (job.quota_retries === 1) {
+      await say(env, `⏳ ${job.id}: free AI ka kota abhi khatam hai. 2 ghante baad apne aap dobara banega.`);
+    }
   } else if (status === 'failed') {
     job.retries = (job.retries || 0) + 1;
     const workflow = job.publishing ? WORKFLOWS.publish : WORKFLOWS[job.platform];
@@ -312,9 +505,16 @@ async function jobReport(request, env) {
       await putJob(env, job);
       await startJob(env, job, workflow);
       await say(env, `🔧 ${job.id} fail hua (${(message || '').slice(0, 160)}). Apne aap dobara chala raha hoon.`);
+    } else if (['youtube', 'instagram', 'publish'].includes(job.platform) || job.publishing) {
+      await say(env, `❌ ${job.id} do baar fail: ${(message || 'unknown error').slice(0, 300)}\n🩺 Bug doctor jaanch kar raha hai.`);
+      await startJob(env, {id: `doctor-${job.id}-${Date.now() % 100000}`, platform: 'doctor', kind: 'doctor',
+        target: job.id, message: (message || '').slice(0, 1500)}, WORKFLOWS.doctor);
     } else {
-      await say(env, `❌ ${job.id} do baar fail: ${message || 'unknown error'}\nMain code dekh ke theek karunga; tab tak ye item skip.`);
+      await say(env, `❌ ${job.id} fail: ${(message || 'unknown error').slice(0, 300)}`);
     }
+  } else if (status === 'fix_ready') {
+    await confirmCard(env, {do: 'merge_fix', pr: report.pr, target: report.target},
+      `🩺 ${report.target} ka fix taiyaar, saare tests pass:\n${message}\n${report.pr_url || ''}\nLagaun aur job dobara chalaun?`);
   } else if (status === 'published') {
     await say(env, `🎉 Post ho gaya: ${job.title || job.topic || job.id}\n${job.url || ''}`);
   }
@@ -345,6 +545,7 @@ async function media(request, env, url) {
 // ---------- YouTube connection (Google OAuth, one tap from Telegram) ----------
 const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/youtube.upload',
+  'https://www.googleapis.com/auth/youtube.force-ssl',
   'https://www.googleapis.com/auth/youtube.readonly',
   'https://www.googleapis.com/auth/yt-analytics.readonly',
 ].join(' ');
@@ -430,8 +631,17 @@ async function memory(request, env, url) {
 
 // ---------- calendar tick (every 15 minutes) ----------
 export async function tick(env, now = new Date()) {
+  // Jobs waiting for an AI quota to refill run again when their time comes (autopilot or not).
+  const waiting = await env.STATE.list({prefix: 'job:'});
+  for (const key of waiting.keys) {
+    const job = await env.STATE.get(key.name, 'json');
+    if (job?.status === 'waiting_retry' && new Date(job.retry_at) <= now) {
+      await startJob(env, job, job.publishing ? WORKFLOWS.publish : WORKFLOWS[job.platform]);
+    }
+  }
   const state = await runtime(env);
   if (!state.autopilot || state.paused) return;
+  const settings = await cfg(env);  // eslint-disable-line no-shadow
   const offset = settings.timezone_offset_minutes;
   const tomorrow = addDays(localParts(now, offset).date, 1);
   // Produce tomorrow's items in the afternoon so the 21:00 preview has them ready.
@@ -475,6 +685,14 @@ export default {
     if (url.pathname.startsWith('/memory/')) return memory(request, env, url);
     if (url.pathname === '/image' && request.method === 'POST') return image(request, env);
     if (url.pathname === '/oauth/google' && request.method === 'GET') return googleCallback(env, url);
+    if (url.pathname === '/app' && request.method === 'GET') {
+      return new Response(APP_HTML, {headers: {'Content-Type': 'text/html; charset=utf-8'}});
+    }
+    if (url.pathname === '/app/api' && request.method === 'POST') {
+      env.PUBLIC_ORIGIN = url.origin;
+      return appApi(request, env, {cfg, recentJobs, listOf, runtime, decide, redo, act, applyChange, suggestions,
+        getJob, settings});
+    }
     if (url.pathname === '/health') return json({ok: true, autopilot: (await runtime(env)).autopilot});
     return new Response('Creator Autopilot', {status: 200});
   },

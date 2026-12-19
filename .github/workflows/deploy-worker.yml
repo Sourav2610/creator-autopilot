@@ -46,6 +46,9 @@ jobs:
           DISPATCH_TOKEN: ${{ secrets.DISPATCH_TOKEN }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           python3 - > secrets.json <<'PY'
           import json, os
@@ -55,7 +58,7 @@ jobs:
           missing = [name for name, value in values.items() if not value]
           if missing:
               raise SystemExit('Missing secrets: ' + ', '.join(missing))
-          for optional in ('YT_CLIENT_ID', 'YT_CLIENT_SECRET'):
+          for optional in ('YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY'):
               if os.environ.get(optional, '').strip():
                   values[optional] = os.environ[optional].strip()
           print(json.dumps(values))
@@ -73,3 +76,7 @@ jobs:
             --data-urlencode "secret_token=${TELEGRAM_WEBHOOK_SECRET}" \
             --data-urlencode 'allowed_updates=["message","callback_query"]' | grep -q '"ok":true'
           echo "Telegram webhook set to ${WORKER_URL}/telegram"
+          curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setChatMenuButton" \
+            -H 'Content-Type: application/json' \
+            -d "{\"menu_button\":{\"type\":\"web_app\",\"text\":\"App\",\"web_app\":{\"url\":\"${WORKER_URL}/app\"}}}" | grep -q '"ok":true'
+          echo "Telegram menu button opens ${WORKER_URL}/app"

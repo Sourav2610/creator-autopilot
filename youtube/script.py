@@ -7,6 +7,7 @@ import json
 import re
 
 from core import ai
+from core.hindi_numbers import spell
 
 SYSTEM = (
     'You are the head writer of a Hindi documentary channel in the style of top Indian '
@@ -16,8 +17,8 @@ SYSTEM = (
 SFX = ['whoosh', 'impact', 'riser', 'heartbeat', 'tick', 'none']
 MOODS = ['past', 'horror', 'grief', 'tension', 'news', 'warm']
 SHAPES = {
-    'short': {'beats': (7, 8), 'words': (9, 19), 'total': (80, 130)},
-    'chapter': {'beats': (7, 10), 'words': (16, 42), 'total': (165, 330)},
+    'short': {'beats': (6, 9), 'words': (6, 24), 'total': (75, 140)},
+    'chapter': {'beats': (6, 11), 'words': (12, 48), 'total': (150, 350)},
 }
 LONG_CHAPTERS = {'long': 7, 'documentary': 12}
 
@@ -128,6 +129,17 @@ def verify(text, facts):
     return [str(p) for p in result['problems']][:8]
 
 
+def repair(answer):
+    """Small slips are fixed here instead of costing another AI call: digits become Hindi words."""
+    beat_lists = [answer.get('beats') or []] + [c.get('beats') or [] for c in answer.get('chapters') or []
+                                                if isinstance(c, dict)]
+    for beats in beat_lists:
+        for beat in beats:
+            if isinstance(beat, dict) and beat.get('narration'):
+                beat['narration'] = spell(beat['narration'])
+    return answer
+
+
 def checked(beat_check, facts):
     """Wrap a structure check so that a script is also rejected when it says anything unsupported."""
     def check(answer):
@@ -174,7 +186,7 @@ def short(topic, material, part=1, parts=3, previous='', facts=None, full_film='
         if not answer.get('title') or len(answer['title']) > 95:
             problems.append('Give a title under 90 characters.')
         return problems
-    return ai.ask(prompt, SYSTEM, json_mode=True, check=checked(shape, facts))
+    return ai.ask(prompt, SYSTEM, json_mode=True, check=checked(shape, facts), repair=repair)
 
 
 def long_film(topic, material, kind='long', previous='', facts=None):
@@ -202,7 +214,8 @@ def long_film(topic, material, kind='long', previous='', facts=None):
             f'Return JSON: {{"beats": 7 to 9 beats}}. {BEAT_FORMAT}\n'
             f'Each narration is two full spoken sentences, 26 to 38 words (count them); the chapter totals 210 to 300 words.\n\n'
             f'{fact_block(facts) if facts else ""}\n\n<material>\n{material[:12000]}\n</material>',
-            SYSTEM, json_mode=True, check=checked(lambda a: check_beats(a.get('beats') or [], 'chapter'), facts))
+            SYSTEM, json_mode=True, check=checked(lambda a: check_beats(a.get('beats') or [], 'chapter'), facts),
+            repair=repair)
         film['chapters'].append({'heading': chapter['heading'], 'beats': written['beats']})
         told.append(chapter['covers'])
     return film

@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from core import ai, telegram, worker_api
+from audit import policy
 from youtube import research
 
 
@@ -36,9 +37,40 @@ def youtube_numbers():
         for item in get(f'https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id={ids}', token).get('items', []):
             titles[item['id']] = item['snippet']['title']
     totals = get('https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true', token)['items'][0]['statistics']
+    year = urlencode({'ids': 'channel==MINE', 'startDate': (end - dt.timedelta(days=365)).isoformat(),
+                      'endDate': end.isoformat(), 'metrics': 'estimatedMinutesWatched'})
+    hours = (get(f'https://youtubeanalytics.googleapis.com/v2/reports?{year}', token).get('rows') or [[0]])[0][0] / 60
+    daily = urlencode({'ids': 'channel==MINE', 'startDate': (end - dt.timedelta(days=28)).isoformat(),
+                       'endDate': end.isoformat(), 'metrics': 'views', 'dimensions': 'day'})
+    by_day = {}
+    for day, views in get(f'https://youtubeanalytics.googleapis.com/v2/reports?{daily}', token).get('rows') or []:
+        by_day.setdefault(dt.date.fromisoformat(day).strftime('%A'), []).append(views)
+    best_day = max(by_day, key=lambda d: sum(by_day[d]) / len(by_day[d])) if by_day else ''
     videos = [{'title': titles.get(r[0], r[0]), 'views': r[1], 'minutes': r[2], 'avg_view_pct': r[3],
                'subs': r[4], 'likes': r[5]} for r in rows]
-    return {'subscribers': totals.get('subscriberCount'), 'total_views': totals.get('viewCount'), 'week': videos}
+    return {'subscribers': totals.get('subscriberCount'), 'total_views': totals.get('viewCount'), 'week': videos,
+            'watch_hours_12m': round(hours), 'best_day': best_day}
+
+
+def key_health():
+    """Every AI provider and outside service answers? Problems are reported before a job fails on them."""
+    problems = []
+    for provider, env in ai.KEYS.items():
+        if not os.environ.get(env, '').strip():
+            continue
+        try:
+            ai.ask('Reply with JSON {"ok": true}', json_mode=True, only=[provider])
+        except Exception as error:
+            problems.append(f'{provider} AI kaam nahi kar raha: {str(error)[:80]}')
+    user, token = os.environ.get('IG_USER_ID', '').strip(), os.environ.get('IG_ACCESS_TOKEN', '').strip()
+    if user and token:
+        try:
+            get(f'https://graph.facebook.com/v21.0/{user}?fields=username&access_token={token}', '')
+        except Exception as error:
+            problems.append(f'⚠️ Instagram token kaam nahi kar raha ({str(error)[:60]}). SETUP.md Instagram step dobara.')
+    if not os.environ.get('TAVILY_API_KEY', '').strip():
+        problems.append('TAVILY_API_KEY nahi hai: research kamzor rahegi (SETUP.md step 12).')
+    return problems
 
 
 def github_token_expiry():
@@ -53,6 +85,10 @@ def github_token_expiry():
 
 def main():
     lines, health = [], []
+    try:
+        health += key_health()
+    except Exception as error:
+        health.append(f'Key check failed: {str(error)[:100]}')
     numbers = None
     try:
         numbers = youtube_numbers()
@@ -71,6 +107,13 @@ def main():
         health.append(f'⚠️ DISPATCH_TOKEN kaam nahi kar raha ({error.code}).')
     except Exception as error:
         health.append(f'Token check skipped: {error}')
+    policy_notes = []
+    try:
+        changed, policy_notes = policy.watch()
+        if changed:
+            health.append(f'Policy pages badle/padhe: {len(changed)}')
+    except Exception as error:
+        health.append(f'Policy watch failed: {str(error)[:120]}')
     try:
         trends = research.trending(12)
     except Exception:
@@ -94,16 +137,23 @@ def main():
         json_mode=True,
         check=lambda a: [] if a.get('summary') and isinstance(a.get('rules'), list) else ['Give summary and rules.'])
     worker_api.memory_put('learnings', {'rules': review['rules'][:6], 'topics': review.get('topics', [])[:5],
+                                        'changes': review.get('changes', [])[:3],
+                                        'best_times': (numbers or {}).get('best_day', ''),
                                         'updated': dt.date.today().isoformat()}, days=30)
 
     lines.append('📊 Weekly audit')
     if numbers:
-        lines.append(f'Subscribers: {numbers["subscribers"]} | Total views: {numbers["total_views"]}')
+        lines.append(f'Subscribers: {numbers["subscribers"]}/1000 | Watch hours (12 mahine): '
+                     f'{numbers["watch_hours_12m"]}/4000 | Total views: {numbers["total_views"]}')
+        if numbers.get('best_day'):
+            lines.append(f'Sabse zyada views ka din: {numbers["best_day"]}')
         for video in numbers['week'][:5]:
             lines.append(f'• {video["views"]} views, {video["avg_view_pct"]:.0f}% watched: {video["title"][:60]}')
     lines += ['', review['summary'], '', 'Agle hafte ke topics:'] + [f'• {t}' for t in review.get('topics', [])]
     if review.get('changes'):
         lines += ['', 'Sujhav (aap approve karo to lagaunga):'] + [f'• {c}' for c in review['changes']]
+    if policy_notes:
+        lines += ['', '📜 Policy update:'] + [f'• {n}' for n in policy_notes]
     if health:
         lines += ['', 'System health:'] + health
     else:
