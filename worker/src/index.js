@@ -15,6 +15,27 @@ const WORKFLOWS = {
 const DAY = 86_400;
 const QUOTA = /429|quota|RESOURCE_EXHAUSTED|rate.?limit|Every AI provider failed|daily free allocation|neurons/i;
 
+// ---------- public pages (Google OAuth consent screen needs a home page, privacy policy and terms) ----------
+const page = (title, body) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;color:#222}</style>
+</head><body><h1>${title}</h1>${body}<p><a href="/">Home</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p></body></html>`;
+const PAGES = {
+  '/': page('Creator Autopilot', '<p>Creator Autopilot is a private tool that the owner of the YouTube channel '
+    + '"Sourav Mahadev" uses to prepare, review and publish his own videos and posts. It is not offered to other users.</p>'),
+  '/privacy': page('Privacy policy', '<p>Creator Autopilot is used only by its owner for his own YouTube channel and '
+    + 'Instagram account.</p><ul><li>With the owner\'s permission it uses Google sign-in to upload videos to his own '
+    + 'channel, manage its playlists and read its analytics.</li><li>The access token is stored encrypted at rest in '
+    + 'Cloudflare and is used for nothing else. No data is sold or shared with third parties.</li>'
+    + '<li>Temporary media files are deleted automatically within 72 hours.</li>'
+    + '<li>Access can be removed at any time at https://myaccount.google.com/permissions.</li></ul>'
+    + '<p>Use of information received from Google APIs adheres to the Google API Services User Data Policy, '
+    + 'including the Limited Use requirements.</p>'),
+  '/terms': page('Terms of service', '<p>Creator Autopilot is a personal tool operated by its owner for his own '
+    + 'accounts. It is provided as is, without any warranty. Content published through it follows the YouTube '
+    + 'Terms of Service and Community Guidelines.</p>'),
+};
+
 // ---------- helpers ----------
 const json = (body, status = 200) => new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json'}});
 
@@ -693,8 +714,11 @@ export default {
       return appApi(request, env, {cfg, recentJobs, listOf, runtime, decide, redo, act, applyChange, suggestions,
         getJob, settings});
     }
+    if (['/', '/privacy', '/terms'].includes(url.pathname) && request.method === 'GET') {
+      return new Response(PAGES[url.pathname], {headers: {'Content-Type': 'text/html; charset=utf-8'}});
+    }
     if (url.pathname === '/health') return json({ok: true, autopilot: (await runtime(env)).autopilot});
-    return new Response('Creator Autopilot', {status: 200});
+    return new Response('Not found', {status: 404});
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(tick(env, new Date(event.scheduledTime)));
