@@ -50,3 +50,14 @@ While `"review_mode": true` is set in `config/settings.json` (the testing phase)
 
 ## Changing behaviour
 Edit `config/settings.json` (posting times, weekly plan, Instagram themes, topic list, AI model order) and push. The Worker redeploys itself.
+
+## 10. Connect Instagram (one time)
+1. In the Instagram app: Settings → Account type and tools → switch to **Creator** (or Business). Link it to a Facebook Page (create a simple Page if you have none).
+2. developers.facebook.com → My Apps → Create app → type **Business** → add the product **Instagram Graph API** (and Facebook Login).
+3. Graph API Explorer → choose the app → User token with permissions `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`, `business_management` → Generate.
+4. Access Token Debugger → **Extend access token** (60-day user token). Then call `me/accounts` in the Explorer with that token: the Page's `access_token` shown there does **not expire**. Put it in GitHub secret `IG_ACCESS_TOKEN`.
+5. In the Explorer call `<page id>?fields=instagram_business_account` → the id is secret `IG_USER_ID`.
+6. Add your YouTube channel link to the Instagram bio by hand.
+
+## 11. Your face for Instagram photos (optional, later)
+Send 15–20 clear photos of your face to the bot (different angles and light). They are kept private and only used to build a face reference; they are never posted.

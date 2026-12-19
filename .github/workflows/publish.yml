@@ -44,3 +44,34 @@ jobs:
           for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" --jq ".artifacts[] | select(.name == \"$NAME\") | .id"); do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" && echo "Deleted artifact $id"
           done
+  instagram:
+    if: fromJSON(inputs.payload).platform == 'instagram'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the approved post
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ fromJSON(inputs.payload).artifact }}
+          run-id: ${{ fromJSON(inputs.payload).run_id }}
+          github-token: ${{ github.token }}
+          path: in
+      - name: Post to Instagram
+        env:
+          JOB: ${{ inputs.job }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: python -m instagram.publish
+      - name: Delete the cloud copy
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ fromJSON(inputs.payload).artifact }}
+          RUN: ${{ fromJSON(inputs.payload).run_id }}
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" --jq ".artifacts[] | select(.name == \"$NAME\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" && echo "Deleted artifact $id"
+          done
