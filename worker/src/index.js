@@ -606,20 +606,22 @@ async function googleCallback(env, url) {
 }
 
 // ---------- Instagram connection (Facebook Login, one tap from Telegram) ----------
-const META_SCOPES = 'instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management';
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
 async function instagramLink(env, origin) {
-  if (!env.META_APP_ID || !env.META_APP_SECRET) {
-    return 'Pehle GitHub secrets META_APP_ID aur META_APP_SECRET daalo (SETUP.md Instagram step), phir /connect instagram.';
+  if (!env.META_APP_SECRET) {
+    return 'Pehle GitHub secret META_APP_SECRET daalo (Meta app → App settings → Basic → App secret), phir /connect instagram.';
   }
   const state = crypto.randomUUID();
   await env.STATE.put(`oauth:${state}`, 'meta', {expirationTtl: 900});
-  const query = new URLSearchParams({client_id: env.META_APP_ID, redirect_uri: `${origin}/oauth/meta`, state,
-    scope: META_SCOPES, response_type: 'code'});
+  // Facebook Login for Business: permissions come from the app's saved configuration, not a scope list.
+  const query = new URLSearchParams({client_id: metaApp(env), config_id: settings.instagram.meta_config_id,
+    redirect_uri: `${origin}/oauth/meta`, state, response_type: 'code', override_default_response_type: 'true'});
   return `Instagram jodne ke liye ye link 15 minute mein kholo, Facebook se login karo aur apna Page + `
     + `@${settings.instagram.handle} chuno:\nhttps://www.facebook.com/v21.0/dialog/oauth?${query}`;
 }
+
+const metaApp = env => env.META_APP_ID || settings.instagram.meta_app_id;
 
 async function metaCallback(env, url) {
   const state = url.searchParams.get('state') || '';
@@ -633,7 +635,7 @@ async function metaCallback(env, url) {
   };
   if (url.searchParams.get('error')) return fail(url.searchParams.get('error_description') || 'permission nahi mili');
   const get = path => fetch(`${GRAPH}/${path}`).then(r => r.json()).catch(() => ({}));
-  const auth = `client_id=${env.META_APP_ID}&client_secret=${env.META_APP_SECRET}`;
+  const auth = `client_id=${metaApp(env)}&client_secret=${env.META_APP_SECRET}`;
   const short = await get(`oauth/access_token?${auth}&redirect_uri=${encodeURIComponent(`${url.origin}/oauth/meta`)}`
     + `&code=${encodeURIComponent(url.searchParams.get('code') || '')}`);
   if (!short.access_token) return fail(short.error?.message || 'code exchange');
@@ -642,14 +644,27 @@ async function metaCallback(env, url) {
   const pages = await get(`me/accounts?fields=name,access_token,instagram_business_account{id,username}`
     + `&limit=50&access_token=${long.access_token || short.access_token}`);
   const linked = (pages.data || []).filter(p => p.instagram_business_account);
-  const page = linked.find(p => p.instagram_business_account.username === settings.instagram.handle) || linked[0];
+  let page = linked.find(p => p.instagram_business_account.username === settings.instagram.handle) || linked[0];
+  if (!page) {
+    // No Page list: take the Instagram account the login granted, with the long-lived user token (renewed by the bot).
+    const user = long.access_token || short.access_token;
+    const info = await get(`debug_token?input_token=${user}&access_token=${metaApp(env)}|${env.META_APP_SECRET}`);
+    const ids = (info.data?.granular_scopes || []).filter(s => /^instagram_/.test(s.scope)).flatMap(s => s.target_ids || []);
+    for (const id of [...new Set(ids)]) {
+      const account = await get(`${id}?fields=id,username&access_token=${user}`);
+      if (account.id) {
+        page = {name: '-', access_token: user, expires: true, instagram_business_account: account};
+        if (account.username === settings.instagram.handle) break;
+      }
+    }
+  }
   if (!page) {
     return fail('koi Facebook Page jisse Instagram professional account juda ho, nahi mila. Instagram app → '
       + 'Settings → Account type → Professional, aur Page se link karo.');
   }
   await env.STATE.put('memory:instagram', JSON.stringify({user_id: page.instagram_business_account.id,
     token: page.access_token, username: page.instagram_business_account.username, page: page.name,
-    connected: new Date().toISOString()}));
+    expires: page.expires ? Date.now() + 55 * 86400e3 : 0, connected: new Date().toISOString()}));
   await say(env, `✅ Instagram juda: @${page.instagram_business_account.username} (Page: ${page.name})`);
   return new Response('Instagram connected. Ab ye tab band kar sakte ho.', {headers: {'Content-Type': 'text/plain; charset=utf-8'}});
 }
@@ -702,6 +717,21 @@ async function memory(request, env, url) {
 }
 
 // ---------- calendar tick (every 15 minutes) ----------
+// A user token from Instagram connect lasts 60 days; swap it for a fresh one well before then.
+async function renewInstagram(env, now) {
+  const saved = await env.STATE.get('memory:instagram', 'json');
+  if (!saved?.expires || saved.expires - now.getTime() > 10 * 86400e3 || !env.META_APP_SECRET) return;
+  const fresh = await fetch(`${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${metaApp(env)}`
+    + `&client_secret=${env.META_APP_SECRET}&fb_exchange_token=${saved.token}`).then(r => r.json()).catch(() => ({}));
+  if (fresh.access_token) {
+    await env.STATE.put('memory:instagram', JSON.stringify({...saved, token: fresh.access_token,
+      expires: now.getTime() + 55 * 86400e3}));
+  } else if (!saved.warned) {
+    await env.STATE.put('memory:instagram', JSON.stringify({...saved, warned: true}));
+    await say(env, '⚠️ Instagram token jaldi expire hoga aur khud renew nahi hua. /connect instagram dobara bhej do.');
+  }
+}
+
 export async function tick(env, now = new Date()) {
   // Jobs waiting for an AI quota to refill run again when their time comes (autopilot or not).
   const waiting = await env.STATE.list({prefix: 'job:'});
@@ -711,6 +741,7 @@ export async function tick(env, now = new Date()) {
       await startJob(env, job, job.publishing ? WORKFLOWS.publish : WORKFLOWS[job.platform]);
     }
   }
+  await renewInstagram(env, now);
   const state = await runtime(env);
   if (!state.autopilot || state.paused) return;
   const settings = await cfg(env);  // eslint-disable-line no-shadow

@@ -142,7 +142,7 @@ test('quota failures wait and retry instead of failing', async () => {
 });
 
 test('/connect instagram saves the Page token and Instagram id', async () => {
-  const env = {...fakeEnv(), META_APP_ID: 'app', META_APP_SECRET: 'sec'};
+  const env = {...fakeEnv(), META_APP_SECRET: 'sec'};
   const said = [];
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url);
@@ -165,4 +165,19 @@ test('/connect instagram saves the Page token and Instagram id', async () => {
   assert.deepEqual([saved.user_id, saved.token, saved.username], ['1784', 'page-token', 'sourav_mahadev']);
   const replay = await worker.fetch(new Request(`https://w.dev/oauth/meta?code=c&state=${state}`), env);
   assert.equal(replay.status, 400, 'a link works once');
+});
+
+test('/connect instagram link uses the saved login configuration', async () => {
+  const env = {...fakeEnv(), META_APP_SECRET: 'sec'};
+  const said = [];
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url).includes('sendMessage')) said.push(JSON.parse(init.body).text);
+    return new Response(JSON.stringify({ok: true, result: {}}));
+  };
+  await worker.fetch(new Request('https://w.dev/telegram', {method: 'POST', headers: {'X-Telegram-Bot-Api-Secret-Token': 's'},
+    body: JSON.stringify({message: {text: '/connect insta', from: {id: 42}, chat: {id: 42, type: 'private'}}})}), env);
+  const link = new URL(said.at(-1).match(/https:\S+/)[0]);
+  assert.equal(link.searchParams.get('config_id'), '1642617574311243');
+  assert.equal(link.searchParams.get('client_id'), '2329222297930205');
+  assert.equal(link.searchParams.get('redirect_uri'), 'https://w.dev/oauth/meta');
 });
