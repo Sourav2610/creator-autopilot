@@ -645,11 +645,25 @@ async function metaCallback(env, url) {
     + `&limit=50&access_token=${long.access_token || short.access_token}`);
   const linked = (pages.data || []).filter(p => p.instagram_business_account);
   let page = linked.find(p => p.instagram_business_account.username === settings.instagram.handle) || linked[0];
+  const notes = [`pages:${(pages.data || []).length}${pages.error ? ' err ' + pages.error.code : ''}`];
   if (!page) {
-    // No Page list: take the Instagram account the login granted, with the long-lived user token (renewed by the bot).
+    // Unified login (no Page): find the Instagram account the login granted, through the token's scopes
+    // and the business portfolio, and keep the long-lived user token (the bot renews it).
     const user = long.access_token || short.access_token;
-    const info = await get(`debug_token?input_token=${user}&access_token=${metaApp(env)}|${env.META_APP_SECRET}`);
-    const ids = (info.data?.granular_scopes || []).filter(s => /^instagram_/.test(s.scope)).flatMap(s => s.target_ids || []);
+    const info = await get(`debug_token?input_token=${user}&access_token=${encodeURIComponent(`${metaApp(env)}|${env.META_APP_SECRET}`)}`);
+    notes.push(`scopes:${(info.data?.scopes || []).join(',') || (info.error ? 'err ' + info.error.code : '-')}`);
+    const ids = (info.data?.granular_scopes || []).filter(s => /instagram/.test(s.scope)).flatMap(s => s.target_ids || []);
+    const businesses = await get(`me/businesses?fields=id&access_token=${user}`);
+    notes.push(`biz:${(businesses.data || []).length}`);
+    for (const business of businesses.data || []) {
+      for (const edge of ['owned_instagram_accounts', 'instagram_business_accounts', 'client_instagram_accounts']) {
+        const found = await get(`${business.id}/${edge}?fields=id,username&access_token=${user}`);
+        ids.push(...(found.data || []).map(a => a.id));
+      }
+    }
+    const direct = await get(`me?fields=instagram_business_account{id,username}&access_token=${user}`);
+    if (direct.instagram_business_account?.id) ids.push(direct.instagram_business_account.id);
+    notes.push(`ig:${new Set(ids).size}`);
     for (const id of [...new Set(ids)]) {
       const account = await get(`${id}?fields=id,username&access_token=${user}`);
       if (account.id) {
@@ -659,8 +673,8 @@ async function metaCallback(env, url) {
     }
   }
   if (!page) {
-    return fail('koi Facebook Page jisse Instagram professional account juda ho, nahi mila. Instagram app → '
-      + 'Settings → Account type → Professional, aur Page se link karo.');
+    return fail('Instagram account nahi mila. Login mein Business portfolio aur Instagram account chuna tha? '
+      + `(jaanch: ${notes.join(' | ')})`);
   }
   await env.STATE.put('memory:instagram', JSON.stringify({user_id: page.instagram_business_account.id,
     token: page.access_token, username: page.instagram_business_account.username, page: page.name,

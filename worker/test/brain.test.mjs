@@ -181,3 +181,30 @@ test('/connect instagram link uses the saved login configuration', async () => {
   assert.equal(link.searchParams.get('client_id'), '2329222297930205');
   assert.equal(link.searchParams.get('redirect_uri'), 'https://w.dev/oauth/meta');
 });
+
+test('/connect instagram finds the account through the business portfolio when there is no Page', async () => {
+  const env = {...fakeEnv(), META_APP_SECRET: 'sec'};
+  const said = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.includes('sendMessage')) said.push(JSON.parse(init.body).text);
+    const reply = body => new Response(JSON.stringify(body));
+    if (u.includes('oauth/access_token') && u.includes('code=')) return reply({access_token: 'short'});
+    if (u.includes('fb_exchange_token')) return reply({access_token: 'long'});
+    if (u.includes('me/accounts')) return reply({data: []});
+    if (u.includes('debug_token')) return reply({data: {scopes: ['instagram_basic', 'business_management']}});
+    if (u.includes('me/businesses')) return reply({data: [{id: 'B1'}]});
+    if (u.includes('B1/owned_instagram_accounts')) return reply({data: [{id: '1784'}]});
+    if (u.includes('/1784?')) return reply({id: '1784', username: 'sourav_mahadev'});
+    if (u.includes('graph.facebook.com')) return reply({data: []});
+    return reply({ok: true, result: {}});
+  };
+  await worker.fetch(new Request('https://w.dev/telegram', {method: 'POST', headers: {'X-Telegram-Bot-Api-Secret-Token': 's'},
+    body: JSON.stringify({message: {text: '/connect instagram', from: {id: 42}, chat: {id: 42, type: 'private'}}})}), env);
+  const state = new URL(said.at(-1).match(/https:\S+/)[0]).searchParams.get('state');
+  const done = await worker.fetch(new Request(`https://w.dev/oauth/meta?code=c&state=${state}`), env);
+  assert.equal(done.status, 200, said.at(-1));
+  const saved = JSON.parse(env.store.get('memory:instagram'));
+  assert.deepEqual([saved.user_id, saved.token, saved.username], ['1784', 'long', 'sourav_mahadev']);
+  assert.ok(saved.expires > Date.now(), 'user tokens are marked for renewal');
+});
