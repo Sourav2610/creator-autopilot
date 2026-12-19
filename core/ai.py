@@ -129,6 +129,8 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                     message = str(error)
                     failures.append(f'{provider}/{model}: {message[:160]}')
                     log(f'AI {provider}/{model} failed: {message[:160]}')
+                    if 'quota' in message.lower() or 'exceeded' in message.lower():
+                        break  # daily quota gone: retrying this model is pointless
                     if re.search(r'HTTP (429|5\d\d)', message) and attempt == 0:
                         time.sleep(8)
                         continue

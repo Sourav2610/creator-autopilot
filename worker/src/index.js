@@ -322,24 +322,27 @@ async function googleCallback(env, url) {
 }
 
 // ---------- pictures from Workers AI (free daily allowance) ----------
-const IMAGE_MODELS = ['@cf/black-forest-labs/flux-1-schnell', '@cf/bytedance/stable-diffusion-xl-lightning'];
+const IMAGE_MODELS = ['@cf/black-forest-labs/flux-1-schnell', '@cf/bytedance/stable-diffusion-xl-lightning',
+  '@cf/lykon/dreamshaper-8-lcm'];
 
 async function image(request, env) {
   if (!same(request.headers.get('Authorization'), `Bearer ${env.WORKER_SECRET}`)) return new Response(null, {status: 403});
   if (!env.AI) return json({error: 'Workers AI binding missing'}, 501);
-  const {prompt, seed} = await request.json().catch(() => ({}));
+  const {prompt} = await request.json().catch(() => ({}));
   if (!prompt) return json({error: 'prompt required'}, 400);
   const errors = [];
   for (const model of IMAGE_MODELS) {
     try {
       const result = model.includes('flux')
-        ? await env.AI.run(model, {prompt: String(prompt).slice(0, 2000), steps: 8, seed: Number(seed) || 1})
-        : await env.AI.run(model, {prompt: String(prompt).slice(0, 2000)});
+        ? await env.AI.run(model, {prompt: String(prompt).slice(0, 2000), steps: 8})
+        : await env.AI.run(model, {prompt: String(prompt).slice(0, 1000), width: 768, height: 1344});
       if (result?.image) {
         const bytes = Uint8Array.from(atob(result.image), char => char.charCodeAt(0));
         return new Response(bytes, {headers: {'Content-Type': 'image/jpeg', 'X-Model': model}});
       }
-      if (result instanceof ReadableStream) return new Response(result, {headers: {'Content-Type': 'image/png', 'X-Model': model}});
+      if (result instanceof ReadableStream || result instanceof Uint8Array || result instanceof ArrayBuffer) {
+        return new Response(result, {headers: {'Content-Type': 'image/png', 'X-Model': model}});
+      }
       errors.push(`${model}: no image`);
     } catch (error) {
       errors.push(`${model}: ${String(error.message || error).slice(0, 200)}`);

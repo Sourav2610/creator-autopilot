@@ -107,12 +107,19 @@ def _cloudflare(prompt, seed):
     if not account or not token:
         raise RuntimeError('no Cloudflare AI credentials')
     raw = _http(Request(f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/black-forest-labs/flux-1-schnell',
-                        data=json.dumps({'prompt': prompt[:2000], 'steps': 8, 'seed': seed}).encode(), method='POST',
+                        data=json.dumps({'prompt': prompt[:2000], 'steps': 8}).encode(), method='POST',
                         headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}), 60)
     return base64.b64decode(json.loads(raw)['result']['image'])
 
 
+_LAST_POLLINATIONS = [0.0]
+
+
 def _pollinations(prompt, seed, width=768, height=1344):
+    wait = 47 - (time.time() - _LAST_POLLINATIONS[0])  # free tier: one picture per 45 s per network
+    if wait > 0:
+        time.sleep(wait)
+    _LAST_POLLINATIONS[0] = time.time()
     url = (f'https://image.pollinations.ai/prompt/{quote(prompt[:900])}'
            f'?width={width}&height={height}&nologo=true&seed={seed}&model=flux&referrer=creator-autopilot')
     return _http(Request(url, headers={'User-Agent': 'creator-autopilot/1.0'}), 120)
@@ -120,7 +127,7 @@ def _pollinations(prompt, seed, width=768, height=1344):
 
 IMAGE_CHAIN = [_worker, _cloudflare, _gemini, _pollinations]
 _IMAGE_POOL = ThreadPoolExecutor(max_workers=3)
-IMAGE_DEADLINE = 100  # seconds for one picture, whatever the provider does
+IMAGE_DEADLINE = 170  # seconds for one picture, whatever the provider does
 _BROKEN = {}  # provider -> failures this run; after two in a row it is skipped (circuit breaker)
 
 
