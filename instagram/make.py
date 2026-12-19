@@ -127,7 +127,7 @@ def reel(job):
     media.write_wav(mix, OUT / 'mix.wav')
 
     font = media._local(OUT, media.FONT)
-    filters = ['scale=1620:2880:force_original_aspect_ratio=increase,crop=1620:2880',
+    filters = ['scale=1350:2400:force_original_aspect_ratio=increase,crop=1350:2400',
                f"zoompan=z='1+0.1*on/{round(total * media.FPS)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
                f":d={round(total * media.FPS)}:s=1080x1920:fps={media.FPS}",
                'eq=contrast=1.08:saturation=0.75:brightness=-0.08', 'vignette=PI/3.8', 'noise=alls=4:allf=t']

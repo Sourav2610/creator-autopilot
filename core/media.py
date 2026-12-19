@@ -239,8 +239,8 @@ def clip(work, index, picture, seconds, big, line, vertical=True, brand='', card
     big_size = round(h / (8.5 if vertical else 7.5)) if len(big) <= 10 else round(h / (11 if vertical else 10))
     filters = [
         'crop=iw:ih*0.94:0:0',  # drop the bottom strip where free generators put a watermark
-        f'scale={round(w * 1.5)}:{round(h * 1.5)}:force_original_aspect_ratio=increase',
-        f'crop={round(w * 1.5)}:{round(h * 1.5)}',
+        f'scale={round(w * 1.25)}:{round(h * 1.25)}:force_original_aspect_ratio=increase',
+        f'crop={round(w * 1.25)}:{round(h * 1.25)}',
         f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={w}x{h}:fps={FPS}",
         'eq=contrast=1.12:saturation=0.82:brightness=-0.04',
         'colorbalance=rs=0.03:bs=0.06:rh=0.04',
