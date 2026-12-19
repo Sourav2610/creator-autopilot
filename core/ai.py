@@ -5,6 +5,7 @@ config/settings.json -> ai.text_chain. A provider that fails, hits its limit or 
 an answer that does not pass `check` is skipped and the next one is used, so one
 provider's quota or outage never stops a job. Standard library only.
 """
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as Deadline
 import json
 import os
 from pathlib import Path
@@ -33,12 +34,22 @@ class ProviderError(Exception):
     pass
 
 
-def _post(url, body, headers, timeout=180):
+_POOL = ThreadPoolExecutor(max_workers=4)
+CALL_DEADLINE = 120  # seconds for a whole answer; a slow trickling reply is abandoned
+
+
+def _fetch(request, timeout):
+    with urlopen(request, timeout=timeout) as response:
+        return json.load(response)
+
+
+def _post(url, body, headers, timeout=60):
     request = Request(url, data=json.dumps(body).encode(), method='POST',
                       headers={'Content-Type': 'application/json', 'User-Agent': 'creator-autopilot/1.0', **headers})
     try:
-        with urlopen(request, timeout=timeout) as response:
-            return json.load(response)
+        return _POOL.submit(_fetch, request, timeout).result(timeout=CALL_DEADLINE)
+    except Deadline:
+        raise ProviderError(f'no complete answer within {CALL_DEADLINE}s') from None
     except HTTPError as error:
         detail = error.read(300).decode('utf-8', 'replace')
         raise ProviderError(f'HTTP {error.code}: {detail}') from None

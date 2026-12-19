@@ -5,6 +5,7 @@ chain (Cloudflare Workers AI -> Hugging Face -> Pollinations -> generated backdr
 synthesised sound effects and FFmpeg for the edit.
 """
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import math
@@ -96,6 +97,8 @@ def _pollinations(prompt, seed, width=768, height=1344):
 
 
 IMAGE_CHAIN = [_cloudflare, _huggingface, _pollinations]
+_IMAGE_POOL = ThreadPoolExecutor(max_workers=3)
+IMAGE_DEADLINE = 100  # seconds for one picture, whatever the provider does
 _BROKEN = {}  # provider -> failures this run; after two in a row it is skipped (circuit breaker)
 
 
@@ -111,8 +114,9 @@ def image(prompt, path, vertical=True, style='cinematic film still, dramatic lig
         for attempt in range(2):
             started = time.time()
             try:
-                data = maker(full, seed) if maker is not _pollinations else _pollinations(
+                args = (full, seed) if maker is not _pollinations else (
                     full, seed, *((768, 1344) if vertical else (1344, 768)))
+                data = _IMAGE_POOL.submit(maker, *args).result(timeout=IMAGE_DEADLINE)
                 if len(data) < 8000 or data[:2] not in (b'\xff\xd8', b'\x89P', b'RI'):
                     raise RuntimeError('not an image')
                 path.write_bytes(data)
