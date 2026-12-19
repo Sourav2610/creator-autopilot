@@ -41,6 +41,7 @@ jobs:
                   results.append(f'✅ {provider}')
               except Exception as error:
                   results.append(f'❌ {provider}: {str(error)[-90:]}')
+          print('\n'.join(results))
           working = sum(r.startswith('✅') for r in results)
           worker_api.report(job, 'ready' if working else 'failed',
                             f"AI health: {working}/{len(results)} chal rahe\n" + '\n'.join(results))

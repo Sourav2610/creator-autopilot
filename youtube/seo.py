@@ -27,12 +27,18 @@ def autocomplete(query, lang='hi'):
         return []
 
 
+def _words(text):
+    return {w for w in re.findall(r'[a-z\u0900-\u097f0-9]{3,}', text.lower())}
+
+
 def search_phrases(topic, keys=()):
+    """Autocomplete phrases that share a whole word with the topic ("ghazi" must not pull in "ghaziabad")."""
+    wanted = _words(topic) - {'ka', 'ki', 'ke', 'kya', 'aur', 'the'}
     phrases = []
     for query in [topic, *list(keys)[:3]]:
         for lang in ('hi', 'en'):
             for phrase in autocomplete(query, lang):
-                if phrase not in phrases:
+                if phrase not in phrases and _words(phrase) & wanted:
                     phrases.append(phrase)
     return phrases[:30]
 
