@@ -42,12 +42,15 @@ export function instagramSlots(date, settings) {
     const name = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${date}T00:00:00Z`).getUTCDay()];
     const plan = (settings.instagram.week || {})[name] || {};
     const at = time => localToUtc(date, time, settings.timezone_offset_minutes).toISOString();
-    return [
+    const slots = [
       {platform: 'instagram', kind: 'photo', id: `ig-${date}-0`, date, theme: plan.theme || themes[day % themes.length],
         publish_at: at(settings.instagram.post_time)},
-      {platform: 'instagram', kind: 'story', id: `ig-${date}-1`, date, theme: plan.story || 'zindagi',
-        publish_at: at(settings.instagram.story_time || '19:00')},
     ];
+    if (settings.instagram.story !== false) {  // the evening story is off until the owner picks its kind
+      slots.push({platform: 'instagram', kind: 'story', id: `ig-${date}-1`, date, theme: plan.story || 'zindagi',
+        publish_at: at(settings.instagram.story_time || '19:00')});
+    }
+    return slots;
   }
   if (settings.instagram.daily === 'reel') {  // the daily stage shayari reel (its shayari is written ahead)
     const topics = settings.instagram.reel_topics;

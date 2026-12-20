@@ -47,8 +47,9 @@ def slots(days):
             plan = SETTINGS['instagram'].get('week', {}).get(DAYS[date.weekday()], {})
             out.append({'platform': 'instagram', 'kind': 'photo', 'id': f'ig-{date}-0', 'date': str(date),
                         'theme': plan.get('theme', '')})
-            out.append({'platform': 'instagram', 'kind': 'story', 'id': f'ig-{date}-1', 'date': str(date),
-                        'theme': plan.get('story', '')})
+            if SETTINGS['instagram'].get('story') is not False:
+                out.append({'platform': 'instagram', 'kind': 'story', 'id': f'ig-{date}-1', 'date': str(date),
+                            'theme': plan.get('story', '')})
         if SETTINGS['instagram'].get('daily') == 'reel':
             topics = SETTINGS['instagram']['reel_topics']
             out.append({'platform': 'instagram', 'kind': 'reel', 'id': f'ig-{date}-0', 'date': str(date),
