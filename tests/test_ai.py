@@ -59,3 +59,30 @@ class FallbackChain(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OllamaSplit(unittest.TestCase):
+    def test_chapter_is_written_in_two_local_calls(self):
+        from youtube import script
+        hindi = 'यह कहानी 1971 की उस रात की है जब समुद्र के नीचे एक पनडुब्बी अपने मिशन पर निकली और फिर कभी लौटकर नहीं आई। आज भी लोग पूछते हैं कि आखिर उस रात क्या हुआ था और सच कौन जानता है'
+        beats = [{'narration': hindi.replace('1971', str(1971 + n)), 'big_word': 'रात', 'line': 'उस रात',
+                  'mood': 'tension', 'sfx': 'riser', 'source': ''} for n in range(8)]
+        calls = []
+
+        def fake(model, system, prompt, ctx=8192):
+            calls.append(model)
+            if 'pictures' in prompt:
+                return {'pictures': [{'visual': 'A wide night shot of a dark harbour, 1970s, cold light, 35mm lens',
+                                      'visual2': 'Close-up of hands on an old brass submarine dial, low key light'}] * 8}
+            return {'beats': [dict(b) for b in beats]}
+        with mock.patch.dict(os.environ, {'OLLAMA_LOCAL': '1'}, clear=True), \
+                mock.patch.object(ai, 'local_json', fake):
+            answer = ai.ask('ignored', json_mode=True, check=lambda a: script.check_beats(a['beats'], 'chapter'),
+                            repair=script.repair, local=script.local_chapter('Film: test', None), log=lambda *_: None)
+        self.assertEqual(calls, ['gemma3:12b', 'gemma3:4b'])
+        self.assertEqual(len(answer['beats']), 8)
+        self.assertTrue(answer['beats'][0]['visual2'].startswith('Close-up'))
+
+
+if __name__ == '__main__':
+    unittest.main()

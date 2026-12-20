@@ -201,6 +201,48 @@ def short(topic, material, part=1, parts=3, previous='', facts=None, full_film='
     return ai.ask(prompt, SYSTEM, json_mode=True, check=checked(shape, facts), repair=repair)
 
 
+def local_chapter(header, facts, log=print):
+    """A chapter in two smaller calls for the CPU models of Ollama.
+
+    A big model writes only the Hindi narration fields from the fact sheet (no long material),
+    then a small fast model adds the English picture descriptions for those lines.
+    """
+    local = ai.SETTINGS['ai'].get('ollama_split', {})
+    writer, helper = local.get('writer', 'gemma3:12b'), local.get('helper', 'gemma3:4b')
+
+    def run(feedback):
+        narration = ai.local_json(writer, SYSTEM, (
+            f'{header}\n{STYLE}\n'
+            'Return JSON {"beats": a list of 7 to 9 objects}. Each object has: '
+            '"narration" (spoken Hindi in Devanagari, everyday Hindustani of popular Hindi YouTube storytellers, '
+            'two full sentences, 26 to 38 words; numbers and years in digits like 1971), '
+            '"big_word" (one to three powerful Hindi words from that beat), '
+            '"line" (a short Hindi on-screen caption under 70 characters), '
+            '"mood" (one of past, horror, grief, tension, news, warm), '
+            '"sfx" (one of whoosh, impact, riser, heartbeat, tick, none), '
+            '"source" (fact sheet source like "S2", or ""). The chapter totals 210 to 300 words.\n'
+            + (f'Your previous answer was rejected. Fix these problems:\n{feedback}\n' if feedback else '')
+            + f'\n{fact_block(facts) if facts else ""}'))
+        beats = narration.get('beats')
+        if not isinstance(beats, list) or not beats:
+            raise ai.ProviderError('Ollama narration had no beats list')
+        beats = [b for b in beats if isinstance(b, dict)]
+        lines = '\n'.join(f'{n}. {b.get("narration", "")}' for n, b in enumerate(beats, 1))
+        pictures = ai.local_json(helper, 'You describe film stills for a documentary. Answer in English JSON.', (
+            f'Film topic: {header.splitlines()[0]}\nFor each numbered Hindi narration line below, write two different '
+            'detailed English descriptions of cinematic, photorealistic film stills: "visual" a wide establishing '
+            'shot, "visual2" a close detail (hands, an object, eyes, a document). Describe scene, era, light, lens and '
+            'camera angle; no text, no logos; people only from behind, in silhouette or in shadow. '
+            f'Return JSON {{"pictures": a list of exactly {len(beats)} objects with "visual" and "visual2"}}.\n\n{lines}'))
+        found = pictures.get('pictures') if isinstance(pictures.get('pictures'), list) else []
+        for beat, picture in zip(beats, found):
+            if isinstance(picture, dict):
+                beat['visual'], beat['visual2'] = str(picture.get('visual', '')), str(picture.get('visual2', ''))
+        log(f'Ollama split chapter: {len(beats)} beats, {len(found)} pictures.')
+        return {'beats': beats}
+    return run
+
+
 def long_film(topic, material, kind='long', previous='', facts=None):
     chapters = LONG_CHAPTERS[kind]
     minutes = '10 to 15' if kind == 'long' else '20 to 25'
@@ -231,7 +273,10 @@ def long_film(topic, material, kind='long', previous='', facts=None):
             f'Each narration is two full spoken sentences, 26 to 38 words (count them); the chapter totals 210 to 300 words.\n\n'
             f'{fact_block(facts) if facts else ""}\n\n<material>\n{material[:12000]}\n</material>',
             SYSTEM, json_mode=True, check=checked(lambda a: check_beats(a.get('beats') or [], 'chapter'), facts),
-            repair=repair)
+            repair=repair, local=local_chapter(
+                f'Film: {outline["title"]} (about {topic}). Write chapter {number} of {chapters}: '
+                f'"{chapter["heading"]}". It covers: {chapter["covers"]}\n'
+                f'Already told (do not repeat): {" | ".join(told[-4:]) or "nothing yet"}', facts))
         film['chapters'].append({'heading': chapter['heading'], 'beats': written['beats']})
         told.append(chapter['covers'])
     return film

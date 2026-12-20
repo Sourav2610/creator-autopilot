@@ -99,12 +99,12 @@ def _ollama_up(model):
                        stderr=subprocess.STDOUT, timeout=1200)
 
 
-def _call_ollama(model, system, prompt, json_mode):
+def _call_ollama(model, system, prompt, json_mode, ctx=16384):
     try:
         _ollama_up(model)
     except Exception as error:
         raise ProviderError(f'Ollama setup failed: {error}') from None
-    body = {'model': model, 'stream': False, 'options': {'temperature': 0.7, 'num_ctx': 16384},
+    body = {'model': model, 'stream': False, 'options': {'temperature': 0.7, 'num_ctx': ctx},
             'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}],
             **({'format': 'json'} if json_mode else {})}
     request = Request(f'{OLLAMA}/api/chat', data=json.dumps(body).encode(), method='POST',
@@ -118,6 +118,18 @@ def _call_ollama(model, system, prompt, json_mode):
     if not text.strip():
         raise ProviderError('Ollama gave an empty answer')
     return text
+
+
+def local_json(model, system, prompt, ctx=8192):
+    """One JSON answer from a model run on this machine with Ollama (raises ProviderError)."""
+    raw = _call_ollama(model, system, prompt, True, ctx)
+    try:
+        answer = parse_json(raw)
+    except (json.JSONDecodeError, ValueError) as error:
+        raise ProviderError(f'Ollama gave no JSON: {error}') from None
+    if not isinstance(answer, dict):
+        raise ProviderError('Ollama gave JSON that is not an object')
+    return answer
 
 
 def _call(provider, model, system, prompt, json_mode, key):
@@ -174,6 +186,8 @@ MODEL_LISTS = {
     'gemini': 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',
 }
 _DEAD, _DISCOVERED = set(), {}
+_RESTING = {}  # (provider, model) -> time it may be tried again after a quota, rate limit or timeout
+REST_SECONDS = 900
 
 
 def discover(provider, key):
@@ -210,8 +224,12 @@ def available():
     return [n for n in names if n in only] if only else names
 
 
-def ask(prompt, system='You are a careful assistant.', json_mode=False, check=None, log=print, only=None, repair=None):
+def ask(prompt, system='You are a careful assistant.', json_mode=False, check=None, log=print, only=None, repair=None,
+        local=None):
     """Return the first answer that a provider gives and `check` accepts.
+
+    `local(feedback)` optionally replaces the Ollama call: small CPU models do better when a big
+    task is split into smaller calls, so the caller can supply that split.
 
     `check(answer)` returns a list of problems; they are sent back to the next attempt.
     With json_mode the answer is a parsed dict. Raises RuntimeError when every provider failed.
@@ -227,20 +245,29 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
         while index < len(models):
             model = models[index]
             index += 1
-            if (provider, model) in _DEAD:
+            if (provider, model) in _DEAD or _RESTING.get((provider, model), 0) > time.time():
                 continue
-            for attempt in range(5 if provider == 'ollama' else 2):  # the local model costs only time
+            if provider == 'ollama' and local:
+                if index > 1:
+                    break  # the split call chooses its own local models
+                model = 'split'
+            for attempt in range(3 if provider == 'ollama' and local else 5 if provider == 'ollama' else 2):
                 text_prompt = prompt + (f'\n\nYour previous answer was rejected. Fix these problems:\n{feedback}'
                                         if feedback else '')
                 try:
-                    raw = _call(provider, model, system, text_prompt, json_mode, key)
-                    if not raw.strip():
-                        raise ProviderError('empty answer')
-                    answer = parse_json(raw) if json_mode else raw.strip()
+                    if provider == 'ollama' and local:
+                        answer = local(feedback)
+                    else:
+                        raw = _call(provider, model, system, text_prompt, json_mode, key)
+                        if not raw.strip():
+                            raise ProviderError('empty answer')
+                        answer = parse_json(raw) if json_mode else raw.strip()
                 except (ProviderError, json.JSONDecodeError, ValueError) as error:
                     message = str(error)
                     failures.append(f'{provider}/{model}: {message[:160]}')
                     log(f'AI {provider}/{model} failed: {message[:160]}')
+                    if provider == 'ollama' and 'setup failed' not in message:
+                        continue  # a garbled local answer costs only time: try again
                     if re.search(r'HTTP (404|400).*(model|not found|does not exist|decommission)', message, re.I | re.S):
                         _DEAD.add((provider, model))  # renamed or retired: find what exists now
                         extra = [m for m in discover(provider, key) if m not in models]
@@ -248,11 +275,14 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                             log(f'AI {provider}: using current models {extra}')
                             models += extra
                         break
-                    if 'quota' in message.lower() or 'exceeded' in message.lower():
-                        break  # daily quota gone: retrying this model is pointless
+                    if 'quota' in message.lower() or 'exceeded' in message.lower() or 'within' in message:
+                        _RESTING[(provider, model)] = time.time() + REST_SECONDS  # spare the next calls the wait
+                        break  # daily quota gone or too slow: retrying this model is pointless
                     if re.search(r'HTTP (429|5\d\d)', message) and attempt == 0:
                         time.sleep(8)
                         continue
+                    if re.search(r'HTTP 429', message):
+                        _RESTING[(provider, model)] = time.time() + REST_SECONDS
                     break
                 try:
                     if repair:
