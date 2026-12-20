@@ -360,7 +360,7 @@ def public_domain_poet(name):
 def pick_mode(job_id=''):
     """Copyright-free only: a public-domain classic or an original in the reference style, alternating."""
     mode = SHAYARI.get('source', 'classic_and_original')
-    if mode in ('classic_public_domain', 'original', 'famous'):
+    if mode in ('classic_public_domain', 'original', 'famous', 'credited_reference'):
         return mode
     # 'classic_and_original' (and the retired 'credited_reference', which copied living poets): alternate daily.
     day = int(time.strftime('%j'))
@@ -373,7 +373,10 @@ def write_shayari(topic, brief='', job_id=''):
     log(f'Shayari mode: {mode}')
     classic = mode == 'classic_public_domain'
     famous = mode == 'famous'  # owner, 2026-12-20: well-known shayari like his references, poet credited
-    credited = False  # copying living poets' posts is off: copyright-free policy
+    # Owner, 2026-12-20: shayari only from his reference profiles' posts, nothing made up; credited in the caption.
+    # When no reference post can be read, a famous credited shayari is used instead of writing one.
+    credited = mode == 'credited_reference' and bool(examples)
+    famous = famous or (mode == 'credited_reference' and not examples)
     used = used_lines()
 
     def check(answer):
@@ -497,6 +500,9 @@ def banked_poem(job):
         return None
     try:
         poem = worker_api.memory_get(f'pack:{job["id"]}')
+        if poem and pick_mode(job['id']) in ('famous', 'credited_reference') and not (poem.get('from') or poem.get('poet')):
+            log('Bank shayari was self-written (before the reference-only rule): choosing a reference one instead')
+            return None
         return poem if poem and poem.get('lines') else None
     except Exception as error:
         log(f'Bank unavailable: {error}')
@@ -517,7 +523,7 @@ def reel(job):
                                  job.get('id', ''))
     if public_domain_poet(poem.get('poet')):
         poem['poet'] = public_domain_poet(poem['poet'])
-    elif pick_mode(job.get('id', '')) == 'famous' and poem.get('poet') and not job.get('lines'):
+    elif pick_mode(job.get('id', '')) in ('famous', 'credited_reference') and poem.get('poet') and not job.get('lines'):
         poem['poet'] = str(poem['poet']).strip()  # famous lines: always credit the poet
     else:
         poem['poet'] = ''  # original: no credit line
