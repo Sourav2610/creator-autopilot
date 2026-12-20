@@ -603,8 +603,8 @@ def _gemini_lines(wav):
                     and not re.search('[A-Za-z]', r.get('text', ''))]
             said, last = [], 0.0
             for r in rows:
-                start = max(float(r['start']), last)
-                end = max(start + 0.6, float(r['end']))
+                start = max(float(r.get('start') or last), last)  # the lite model sometimes leaves times out
+                end = max(start + 0.6, float(r.get('end') or start + 1.5))
                 said.append((r['text'].strip(), start, end - start))
                 last = end
             if len(said) >= 2:
@@ -690,8 +690,8 @@ def reel_from_reference(job):
               '-af', 'highpass=f=80,afftdn=nf=-30,agate=threshold=0.02:ratio=3', source)
     said, icons, heard_mood = _gemini_lines(source)
     speakers = list(SPEAKERS)
-    if not said:
-        said, icons, heard_mood = _lines_from_speech(source, pick['caption']), None, ''
+    if not said:  # Whisper garbles fast two-person Hindi (test 6, 2026-12-21): without Gemini, wait for its quota
+        raise Held('Gemini ne reel nahi suni (free limit khatam); reference shayari wali reel banegi')
     if len(said) < 2:
         raise Held('reference reel mein shayari ke shabd saaf nahi sune gaye')
     # A lighter index keeps the speaker's own articulation: with a small training set a strong index garbles
