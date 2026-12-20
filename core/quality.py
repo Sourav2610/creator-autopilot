@@ -227,6 +227,54 @@ def check(video, reference, voice=None, log=print, limits=None, mood='sad'):
     return {'scores': scores, 'problems': problems, 'passed': not problems}
 
 
+def clip_check(video, picture, log=print):
+    """How much of a moving look clip (from its start) keeps the look's own face, head place and mood.
+
+    Returns {'seconds', 'identity_min', 'smile', 'motion'}: seconds is the stable start (face still the same
+    person, median of 3 samples >= 0.75, head moved under 8% of a face width, face always found); motion is how much the body and
+    hands move below the face there (mean pixel change per frame, 0 = frozen)."""
+    import cv2
+    capture = cv2.VideoCapture(str(video))
+    fps = capture.get(cv2.CAP_PROP_FPS) or 16
+    frames = []
+    while True:
+        ok, frame = capture.read()
+        if not ok:
+            break
+        frames.append(frame)
+    faces = _Faces()
+    wanted = faces.feature(cv2.imread(str(picture)))
+    first = faces.box(frames[0]) if frames else None
+    empty = {'seconds': 0.0, 'identity_min': 0.0, 'smile': 1.0, 'motion': 0.0}
+    if wanted is None or first is None:
+        return empty
+    stable, identity = 0, []
+    for index in range(0, len(frames), 2):
+        box = faces.box(frames[index])
+        found = faces.feature(frames[index])
+        same = faces.same(wanted, found) if found is not None else 0.0
+        moved = 1.0 if box is None else np.hypot(box[0] + box[2] / 2 - first[0] - first[2] / 2,
+                                                 box[1] + box[3] / 2 - first[1] - first[3] / 2) / first[2]
+        recent = identity[-2:] + [same]  # a 3-sample median: one noisy frame does not end the clip
+        if float(np.median(recent)) < 0.75 or moved > 0.08:
+            break
+        identity.append(same)
+        stable = index + 1
+    kept = frames[:stable]
+    if len(kept) < 3:
+        return {**empty, 'identity_min': round(min(identity or [0.0]), 3)}
+    _, _, _, mood = _landmarks(kept, faces, fps=fps)
+    x, y, w, h = (int(v) for v in first)
+    top = min(y + int(h * 1.6), kept[0].shape[0] - 1)
+    below = [cv2.cvtColor(f[top:], cv2.COLOR_BGR2GRAY).astype(np.float32) for f in kept]
+    motion = float(np.mean([np.abs(a - b).mean() for a, b in zip(below, below[1:])]))
+    result = {'seconds': round(stable / fps, 2), 'identity_min': round(float(np.percentile(identity, 5)), 3),
+              'smile': round(float(np.nanpercentile(mood[:, 0], 90)), 3) if len(mood) else 1.0,
+              'motion': round(motion, 2)}
+    log(f'Clip check {Path(video).name}: {json.dumps(result)}')
+    return result
+
+
 if __name__ == '__main__':
     import sys
     print(check(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None))

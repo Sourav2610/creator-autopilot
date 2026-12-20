@@ -26,9 +26,11 @@ LOOKS = MASTER.parent / 'looks'
 def look(day, mood='sad', motion='still', log=print):
     """(picture, moving clip or None) for reel number `day`: a different outfit every day.
 
-    'still': the look's own picture is the whole video (only the lips are re-drawn), so the face never drifts and
-    nothing moves without a reason; for sad poems a look with a smile on the face is never chosen."""
-    if motion != 'still':
+    'still': the look's own picture is the whole video (only the lips are re-drawn), so the face never drifts.
+    'gentle': like still, but a look whose tested light-movement clip exists (look_XX_gentle.mp4: one slow hand
+    gesture, breathing shoulders, same face, no smile) moves with it; looks without one stay still.
+    For sad poems a look with a smile on the face is never chosen."""
+    if motion not in ('still', 'gentle'):
         ready = sorted(p for p in LOOKS.glob('look_*.jpg') if p.with_suffix('.mp4').exists())
         if not ready:
             return MASTER, BASE
@@ -36,10 +38,12 @@ def look(day, mood='sad', motion='still', log=print):
         return chosen, chosen.with_suffix('.mp4')
     pictures = sorted(LOOKS.glob('look_*.jpg')) or [MASTER]
     order = pictures[int(day) % len(pictures):] + pictures[:int(day) % len(pictures)]
+    suitable = order
     if str(mood).lower() in ('sad', 'spiritual'):
         from core import quality
         known = LOOKS / 'expressions.json'  # measured once per look; new looks are measured here and kept
         saved = json.loads(known.read_text(encoding='utf-8')) if known.exists() else {}
+        suitable = []
         for picture in order:
             if picture.name in saved:
                 smile = saved[picture.name]['smile']
@@ -52,9 +56,16 @@ def look(day, mood='sad', motion='still', log=print):
                     log(f'look expression unreadable ({picture.name}): {str(error)[:80]}')
                     continue
             if smile < 0.15:
-                return picture, None
-            log(f'{picture.name} skipped: smiling ({smile:.2f}) for a {mood} poem')
-    return order[0], None
+                suitable.append(picture)
+            else:
+                log(f'{picture.name} skipped: smiling ({smile:.2f}) for a {mood} poem')
+    if motion == 'gentle':
+        for picture in suitable:
+            moving = picture.with_name(picture.stem + '_gentle.mp4')
+            if moving.exists():
+                return picture, moving
+        log('no tested light-movement clip yet for a suitable look: still picture')
+    return (suitable or order)[0], None
 
 
 SIZE = (720, 1280)

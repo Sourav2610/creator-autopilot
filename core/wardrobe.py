@@ -10,6 +10,7 @@ import json
 import os
 import random
 import shutil
+import time
 from pathlib import Path
 
 from core import media
@@ -53,6 +54,18 @@ CALM = ('A poet at the microphone on a small stage, a quiet moment between lines
         'his chest rises and falls gently, he blinks naturally, his head moves only a little, his hands stay '
         'mostly still with at most one small slow gesture, his clothes move very slightly. Mouth closed. '
         'Calm, natural, realistic, fixed camera, same face, same clothes, same identity.')
+CALM_NO = ('big gestures, waving hands, raising hands, talking, open mouth, frozen, blurry, '
+           'distorted face, extra limbs, gloves, text, watermark, zoom')
+# 'gentle' looks: a light, natural reciting movement (one slow hand gesture, breathing shoulders) with a serious
+# face; the lips are re-drawn later by lip-sync, so only the body and hands come from this clip.
+GENTLE = ('A poet reciting a sad poem into a stage microphone. Serious, sorrowful, thoughtful face, no smile. '
+          'While speaking he slowly raises one open hand a little to chest height and lowers it again, a soft '
+          'natural gesture; his shoulders and chest move gently as he breathes; his head stays almost still, '
+          'facing the camera. Fixed camera, same face, same clothes, same identity, realistic.')
+GENTLE_NO = ('smile, smiling, laughing, big gestures, waving, fast motion, head turning, looking away, zoom, '
+             'camera move, distorted face, face change, extra fingers, extra limbs, blurry, text, watermark')
+GENTLE_SEEDS = (11, 23)  # two tries a day fit the free GPU quota
+TRIED = LOOKS / 'gentle.json'
 
 
 def _client(space):
@@ -71,18 +84,17 @@ def _path(result):
     return first
 
 
-def clip(picture, output, log=print):
-    """A calm 5 s moving clip of one look (Wan 2.2 on a free GPU); the path, or None."""
+def clip(picture, output, log=print, prompt=CALM, negative=CALM_NO, seed=7):
+    """A 5 s moving clip of one look (Wan 2.2 on a free GPU); the path, or None."""
     from gradio_client import handle_file
     frame = Path(output).with_name(Path(output).stem + '_frame.jpg')
     media.run('-i', Path(picture).resolve(), '-vf', 'crop=iw:ih*0.95:0:0,scale=720:1280:force_original_aspect_ratio='
               'increase,crop=720:1280', frame)
     try:
         result = _client('zerogpu-aoti/wan2-2-fp8da-aoti-faster').predict(
-            input_image=handle_file(str(frame)), prompt=CALM, steps=6, duration_seconds=5.0,
-            negative_prompt='big gestures, waving hands, raising hands, talking, open mouth, frozen, blurry, '
-                            'distorted face, extra limbs, gloves, text, watermark, zoom',
-            guidance_scale=1, guidance_scale_2=1, seed=7, randomize_seed=False, api_name='/generate_video')
+            input_image=handle_file(str(frame)), prompt=prompt, steps=6, duration_seconds=5.0,
+            negative_prompt=negative, guidance_scale=1, guidance_scale_2=1, seed=seed, randomize_seed=False,
+            api_name='/generate_video')
         shutil.copyfile(_path(result), output)
         log(f'Moving clip made for {Path(picture).name}')
         return Path(output)
@@ -114,11 +126,60 @@ def dress(outfit, output, log=print, angle=ANGLES[1]):
         return None
 
 
+def gentle(picture, log=print):
+    """Make and test a light-movement clip for one look; keeps only its stable start as look_XX_gentle.mp4.
+
+    A clip is kept only when its first seconds still show the same face (no drift), no smile, and the hands
+    and body really move a little; otherwise nothing is kept and the look stays a still photo."""
+    from core import quality
+    picture = Path(picture)
+    output = picture.with_name(picture.stem + '_gentle.mp4')
+    tried = json.loads(TRIED.read_text(encoding='utf-8')) if TRIED.exists() else {}
+    for seed in GENTLE_SEEDS:
+        raw = picture.with_name(picture.stem + '_raw.mp4')
+        if not clip(picture, raw, log, GENTLE, GENTLE_NO, seed):
+            return None  # GPU quota or Space down: try again another day
+        try:
+            found = quality.clip_check(raw, picture, log=log)
+        except Exception as error:
+            found = {'seconds': 0, 'error': str(error)[:120]}
+        good = found.get('seconds', 0) >= 2.5 and found.get('smile', 1) <= 0.15 and 0.6 <= found.get('motion', 0) <= 8
+        tried[picture.name] = {'seed': seed, **found, 'kept': good}
+        TRIED.write_text(json.dumps(tried, indent=1), encoding='utf-8')
+        if good:
+            media.run('-i', raw, '-t', f"{found['seconds']:.2f}", '-an', '-c:v', 'libx264', '-crf', 16,
+                      '-pix_fmt', 'yuv420p', output)
+            raw.unlink(missing_ok=True)
+            log(f'Gentle clip kept for {picture.name}: {found["seconds"]} s')
+            return output
+        raw.unlink(missing_ok=True)
+        log(f'Gentle clip rejected for {picture.name} (seed {seed}): {found}')
+    return None
+
+
+def _calm_looks():
+    """Looks without a smile (measured in expressions.json), the ones a sad poem may use."""
+    known = LOOKS / 'expressions.json'
+    saved = json.loads(known.read_text(encoding='utf-8')) if known.exists() else {}
+    return [p for p in sorted(LOOKS.glob('look_*.jpg')) if saved.get(p.name, {}).get('smile', 1) < 0.15]
+
+
 def daily(log=print):
     """Do one wardrobe step; returns the new files (to be committed)."""
     LOOKS.mkdir(parents=True, exist_ok=True)
     settings = json.loads((LOOKS.parent.parent / 'config' / 'settings.json').read_text(encoding='utf-8'))
-    still = settings['instagram']['shayari'].get('motion', 'still') == 'still'  # still looks need no moving clip
+    motion = settings['instagram']['shayari'].get('motion', 'still')
+    still = motion in ('still', 'gentle')  # neither needs the old calm clip
+    if motion == 'gentle':  # first give every calm look a tested light-movement clip (two tries per look)
+        tried = json.loads(TRIED.read_text(encoding='utf-8')) if TRIED.exists() else {}
+        waiting = [p for p in _calm_looks() if not p.with_name(p.stem + '_gentle.mp4').exists() and p.name not in tried]
+        everyone = sorted(LOOKS.glob('look_*.jpg'))
+        soon = (int(time.strftime('%j')) + 1) % max(len(everyone), 1)  # the looks the next reels will wear go first
+        rank = {p.name: (i - soon) % len(everyone) for i, p in enumerate(everyone)}
+        waiting.sort(key=lambda p: rank.get(p.name, 0))
+        if waiting:
+            made = gentle(waiting[0], log)
+            return [p for p in (made, TRIED) if p and Path(p).exists()]
     missing = [p for p in sorted(LOOKS.glob('look_*.jpg')) if not p.with_suffix('.mp4').exists()]
     if missing and not still:
         made = clip(missing[0], missing[0].with_suffix('.mp4'), log)
