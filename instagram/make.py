@@ -537,6 +537,41 @@ ICON_CHOICES = ('diya (an oil lamp, only when the line means a lamp), chai, moon
 SPEAKERS = []  # who says each line Gemini heard last: 'main' or 'friend'
 
 
+def _heard_text(wav):
+    """Plain words heard in `wav` for the clarity check: a short Gemini answer (no JSON to break), retried once
+    after a minute when the free quota says wait; Whisper when Gemini cannot. Returns (text, judge)."""
+    import base64
+    key = os.environ.get('GEMINI_API_KEY', '').strip()
+    if key:
+        media.run('-i', Path(wav).resolve(), '-ac', 1, '-ar', 16000, '-c:a', 'libmp3lame', '-b:a', '48k', 'check.mp3', cwd=OUT)
+        audio = base64.b64encode((OUT / 'check.mp3').read_bytes()).decode()
+        ask = ('Write down every Hindi/Urdu word you clearly hear in this audio, in Devanagari, as plain text. '
+               'Do not guess or correct words you cannot hear clearly; leave them out.')
+        for wait in (0, 65):
+            time.sleep(wait)
+            for model in ('gemini-flash-lite-latest', 'gemini-flash-latest'):
+                try:
+                    body = json.dumps({'contents': [{'parts': [{'inline_data': {'mime_type': 'audio/mp3', 'data': audio}},
+                                                               {'text': ask}]}],
+                                       'generationConfig': {'temperature': 0}}).encode()
+                    request = Request(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+                                      data=body, headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+                    with urlopen(request, timeout=300) as response:
+                        text = json.load(response)['candidates'][0]['content']['parts'][0]['text']
+                    if media_devanagari(text):
+                        return text, model
+                except Exception as error:
+                    log(f'Clarity listening ({model}) failed: {str(error)[:120]}')
+    try:
+        from faster_whisper import WhisperModel
+        model = WhisperModel('medium', device='cpu', compute_type='int8')
+        parts, _ = model.transcribe(str(wav), language='hi', beam_size=5, vad_filter=True)
+        return ' '.join(x.text for x in parts), 'whisper'
+    except Exception as error:
+        log(f'Whisper clarity check failed: {str(error)[:120]}')
+    return '', ''
+
+
 def _gemini_lines(wav):
     """Gemini listens to the recitation and writes down every word exactly, line by line with times, plus a
     picture for each line chosen by what the line MEANS (in "रुमाल दिया" दिया means gave, not a lamp)."""
@@ -673,11 +708,14 @@ def reel_from_reference(job):
     # (garbled, lisping, a song the model could not convert), the reel is held, never sent.
     import difflib
     from core import owner_voice as _ov
-    again, _, _ = _gemini_lines(OUT / 'voice_c.wav')
-    match = difflib.SequenceMatcher(None, _ov._skeleton(' '.join(x[0] for x in again)),
+    again, judge = _heard_text(OUT / 'voice_c.wav')
+    match = difflib.SequenceMatcher(None, _ov._skeleton(again),
                                     _ov._skeleton(' '.join(x[0] for x in said))).ratio() if again else 0.0
-    log(f'Clarity check of his voice: {match:.2f}')
-    if match < 0.75:
+    need = 0.6 if judge == 'whisper' else 0.75  # Whisper misspells Hindi even when the voice is clear
+    log(f'Clarity check of his voice ({judge or "nobody could listen"}): {match:.2f}, needs {need}')
+    if not judge:
+        raise Held('awaaz ki jaanch nahi ho paayi (Gemini ki free limit khatam); baad mein dobara banega')
+    if match < need:
         raise Held(f'aapki awaaz mein shabd saaf nahi sune gaye ({match:.2f})')
     try:
         voice = owner_voice.polish(voice, OUT)
