@@ -478,15 +478,18 @@ def reel(job):
     background = OUT / 'bg.jpg'
     # The owner appears as his own illustrated avatar inside the poem's scene, never as a plain snapshot.
     from core import avatar, lipsync
-    stage = SHAYARI.get('look') == 'stage' and lipsync.MASTER.exists() and not job.get('scene_look')
+    doodled = (job.get('look_style') or SHAYARI.get('look')) == 'doodle'  # hand-written text and doodles, no person
+    stage = not doodled and SHAYARI.get('look') == 'stage' and lipsync.MASTER.exists() and not job.get('scene_look')
     owner_face = stage
-    if not stage:
+    if doodled:
+        pass
+    elif not stage:
         try:
             owner_face = avatar.scene(poem['visual'], poem.get('mood', 'sad'), background, OUT, log=log)
         except Exception as error:
             log(f'avatar scene failed: {str(error)[:160]}')
             owner_face = False
-    if not owner_face:
+    if not owner_face and not doodled:
         media.image(poem['visual'] + ' Show the place only: no people, no person, no face.', background, vertical=True,
                     style='cinematic, moody, soft bokeh, rain or dusk light, film grain, dark tones')
     # Voice each line separately so every word gets a known on-screen time.
@@ -529,7 +532,20 @@ def reel(job):
     music = np.pad(music, (0, len(voice) - len(music)))  # the pad can come out one sample short
     mix = voice * 0.95 + music
     media.write_wav(mix, OUT / 'mix.wav')
+    if doodled:
+        from core import doodle
+        doodle.render(lines, timings, total, OUT / 'mix.wav', OUT / 'reel.mp4', OUT / 'doodle',
+                      mood=poem.get('mood', 'sad'), title=poem.get('title', '') if len(poem.get('title', '')) <= 14 else '',
+                      handle='@' + SETTINGS['instagram']['handle'], seed=int(time.strftime('%j')), log=log)
+    else:
+        _compose(lines, timings, total, background, stage, owner_face, poem, job, voice)
+    return _finish(poem, lines, total, owner_voice_used, owner_face, stage, job)
 
+
+def _compose(lines, timings, total, background, stage, owner_face, poem, job, voice):
+    """The stage or scene reel: moving background plus word-by-word text, into OUT/reel.mp4."""
+    from core import lipsync
+    global picture, synced_note
     font = media._local(OUT, media.FONT)
     # A living background: depth parallax and weather; a still picture with a camera move if that fails.
     source = ['-loop', 1, '-i', background.resolve()]
@@ -607,6 +623,16 @@ def reel(job):
               '-t', f'{total:.2f}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', 23, '-pix_fmt', 'yuv420p',
               '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-af', 'loudnorm=I=-14:TP=-1.5',
               '-movflags', '+faststart', '-shortest', 'reel.mp4', cwd=OUT)
+
+
+picture, synced_note = None, ''
+
+
+def _finish(poem, lines, total, owner_voice_used, owner_face, stage, job):
+    """Caption, meta, the stage quality check and the Telegram preview of OUT/reel.mp4."""
+    global synced_note
+    if not stage:
+        synced_note = ''
     hashtags = ' '.join('#' + h.lstrip('#').replace(' ', '') for h in poem.get('hashtags', [])[:16])
     credit = f'\n— {poem["poet"]}' if poem.get('poet') else ''
     disclosure = '\n\n🎨 Visual: AI se bana mera avatar' if owner_face else ''
