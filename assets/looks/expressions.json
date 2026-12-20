@@ -1,0 +1,46 @@
+{
+ "look_01.jpg": {
+  "smile": 0.255,
+  "sorrow": 0.0
+ },
+ "look_02.jpg": {
+  "smile": 0.038,
+  "sorrow": 0.0
+ },
+ "look_03.jpg": {
+  "smile": 0.31,
+  "sorrow": 0.0
+ },
+ "look_04.jpg": {
+  "smile": 0.047,
+  "sorrow": 0.0
+ },
+ "look_05.jpg": {
+  "smile": 0.009,
+  "sorrow": 0.0
+ },
+ "look_06.jpg": {
+  "smile": 0.017,
+  "sorrow": 0.0
+ },
+ "look_07.jpg": {
+  "smile": 0.094,
+  "sorrow": 0.0
+ },
+ "look_08.jpg": {
+  "smile": 0.124,
+  "sorrow": 0.0
+ },
+ "look_09.jpg": {
+  "smile": 0.016,
+  "sorrow": 0.0
+ },
+ "look_10.jpg": {
+  "smile": 0.011,
+  "sorrow": 0.0
+ },
+ "look_11.jpg": {
+  "smile": 0.056,
+  "sorrow": 0.0
+ }
+}

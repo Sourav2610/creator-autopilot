@@ -40,7 +40,7 @@ jobs:
           python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --quiet -r requirements-media.txt
           wait "$apt_pid"
-          sudo apt-get install -y -qq fonts-noto-core
+          sudo apt-get install -y -qq fonts-noto-core libegl1 libgles2  # libEGL: MediaPipe for the quality check
           # A current static FFmpeg (Ubuntu's 6.1 crashes on animated Devanagari text).
           curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz \
             | tar -xJ -C "$RUNNER_TEMP"

@@ -4,6 +4,7 @@ The Space takes at most 8 s of audio a call, so the voice is cut at its quietest
 each piece is lip-synced on the same still master frame, and the pieces are joined back at their exact lengths.
 Silent pieces are not sent (no GPU time spent); a piece that fails keeps the still frame, so the reel still renders.
 """
+import json
 import os
 import wave
 from pathlib import Path
@@ -37,12 +38,19 @@ def look(day, mood='sad', motion='still', log=print):
     order = pictures[int(day) % len(pictures):] + pictures[:int(day) % len(pictures)]
     if str(mood).lower() in ('sad', 'spiritual'):
         from core import quality
+        known = LOOKS / 'expressions.json'  # measured once per look; new looks are measured here and kept
+        saved = json.loads(known.read_text(encoding='utf-8')) if known.exists() else {}
         for picture in order:
-            try:
-                smile, _ = quality.expression(picture)
-            except Exception as error:
-                log(f'look expression unreadable ({picture.name}): {str(error)[:80]}')
-                continue
+            if picture.name in saved:
+                smile = saved[picture.name]['smile']
+            else:
+                try:
+                    smile, sorrow = quality.expression(picture)
+                    saved[picture.name] = {'smile': round(smile, 3), 'sorrow': round(sorrow, 3)}
+                    known.write_text(json.dumps(saved, indent=1), encoding='utf-8')
+                except Exception as error:
+                    log(f'look expression unreadable ({picture.name}): {str(error)[:80]}')
+                    continue
             if smile < 0.15:
                 return picture, None
             log(f'{picture.name} skipped: smiling ({smile:.2f}) for a {mood} poem')
@@ -101,7 +109,7 @@ def stage_video(voice, output, folder, log=print, master=MASTER, base=BASE):
     rate = media.RATE
     still = folder / 'still.mp4'
     total = len(voice) / rate
-    if Path(base).exists():
+    if base and Path(base).exists():
         media.run('-i', Path(base).resolve(), '-filter_complex',
                   f'[0]fps=25,scale={SIZE[0]}:{SIZE[1]}:force_original_aspect_ratio=increase:flags=lanczos,'
                   f'crop={SIZE[0]}:{SIZE[1]},split[f][r];[r]reverse[b];[f][b]concat=n=2:v=1,'
