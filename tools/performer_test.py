@@ -1,0 +1,87 @@
+"""Test: the stage avatar performing to speech with EchoMimicV3 (flash, 1.3B, Apache-2.0) on Kaggle's free T4.
+
+The runner makes a short Hindi recitation (edge-tts narrator; the lip and body motion is what is tested here, not the
+voice), uploads it with assets/stage_master.jpg, and Kaggle renders a 9:16 clip. Output: clip.mp4 and timings.json.
+Nothing here is published.
+"""
+import asyncio
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core import kaggle  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+LINES = ('मोहब्बत में ऐसा भी मक़ाम आया, हमने तुमसे कुछ नहीं माँगा, फिर भी सब कुछ दे आया। '
+         'वो पूछते हैं कि दर्द कितना है, हम मुस्कुरा के कहते हैं, बस इतना कि आँख भर आया।')
+
+SCRIPT = r'''
+import glob, json, os, subprocess, sys, time
+t0 = time.time()
+times = {}
+def sh(cmd):
+    print('$', cmd, flush=True)
+    r = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    print((r.stdout + r.stderr)[-3000:], flush=True)
+    return r.returncode
+inp = os.path.dirname(glob.glob('/kaggle/input/**/stage.jpg', recursive=True)[0])
+W = '/kaggle/tmp/em'
+os.makedirs(W, exist_ok=True)
+sh(f'git clone -q https://github.com/antgroup/echomimic_v3.git {W}/code')
+req = open(f'{W}/code/requirements.txt').read().splitlines()
+keep = [l for l in req if l.strip() and not l.startswith(('torch', 'tensorflow', 'retina-face', '#'))]
+open(f'{W}/req.txt', 'w').write('\n'.join(keep))
+sh(f'pip install -q -r {W}/req.txt pyloudnorm huggingface_hub')
+times['install'] = round(time.time() - t0)
+from huggingface_hub import snapshot_download
+t = time.time()
+base = snapshot_download('alibaba-pai/Wan2.1-Fun-V1.1-1.3B-InP', local_dir=f'{W}/Wan2.1-Fun-V1.1-1.3B-InP')
+snapshot_download('BadToBest/EchoMimicV3', local_dir=f'{W}/em3', allow_patterns=['echomimicv3-flash-pro/*'])
+wav2vec = snapshot_download('TencentGameMate/chinese-wav2vec2-base', local_dir=f'{W}/chinese-wav2vec2-base')
+times['download'] = round(time.time() - t)
+trans = glob.glob(f'{W}/em3/**/diffusion_pytorch_model.safetensors', recursive=True)
+print('transformer files', trans, flush=True)
+sh(f'ffmpeg -y -loglevel error -i {inp}/voice.wav -ar 16000 -ac 1 {W}/voice.wav')
+sh(f'ffmpeg -y -loglevel error -i {inp}/stage.jpg -vf scale=432:768 {W}/stage.jpg')
+for dtype in ('float16', 'bfloat16'):
+    t = time.time()
+    code = sh(f'cd {W}/code && python infer_flash.py --image_path {W}/stage.jpg --audio_path {W}/voice.wav '
+              f'--prompt "A man with a moustache sits on a wooden stool on a stage and recites Urdu poetry into a vintage '
+              f'microphone with feeling, natural hand gestures, head and shoulders move naturally, warm stage lights" '
+              f'--num_inference_steps 8 --config_path config/config.yaml --model_name {base} '
+              f'--transformer_path {trans[0]} --save_path /kaggle/working/out_{dtype} --wav2vec_model_dir {wav2vec} '
+              f'--sampler_name Flow_Unipc --video_length 161 --guidance_scale 6.0 --audio_guidance_scale 3.0 '
+              f'--num_skip_start_steps 5 --weight_dtype {dtype} --sample_size 768 432 --fps 25 --shift 5.0')
+    times['render_' + dtype] = round(time.time() - t)
+    made = glob.glob(f'/kaggle/working/out_{dtype}/*.mp4')
+    times['made_' + dtype] = made
+    json.dump(times, open('/kaggle/working/timings.json', 'w'), indent=1)
+    if made:
+        sh(f'ffmpeg -y -loglevel error -i {made[0]} -i {W}/voice.wav -map 0:v -map 1:a -c:v copy -c:a aac -shortest /kaggle/working/clip_{dtype}.mp4')
+        break
+times['total'] = round(time.time() - t0)
+json.dump(times, open('/kaggle/working/timings.json', 'w'), indent=1)
+'''
+
+
+def main():
+    folder = Path(os.environ.get('OUT', 'performer-test'))
+    folder.mkdir(parents=True, exist_ok=True)
+    import edge_tts
+    mp3 = folder / 'voice.mp3'
+    asyncio.run(edge_tts.Communicate(LINES, 'hi-IN-MadhurNeural', rate='-12%', pitch='-6Hz').save(str(mp3)))
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(mp3), '-t', '8', '-ac', '1', '-ar', '16000',
+                    str(folder / 'voice.wav')], check=True)
+    (folder / 'stage.jpg').write_bytes((ROOT / 'assets' / 'stage_master.jpg').read_bytes())
+    result = kaggle.run('performer-test', [folder / 'voice.wav', folder / 'stage.jpg'], SCRIPT, folder, wait=4 * 3600)
+    print('Result folder:', result)
+    if result and (Path(result) / 'timings.json').exists():
+        print((Path(result) / 'timings.json').read_text())
+    return 0 if result else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
