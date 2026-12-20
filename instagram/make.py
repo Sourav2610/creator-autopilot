@@ -124,15 +124,23 @@ def photo(job):
     from core import avatar_photo
     date, plan = day_plan(job)
     theme = plan.get('theme') or job.get('theme') or 'nature'
-    text = banked(job, ('pose', 'caption', 'hashtags')) or plan_photo(job)
     OUT.mkdir(exist_ok=True)
     picture = OUT / 'photo.jpg'
-    try:
-        engine, look, score = avatar_photo.scene(plan.get('outfit', 'a casual shirt with jeans'),
-                                                 plan.get('place', theme), text['pose'], picture,
-                                                 date.toordinal(), log=log)
-    except RuntimeError as error:
-        raise Held(str(error)) from None
+    ahead = ROOT / 'assets' / 'posts' / f'ig-{date}-0'  # made days ahead by core/post_bank.py
+    fresh = job.get('brief') or int(job.get('attempt', 1)) > 1
+    if not fresh and ahead.with_suffix('.jpg').exists() and ahead.with_suffix('.json').exists():
+        made = json.loads(ahead.with_suffix('.json').read_text(encoding='utf-8'))
+        text, engine, look, score = made['text'], made['engine'], made['look'], made['face_match']
+        picture.write_bytes(ahead.with_suffix('.jpg').read_bytes())
+        log(f'Picture made ahead on {made.get("made")} ({engine}, face {score})')
+    else:
+        text = banked(job, ('pose', 'caption', 'hashtags')) or plan_photo(job)
+        try:
+            engine, look, score = avatar_photo.scene(plan.get('outfit', 'a casual shirt with jeans'),
+                                                     plan.get('place', theme), text['pose'], picture,
+                                                     date.toordinal(), log=log)
+        except RuntimeError as error:
+            raise Held(str(error)) from None
     media.run('-i', picture.resolve(), '-vf', 'scale=1080:1350:force_original_aspect_ratio=increase:flags=lanczos,'
               'crop=1080:1350,unsharp=5:5:0.6', '-q:v', 1, (OUT / 'post.jpg').resolve())
     sign(OUT / 'post.jpg')

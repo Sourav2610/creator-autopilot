@@ -1,0 +1,50 @@
+name: Feed photos ahead
+run-name: 'Feed photos ahead ${{ github.event_name }}'
+# Makes the next days' face-checked avatar photos right after the free image quotas refill
+# (Cloudflare at 05:30 IST; Hugging Face about a day after its last use), then commits them to assets/posts.
+on:
+  schedule:
+    - cron: '10 0 * * *'   # 05:40 IST, before the day's AI text uses the Cloudflare allowance
+    - cron: '30 11 * * *'  # 17:00 IST, second chance (Gemini, Hugging Face)
+  workflow_dispatch:
+permissions:
+  models: read
+  contents: write
+concurrency:
+  group: posts-ahead
+  cancel-in-progress: false
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --quiet numpy pillow opencv-python-headless gradio_client
+      - name: Make photos ahead
+        env:
+          PYTHONUNBUFFERED: '1'
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_MODELS_TOKEN: ${{ github.token }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python -m core.post_bank
+      - name: Save the photos
+        if: always()
+        run: |
+          git add -A assets/posts || true
+          if ! git diff --cached --quiet; then
+            git -c user.name="creator-autopilot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Feed photos made ahead"
+            git pull --rebase -q origin main && git push -q origin HEAD:main
+          fi

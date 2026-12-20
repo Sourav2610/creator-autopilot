@@ -6,7 +6,8 @@ checked against the reference face (OpenCV SFace, the same check the reels pass)
 his face is returned, otherwise the next engine or seed is tried.
 
 Engines, in order (all free): Cloudflare Workers AI FLUX.2 [dev] and FLUX.2 [klein] (reference images, free
-daily neurons), then FLUX.1 Kontext on a free Hugging Face GPU (daily ZeroGPU quota).
+daily neurons), Gemini image, then FLUX.1 Kontext on a free Hugging Face GPU (daily ZeroGPU quota).
+Pictures are made days ahead (core/post_bank.py) right after the free quotas refill.
 """
 import json
 import os
@@ -68,9 +69,33 @@ def _kontext(reference, prompt, seed, width, height):
     return Path(path).read_bytes()
 
 
+def _gemini(reference, prompt, seed, width, height):
+    import base64
+    key = os.environ.get('GEMINI_API_KEY', '').strip()
+    if not key:
+        raise RuntimeError('no Gemini key')
+    body = {'contents': [{'parts': [
+        {'inlineData': {'mimeType': 'image/jpeg', 'data': base64.b64encode(Path(reference).read_bytes()).decode()}},
+        {'text': prompt + ' Vertical 4:5 portrait photo.'}]}],
+        'generationConfig': {'responseModalities': ['TEXT', 'IMAGE']}}
+    request = Request('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent',
+                      data=json.dumps(body).encode(), method='POST',
+                      headers={'x-goog-api-key': key, 'Content-Type': 'application/json'})
+    try:
+        with urlopen(request, timeout=180) as response:
+            reply = json.load(response)
+    except HTTPError as error:
+        raise RuntimeError(f'HTTP {error.code}: {error.read(300).decode("utf-8", "replace")}') from None
+    for part in ((reply.get('candidates') or [{}])[0].get('content') or {}).get('parts') or []:
+        if part.get('inlineData', {}).get('data'):
+            return base64.b64decode(part['inlineData']['data'])
+    raise RuntimeError('Gemini returned no image')
+
+
 ENGINES = [
     ('cloudflare flux-2-dev', lambda *a: _cloudflare('@cf/black-forest-labs/flux-2-dev', *a), (11, 29)),
     ('cloudflare flux-2-klein', lambda *a: _cloudflare('@cf/black-forest-labs/flux-2-klein-9b', *a), (11, 29)),
+    ('gemini image', _gemini, (11,)),
     ('hf kontext', _kontext, (11,)),
 ]
 
