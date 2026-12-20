@@ -46,6 +46,12 @@ src = src.replace('    pipeline.to(device=device)\n',
                   '    offload.profile(pipeline, profile_type.LowRAM_LowVRAM, budgets={"*": 9000})\n', 1)
 src = src.replace('    pipeline.to(device=device)\n', '\n')
 open(f'{W}/code/infer_flash.py', 'w').write(src)
+# The 11 GB text encoder file was read wholly into RAM next to the model being filled: map it from disk instead.
+enc = open(f'{W}/code/src/wan_text_encoder.py').read()
+enc = enc.replace('torch.load(pretrained_model_path, map_location="cpu")',
+                  'torch.load(pretrained_model_path, map_location="cpu", mmap=True, weights_only=False)')
+open(f'{W}/code/src/wan_text_encoder.py', 'w').write(enc)
+print('mmap patch', 'mmap=True' in enc, flush=True)
 sh('free -g; nvidia-smi --query-gpu=name,memory.total --format=csv')
 times['install'] = round(time.time() - t0)
 from huggingface_hub import snapshot_download
