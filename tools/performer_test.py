@@ -36,7 +36,7 @@ sh(f'git clone -q https://github.com/antgroup/echomimic_v3.git {W}/code')
 req = open(f'{W}/code/requirements.txt').read().splitlines()
 keep = [l for l in req if l.strip() and not l.startswith(('torch', 'tensorflow', 'retina-face', '#'))]
 open(f'{W}/req.txt', 'w').write('\n'.join(keep))
-sh(f'pip install -q -r {W}/req.txt pyloudnorm huggingface_hub')
+sh(f'pip install -q -r {W}/req.txt pyloudnorm huggingface_hub "transformers==4.51.3"')  # 5.x leaves wav2vec hidden_states empty
 # Low memory (owner's free T4 has 15 GB GPU and ~30 GB RAM): the script puts the whole pipeline (with an 11 GB text
 # encoder) on the GPU at once and gets killed. Swap that for mmgp's offload profile, as the repo's own 12 GB app does,
 # and free the loaded state dict right away.
