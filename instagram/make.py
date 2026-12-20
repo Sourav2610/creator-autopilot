@@ -14,7 +14,7 @@ import sys
 import re
 import time
 from urllib.parse import quote
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import numpy as np
 
@@ -360,6 +360,8 @@ def public_domain_poet(name):
 def pick_mode(job_id=''):
     """Copyright-free only: a public-domain classic or an original in the reference style, alternating."""
     mode = SHAYARI.get('source', 'classic_and_original')
+    if mode == 'reference_reel':  # reels come from the reference recitations; text fallback: reference posts
+        return 'credited_reference'
     if mode in ('classic_public_domain', 'original', 'famous', 'credited_reference'):
         return mode
     # 'classic_and_original' (and the retired 'credited_reference', which copied living poets): alternate daily.
@@ -509,7 +511,157 @@ def banked_poem(job):
         return None
 
 
+def reference_reels():
+    """Video reels of the owner's readable reference profiles: dicts with profile, url, caption, permalink."""
+    names = list(SHAYARI.get('reference_profiles') or [])
+    try:
+        for item in worker_api.memory_get('references') or []:
+            match = re.search(r'instagram\.com/([A-Za-z0-9_.]+)/?(?:$|\?)', item.get('url', ''))
+            if match and match.group(1) not in ('reel', 'reels', 'p', 'stories') and match.group(1) not in names:
+                names.append(match.group(1))
+    except Exception as error:
+        log(f'references unavailable: {error}')
+    worker_api.load_instagram()
+    user, token = os.environ.get('IG_USER_ID'), os.environ.get('IG_ACCESS_TOKEN')
+    if not (names and user and token):
+        return []
+    day = int(time.strftime('%j'))
+    names = names[day % len(names):] + names[:day % len(names)]  # a different profile first each day
+    found = []
+    for name in names:
+        fields = f'business_discovery.username({name}){{media.limit(25){{media_type,media_url,caption,permalink}}}}'
+        try:
+            with urlopen(f'https://graph.facebook.com/v21.0/{user}?fields={quote(fields)}&access_token={token}',
+                         timeout=30) as response:
+                media_list = json.load(response)['business_discovery']['media']['data']
+        except Exception:
+            continue  # unreadable profiles are skipped without fuss (owner, 2026-12-20)
+        for item in media_list:
+            if item.get('media_type') == 'VIDEO' and item.get('media_url'):
+                found.append({'profile': name, 'url': item['media_url'], 'caption': item.get('caption') or '',
+                              'permalink': item.get('permalink') or item['media_url'][:120]})
+        if len(found) >= 12:
+            break
+    return found
+
+
+def _lines_from_speech(wav, caption):
+    """The words said in `wav`, as on-screen lines with (start, seconds); spelled as in the caption when it has them."""
+    import difflib
+    from core import owner_voice
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        import subprocess
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'faster-whisper'], check=True)
+        from faster_whisper import WhisperModel
+    model = WhisperModel('medium', device='cpu', compute_type='int8')
+    raw = __import__('subprocess').run(['ffmpeg', '-v', 'error', '-i', str(wav), '-ac', '1', '-ar', '16000', '-f',
+                                        'f32le', '-'], capture_output=True, check=True).stdout
+    segments, _ = model.transcribe(np.frombuffer(raw, np.float32).copy(), language='hi', beam_size=5,
+                                   vad_filter=True, word_timestamps=True)
+    words = [w for s in segments for w in (s.words or []) if w.word.strip()]
+    # Lines: break at pauses of 0.45 s or more, and keep each line between 3 and 9 words.
+    lines, current = [], []
+    for n, word in enumerate(words):
+        current.append(word)
+        pause = words[n + 1].start - word.end if n + 1 < len(words) else 9
+        if (pause >= 0.45 and len(current) >= 3) or len(current) >= 9:
+            lines.append(current)
+            current = []
+    if current:
+        if lines and len(current) < 3:
+            lines[-1] += current
+        else:
+            lines.append(current)
+    written = [l.strip() for l in re.split(r'[\n।|]+', caption or '') if media_devanagari(l) and 2 <= len(l.split()) <= 12]
+    result = []
+    for group in lines:
+        heard = ' '.join(w.word.strip() for w in group)
+        best = max(written, key=lambda l: difflib.SequenceMatcher(None, owner_voice._skeleton(l),
+                                                                 owner_voice._skeleton(heard)).ratio(), default='')
+        if best and difflib.SequenceMatcher(None, owner_voice._skeleton(best), owner_voice._skeleton(heard)).ratio() >= 0.55:
+            heard = best  # the poet's own spelling
+        result.append((re.sub(r'[#@]\S+', '', heard).strip(), group[0].start, group[-1].end - group[0].start))
+    return [r for r in result if media_devanagari(r[0])]
+
+
+def reel_from_reference(job):
+    """Owner's way (2026-12-20): a reference reel's own recitation, its voice swapped for his (version C), the
+    music and noise filtered out, the words written on screen with matching living pictures, soft music under it."""
+    import subprocess
+    from core import owner_voice, rvc, sound
+    OUT.mkdir(exist_ok=True)
+    used = set(used_lines())
+    choices = [r for r in ([{'profile': job.get('profile', ''), 'url': job['url'], 'caption': job.get('caption', ''),
+                             'permalink': job['url'][:120]}] if job.get('url') else reference_reels())
+               if f'reel: {r["permalink"]}'[:120] not in used]
+    if not choices:
+        raise Held('reference profiles se koi nayi reel nahi mili')
+    pick = choices[0]
+    log(f'Reference reel from @{pick["profile"]}: {pick["permalink"]}')
+    with urlopen(Request(pick['url'], headers={'User-Agent': 'Mozilla/5.0'}), timeout=120) as response:
+        (OUT / 'src.mp4').write_bytes(response.read())
+    media.run('-i', 'src.mp4', '-vn', '-ac', 2, '-ar', 44100, '-t', 58, 'src.wav', cwd=OUT)
+    owner_voice.setup(log)
+    python = str(owner_voice._python())
+    subprocess.run([python, '-m', 'pip', 'install', '--quiet', 'demucs'], check=True)
+    subprocess.run([python, '-m', 'demucs', '--two-stems=vocals', '-n', 'htdemucs_ft', '-o', str(OUT / 'sep'),
+                    str(OUT / 'src.wav')], check=True)
+    source = OUT / 'poem_vocals.wav'  # only the voice: music, crowd and hiss filtered out
+    media.run('-i', OUT / 'sep' / 'htdemucs_ft' / 'src' / 'vocals.wav', '-ac', 1, '-ar', 24000,
+              '-af', 'highpass=f=80,afftdn=nf=-30,agate=threshold=0.02:ratio=3', source)
+    said = _lines_from_speech(source, pick['caption'])
+    if len(said) < 2:
+        raise Held('reference reel mein shayari ke shabd saaf nahi sune gaye')
+    own = rvc.convert(source, OUT / 'rvc.wav', OUT, log=log)
+    if not own:
+        raise Held('aapki awaaz ka model (version C) nahi mila')
+    first, last = said[0][1], said[-1][1] + said[-1][2]
+    lead = 1.0  # a moment of paper before the first word
+    media.run('-ss', f'{max(0.0, first - 0.15):.2f}', '-to', f'{last + 0.4:.2f}', '-i', Path(own).resolve(),
+              '-ac', 1, '-ar', media.RATE, '-c:a', 'pcm_s16le', 'voice_c.wav', cwd=OUT)
+    voice = media.read_wav(OUT / 'voice_c.wav')
+    try:
+        voice = owner_voice.polish(voice, OUT)
+    except Exception as error:
+        log(f'voice polish skipped: {str(error)[:120]}')
+    voice = np.concatenate([np.zeros(int(media.RATE * lead), np.float32), voice,
+                            np.zeros(int(media.RATE * 1.8), np.float32)])
+    shift = lead - max(0.0, first - 0.15)
+    lines = [text for text, _, _ in said]
+    timings = [(start + shift, seconds) for _, start, seconds in said]
+    total = len(voice) / media.RATE
+    mood = next((m for m, words in {'romantic': ['इश्क', 'मोहब्बत', 'प्यार', 'चाहत'], 'spiritual': ['रब', 'ख़ुदा', 'भगवान', 'महादेव']}.items()
+                 if any(w in ' '.join(lines) for w in words)), 'sad')
+    music = sound.duck(pad(total, mood), voice, depth=0.65)[:len(voice)]
+    music = np.pad(music, (0, len(voice) - len(music)))
+    media.write_wav(voice * 0.95 + music, OUT / 'mix.wav')
+    from core import doodle
+    doodle.render(lines, timings, total, OUT / 'mix.wav', OUT / 'reel.mp4', OUT / 'doodle', mood=mood,
+                  handle='@' + SETTINGS['instagram']['handle'], seed=int(time.strftime('%j')), log=log)
+    remember_used(f'reel: {pick["permalink"]}')
+    try:
+        extra = ai.ask('Write for an Instagram shayari reel with these lines:\n' + '\n'.join(lines)
+                       + '\nReturn JSON {"title": two or three Hinglish words, "caption": one short Hinglish line, '
+                         '"hashtags": 12 to 16 hashtags}', 'You run a Hindi shayari Instagram page.', json_mode=True)
+    except Exception as error:
+        log(f'caption AI unavailable: {str(error)[:80]}')
+        extra = {}
+    poem = {'title': extra.get('title') or ' '.join(lines[0].split()[:3]), 'caption': extra.get('caption', ''),
+            'hashtags': extra.get('hashtags') or ['shayari', 'hindishayari', 'urdupoetry', 'sadshayari', 'poetry',
+                                                  'shayarilover', 'ishq', 'yaadein', 'reels', 'explore'],
+            'poet': f'@{pick["profile"]}' if pick.get('profile') else '', 'mood': mood}
+    return _finish(poem, lines, total, True, False, False, job)
+
+
 def reel(job):
+    if (job.get('look_style') or SHAYARI.get('look')) == 'doodle' and SHAYARI.get('source') == 'reference_reel' \
+            and not job.get('lines'):
+        try:
+            return reel_from_reference(job)
+        except Exception as error:
+            log(f'reference reel failed, using a reference shayari instead: {str(error)[:200]}')
     topic = job.get('topic') or 'adhoori mohabbat'
     if job.get('lines'):  # given lines (tests, or a poem the owner sent): no writing step, no AI quota needed
         poem = {'title': job.get('title') or topic, 'lines': job['lines'], 'poet': job.get('poet', ''),
@@ -532,7 +684,7 @@ def reel(job):
         lines = [line.strip() for line in re.split(r'[\n।|]+', lines) if line.strip()]
     lines = [str(line).strip() for line in lines if str(line).strip()]
     poem['lines'] = lines
-    if SHAYARI.get('source') == 'credited_reference' and int(poem.get('from') or 0) > 0:
+    if pick_mode(job.get('id', '')) == 'credited_reference' and int(poem.get('from') or 0) > 0:
         owners = list(REFERENCE_OWNER.values())
         profile = owners[int(poem['from']) - 1] if int(poem['from']) <= len(owners) else ''
         poem['poet'] = ' '.join(filter(None, [poem.get('poet', ''), f'(@{profile})' if profile else ''])) or poem.get('poet', '')

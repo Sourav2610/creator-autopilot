@@ -135,7 +135,7 @@
       "ride"
     ],
     "shayari": {
-      "source": "credited_reference",
+      "source": "reference_reel",
       "reference_profiles": [],
       "repeat_first_line": true,
       "speed": 0.82,
