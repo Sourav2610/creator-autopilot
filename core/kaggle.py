@@ -60,7 +60,9 @@ def run(name, files, script, folder, log=print, wait=2700, gpu=True, keep_datase
     while time.time() - started < wait:
         time.sleep(45)
         reply = _kaggle('kernels', 'status', kernel, check=False).lower()
-        match = __import__('re').search(r'status\W+(\w+)', reply)
+        # Kaggle answers e.g. 'has status "KernelWorkerStatus.COMPLETE"' (older CLIs: 'has status "complete"').
+        match = (__import__('re').search(r'kernelworkerstatus\.(\w+)', reply)
+                 or __import__('re').search(r'status\W+(\w+)', reply))
         if not match:
             log(f'Kaggle status unreadable: {reply.strip()[-200:]}')
             continue
@@ -72,9 +74,21 @@ def run(name, files, script, folder, log=print, wait=2700, gpu=True, keep_datase
         log(f'Kaggle job {name} done in {(time.time() - started) / 60:.0f} min')
         return out
     logs = sorted(out.glob('*.log'))
-    log(f'Kaggle job {name} failed ({status.strip()[-120:]}): '
-        f'{logs[0].read_text(errors="ignore")[-800:] if logs else "no log"}')
+    log(f'Kaggle job {name} failed ({status.strip()[-120:]}): {_errors(logs[0]) if logs else "no log"}')
     return None
+
+
+def _errors(path):
+    """The lines of a Kaggle log that explain a failure (its tail is only notebook-conversion noise)."""
+    import json
+    try:
+        lines = [entry.get('data', '') for entry in json.loads(path.read_text(errors='ignore'))]
+    except Exception:
+        lines = path.read_text(errors='ignore').splitlines()
+    text = ''.join(lines).splitlines()
+    keep = [line for line in text if any(w in line for w in ('Error', 'Traceback', 'error:', 'Killed', 'No such'))
+            and 'SyntaxWarning' not in line]
+    return ' | '.join((keep or text)[-12:])[-1500:]
 
 
 def output(name, folder):
