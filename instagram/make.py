@@ -356,12 +356,15 @@ def reel(job):
     OUT.mkdir(exist_ok=True)
     background = OUT / 'bg.jpg'
     # The owner appears as his own illustrated avatar inside the poem's scene, never as a plain snapshot.
-    from core import avatar
-    try:
-        owner_face = avatar.scene(poem['visual'], poem.get('mood', 'sad'), background, OUT, log=log)
-    except Exception as error:
-        log(f'avatar scene failed: {str(error)[:160]}')
-        owner_face = False
+    from core import avatar, lipsync
+    stage = SHAYARI.get('look') == 'stage' and lipsync.MASTER.exists() and not job.get('scene_look')
+    owner_face = stage
+    if not stage:
+        try:
+            owner_face = avatar.scene(poem['visual'], poem.get('mood', 'sad'), background, OUT, log=log)
+        except Exception as error:
+            log(f'avatar scene failed: {str(error)[:160]}')
+            owner_face = False
     if not owner_face:
         media.image(poem['visual'] + ' Show the place only: no people, no person, no face.', background, vertical=True,
                     style='cinematic, moody, soft bokeh, rain or dusk light, film grain, dark tones')
@@ -405,8 +408,17 @@ def reel(job):
     filters = ['scale=1350:2400:force_original_aspect_ratio=increase,crop=1350:2400',
                # Gentle moves only (push in, dolly in, crane up), so the owner's face stays in the frame.
                media.camera(round(total * media.FPS), '1080x1920', int(time.strftime('%j')), moves=[0, 5, 6])]
-    moving = None
-    if owner_face:  # first choice: a real moving clip of his avatar (free HF GPU, a few a day)
+    moving, synced_note = None, ''
+    if stage:  # the fixed stage avatar speaks the poem (lip-synced); every reel looks the same, only the poem changes
+        try:
+            moving, synced, speaking = lipsync.stage_video(voice, OUT / 'bg.mp4', OUT, log=log)
+            synced_note = f'Lip-sync: {synced}/{speaking} hisse'
+            log(synced_note)
+        except Exception as error:
+            log(f'stage video failed: {str(error)[:160]}')
+            source = ['-loop', 1, '-i', lipsync.MASTER.resolve()]
+            filters = ['crop=iw:ih*0.95:0:0,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920']
+    elif owner_face:  # first choice: a real moving clip of his avatar (free HF GPU, a few a day)
         try:
             from core import animate
             raw = animate.clip(background, poem.get('action') or 'slowly looks up and breathes', OUT / 'raw.mp4', log=log)
@@ -421,13 +433,19 @@ def reel(job):
             log(f'living background failed, still picture used: {str(error)[:160]}')
     if moving:
         source, filters = ['-i', Path(moving).resolve()], []
+    if stage:  # sharp upscale of the stage, and a soft dark band under the poem so the words read clearly
+        frames = round((total + 0.5) * 25)  # a very slow push-in (100% to 106%), like a camera operator at a show
+        filters += ['scale=1080:1920:flags=lanczos',
+                    f"zoompan=z='1+0.06*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/3-(ih/zoom/3)':d=1:s=1080x1920:fps=25",
+                    'drawbox=x=0:y=ih*0.60:w=iw:h=ih*0.40:color=black@0.42:t=fill']
     filters += ['eq=contrast=1.06:saturation=0.9:brightness=-0.05', 'vignette=PI/4.2']
     rows = len(lines)
     # One size for every line, the largest at which the longest line still fits inside the frame.
     size = min(media.fit_text(line, OUT / font, 1080 * 0.84, 66, 30, max_lines=1)[1] for line in lines)
     for row, (line, (start, seconds)) in enumerate(zip(lines, timings)):
         words = line.split()
-        y = f'h*{0.56 + row * (0.28 / max(1, rows - 1)):.3f}'  # lower half: the avatar's face stays clear
+        top, span = (0.64, 0.22) if stage else (0.56, 0.28)
+        y = f'h*{top + row * (span / max(1, rows - 1)):.3f}'  # lower part: the avatar's face stays clear
         # Each word fades in at its turn; earlier words stay; the line dims once the next begins.
         built = ''
         end = timings[row + 1][0] if row + 1 < rows else total
@@ -447,7 +465,7 @@ def reel(job):
     (OUT / 'handle.txt').write_text('@' + SETTINGS['instagram']['handle'], encoding='utf-8')
     latin = media._local(OUT, media.FONT_LATIN)
     filters.append(f'drawtext=fontfile={latin}:textfile=handle.txt:expansion=none:fontcolor=white@0.7:fontsize=34:'
-                   'x=(w-tw)/2:y=h*0.9')
+                   f'x=(w-tw)/2:y=h*{0.925 if stage else 0.9}')
     filters.append('fade=in:0:20')
     media.run(*source, '-i', 'mix.wav', '-vf', ','.join(filters),
               '-t', f'{total:.2f}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', 23, '-pix_fmt', 'yuv420p',
@@ -465,7 +483,8 @@ def reel(job):
             'lines': lines, 'owner_voice': owner_voice_used, 'owner_face': owner_face}
     lock = '' if owner_voice_used else ('🔒 TEST ONLY: ye aawaz aapki nahi hai, isliye ye reel kabhi post nahi hogi.\n\n')
     try:
-        telegram.video(OUT / 'reel.mp4', f'{lock}🎙️ Shayari reel preview: {poem["title"]}\n\n' + '\n'.join(lines))
+        telegram.video(OUT / 'reel.mp4', f'{lock}🎙️ Shayari reel preview: {poem["title"]}\n{synced_note}\n\n'
+                       + '\n'.join(lines))
     except Exception as error:
         log(f'Telegram preview failed: {error}')
     return meta
