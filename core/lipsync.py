@@ -17,6 +17,18 @@ MASTER = Path(__file__).resolve().parent.parent / 'assets' / 'stage_master.jpg'
 # A few seconds of the same stage, alive (breathing, gestures, shawl moving), made once from MASTER with Wan 2.2;
 # played forward and back as long as the poem needs, so the body never freezes like a dummy.
 BASE = MASTER.with_name('stage_base.mp4')
+# The wardrobe: the same stage and the same man in different clothes, poses and shots (look_NN.jpg, made by the
+# owner with Gemini), each with its calm moving clip look_NN.mp4. Reels rotate through the looks that have a clip.
+LOOKS = MASTER.parent / 'looks'
+
+
+def look(day):
+    """(picture, moving clip) for reel number `day`: a different outfit every day, the original stage look last."""
+    ready = sorted(p for p in LOOKS.glob('look_*.jpg') if p.with_suffix('.mp4').exists())
+    if not ready:
+        return MASTER, BASE
+    chosen = ready[int(day) % len(ready)]
+    return chosen, chosen.with_suffix('.mp4')
 SIZE = (720, 1280)
 LIMIT = 7.6  # seconds per piece; the Space trims audio at 8 s
 
@@ -60,7 +72,7 @@ def _sync(clients, video, audio, out, log):
     return False
 
 
-def stage_video(voice, output, folder, log=print, master=MASTER):
+def stage_video(voice, output, folder, log=print, master=MASTER, base=BASE):
     """Path of a SIZE video exactly as long as `voice` (array at media.RATE) with the avatar speaking it.
 
     Returns (path, synced_pieces, speaking_pieces)."""
@@ -69,8 +81,8 @@ def stage_video(voice, output, folder, log=print, master=MASTER):
     rate = media.RATE
     still = folder / 'still.mp4'
     total = len(voice) / rate
-    if Path(BASE).exists():
-        media.run('-i', Path(BASE).resolve(), '-filter_complex',
+    if Path(base).exists():
+        media.run('-i', Path(base).resolve(), '-filter_complex',
                   f'[0]fps=25,scale={SIZE[0]}:{SIZE[1]}:force_original_aspect_ratio=increase:flags=lanczos,'
                   f'crop={SIZE[0]}:{SIZE[1]},split[f][r];[r]reverse[b];[f][b]concat=n=2:v=1,'
                   f'loop=-1:size=2000,trim=duration={total + 1:.2f},setpts=PTS-STARTPTS',

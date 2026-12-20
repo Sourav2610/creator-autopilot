@@ -409,7 +409,9 @@ def reel(job):
     total = len(voice) / media.RATE
     # Soft music that dips under every spoken line and rises again in the pauses (voice ducking).
     from core import sound
-    mix = voice * 0.95 + sound.duck(pad(total, poem.get('mood', 'sad')), voice, depth=0.65)[:len(voice)]
+    music = sound.duck(pad(total, poem.get('mood', 'sad')), voice, depth=0.65)[:len(voice)]
+    music = np.pad(music, (0, len(voice) - len(music)))  # the pad can come out one sample short
+    mix = voice * 0.95 + music
     media.write_wav(mix, OUT / 'mix.wav')
 
     font = media._local(OUT, media.FONT)
@@ -421,7 +423,10 @@ def reel(job):
     moving, synced_note = None, ''
     if stage:  # the fixed stage avatar speaks the poem (lip-synced); every reel looks the same, only the poem changes
         try:
-            moving, synced, speaking = lipsync.stage_video(voice, OUT / 'bg.mp4', OUT, log=log)
+            picture, base = lipsync.look(job.get('look') or time.strftime('%j'))
+            log(f'Stage look: {picture.name}')
+            moving, synced, speaking = lipsync.stage_video(voice, OUT / 'bg.mp4', OUT, log=log, master=picture,
+                                                           base=base)
             synced_note = f'Lip-sync: {synced}/{speaking} hisse'
             log(synced_note)
         except Exception as error:

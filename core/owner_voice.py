@@ -75,9 +75,7 @@ def reference(folder, log=print, seconds=10.0, name='reference.wav'):
             log(f'voice note {n} unreadable: {str(error)[:100]}')
     if not clips:
         return None
-    # The newest long note wins (send a fresh note reciting shayari slowly and it becomes the voice), else the longest.
-    long_enough = [clip for clip in clips if clip[0] >= 12]
-    length, best = long_enough[-1] if long_enough else max(clips)
+    length, best = max(clips)  # the longest note gives the steadiest likeness (a 19 s note sounded less like him)
     ref = folder / name
     seconds = min(seconds, length)
     start = best_window(best, seconds)
@@ -187,12 +185,19 @@ def _skeleton(text):
 def heard(audio, folder):
     """What Whisper hears in one line of audio (Hindi)."""
     if not _WHISPER:
-        subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'faster-whisper'], check=True)
-        from faster_whisper import WhisperModel
+        try:
+            from faster_whisper import WhisperModel
+        except ImportError:
+            subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'faster-whisper'], check=True)
+            from faster_whisper import WhisperModel
         _WHISPER.append(WhisperModel('small', device='cpu', compute_type='int8'))
+    # Whisper wants 16 kHz float samples; passing the array avoids its own file decoder (PyAV version clashes).
     path = Path(folder) / 'heard.wav'
     media.write_wav(audio, path)
-    segments, _ = _WHISPER[0].transcribe(str(path), language='hi', beam_size=5, vad_filter=False)
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'],
+                         capture_output=True, check=True).stdout
+    samples = np.frombuffer(raw, np.float32).copy()
+    segments, _ = _WHISPER[0].transcribe(samples, language='hi', beam_size=5, vad_filter=False)
     return ' '.join(segment.text for segment in segments)
 
 
