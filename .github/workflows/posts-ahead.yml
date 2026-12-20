@@ -10,6 +10,7 @@ on:
 permissions:
   models: read
   contents: write
+  actions: write  # to make a day's post job again once its picture exists
 concurrency:
   group: posts-ahead
   cancel-in-progress: false
@@ -48,3 +49,9 @@ jobs:
               commit -m "Feed photos made ahead"
             git pull --rebase -q origin main && git push -q origin HEAD:main
           fi
+      - name: Make post jobs again that are older than their new picture
+        env:
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m core.post_bank remake
