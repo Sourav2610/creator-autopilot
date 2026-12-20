@@ -26,7 +26,10 @@ sh('pip install -q uv')
 sh('uv python install 3.10 && uv venv -p 3.10 /kaggle/tmp/ls')
 py = '/kaggle/tmp/ls/bin/python'
 sh('git clone -q https://github.com/bytedance/LatentSync /kaggle/tmp/code && cd /kaggle/tmp/code && git checkout -q COMMIT')
-sh(f'cd /kaggle/tmp/code && uv pip install -q --python {py} -r requirements.txt huggingface_hub[cli]')
+# The web demo is not needed; mediapipe 0.10.11 has no Linux wheel on PyPI any more, 0.10.15 is the nearest.
+sh('cd /kaggle/tmp/code && sed -i -e "/^gradio/d" -e "s/^mediapipe==0.10.11/mediapipe==0.10.15/" requirements.txt')
+sh(f'cd /kaggle/tmp/code && uv pip install -q --python {py} --index-strategy unsafe-best-match '
+   '-r requirements.txt "huggingface_hub[cli]==0.30.2"')  # torch index + PyPI, best version from either
 sh(f'cd /kaggle/tmp/code && {py} -c "from huggingface_hub import hf_hub_download as d; '
    '[d(\'ByteDance/LatentSync-1.5\', f, local_dir=\'checkpoints\') for f in (\'latentsync_unet.pt\', \'whisper/tiny.pt\')]"')
 sh(f'cd /kaggle/tmp/code && {py} -m scripts.inference --unet_config_path configs/unet/stage2.yaml '
