@@ -146,8 +146,10 @@ def speak_lines(lines, folder, pace=0.4, emotion=0.5, speed=0.85, mode='convert'
                 media.write_wav(media.speak(line, speed=speed), source)
                 sources.append(str(source))
             return _run({'mode': 'convert', 'ref': str(ref), 'sources': sources}, folder, len(lines), log)
-        return _run({'mode': 'clone', 'ref': str(ref), 'lines': list(lines), 'pace': pace, 'emotion': emotion},
-                    folder, len(lines), log)
+        request = {'mode': 'clone', 'ref': str(ref), 'pace': pace, 'emotion': emotion}
+        audio = _run({**request, 'lines': list(lines)}, folder, len(lines), log)
+        return _verified(audio, list(lines), lambda redo: _run({**request, 'lines': redo}, folder, len(redo), log),
+                         folder, log)
     except Exception as error:
         log(f'Owner voice ({mode}) failed: {str(error)[:300]}')
         return None
@@ -169,3 +171,58 @@ def polish(audio, folder):
     with wave.open(str(done)) as handle:
         out = np.frombuffer(handle.readframes(handle.getnframes()), np.int16).astype(np.float32) / 32768
     return out[:len(audio)] if len(out) >= len(audio) else np.pad(out, (0, len(audio) - len(out)))
+
+
+_WHISPER = []
+_MARKS = set('\u093c\u093e\u093f\u0940\u0941\u0942\u0943\u0944\u0945\u0946\u0947\u0948\u0949\u094a\u094b\u094c'
+             '\u094d\u0901\u0902\u0903')
+
+
+def _skeleton(text):
+    """Consonants and vowel letters only: spelling, matras and punctuation differences between what was meant and
+    what Whisper wrote down do not count, wrong or invented words do."""
+    return ''.join(ch for ch in text if '\u0900' <= ch <= '\u097f' and ch not in _MARKS)
+
+
+def heard(audio, folder):
+    """What Whisper hears in one line of audio (Hindi)."""
+    if not _WHISPER:
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'faster-whisper'], check=True)
+        from faster_whisper import WhisperModel
+        _WHISPER.append(WhisperModel('small', device='cpu', compute_type='int8'))
+    path = Path(folder) / 'heard.wav'
+    media.write_wav(audio, path)
+    segments, _ = _WHISPER[0].transcribe(str(path), language='hi', beam_size=5, vad_filter=False)
+    return ' '.join(segment.text for segment in segments)
+
+
+def score(audio, line, folder):
+    import difflib
+    said, meant = _skeleton(heard(audio, folder)), _skeleton(line)
+    value = difflib.SequenceMatcher(None, said, meant).ratio()
+    if meant and len(said) > 1.3 * len(meant):  # extra invented words before or after the real line
+        value *= len(meant) / len(said)
+    return value
+
+
+def _verified(audio, lines, redo, folder, log, tries=2, good=0.6):
+    """Every line checked by ear: a line the model garbled (invented words, skipped half) is made again, the best
+    take kept. Never blocks: if checking itself fails, the takes are returned as they are."""
+    try:
+        scores = [score(a, line, folder) for a, line in zip(audio, lines)]
+        for attempt in range(tries):
+            bad = [n for n, value in enumerate(scores) if value < good]
+            log(f'Voice check: line scores {" ".join(f"{v:.2f}" for v in scores)}'
+                + (f'; redoing lines {[n + 1 for n in bad]}' if bad else ''))
+            if not bad:
+                break
+            again = redo([lines[n] for n in bad])
+            for n, take in zip(bad, again or []):
+                value = score(take, lines[n], folder)
+                if value > scores[n]:
+                    audio[n], scores[n] = take, value
+        else:
+            log(f'Voice check after retries: {" ".join(f"{v:.2f}" for v in scores)}')
+    except Exception as error:
+        log(f'voice check skipped: {str(error)[:160]}')
+    return audio

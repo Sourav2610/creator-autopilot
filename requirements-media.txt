@@ -6,3 +6,4 @@ pillow
 opencv-python-headless
 edge-tts==7.4.2
 gradio_client
+faster-whisper

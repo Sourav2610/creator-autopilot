@@ -455,7 +455,8 @@ def reel(job):
     for row, (line, (start, seconds)) in enumerate(zip(lines, timings)):
         words = line.split()
         top, span = (0.64, 0.22) if stage else (0.56, 0.28)
-        y = f'h*{top + row * (span / max(1, rows - 1)):.3f}'  # lower part: the avatar's face stays clear
+        # Stage: one line at a time, in one place, only while it is being said. Otherwise lines stack up.
+        y = 'h*0.70' if stage else f'h*{top + row * (span / max(1, rows - 1)):.3f}'
         # Each word fades in at its turn; earlier words stay; the line dims once the next begins.
         built = ''
         end = timings[row + 1][0] if row + 1 < rows else total
@@ -468,6 +469,8 @@ def reel(job):
             color = '0xFFD23F' if index == len(words) - 1 else 'white'
             filters.append(f"drawtext=fontfile={font}:textfile={name}:expansion=none:fontcolor={color}:fontsize={size}:"
                            f"x=(w-tw)/2:y={y}:borderw=3:bordercolor=black@0.7:enable='between(t,{at:.2f},{until:.2f})'")
+        if stage:
+            continue
         # After the line is complete it stays on screen in a softer colour.
         (OUT / f'l{row}.txt').write_text(line, encoding='utf-8')
         filters.append(f"drawtext=fontfile={font}:textfile=l{row}.txt:expansion=none:fontcolor=white@0.8:fontsize={size}:"
