@@ -111,6 +111,14 @@ WanFunInpaintAudioPipeline._get_t5_prompt_embeds = _saved_embeds
 
 def main():"""
 src = open(f'{W}/code/infer_flash.py').read().replace('\ndef main():', STUB, 1)
+# T4: memory-efficient attention has no bfloat16 kernel there, so PyTorch fell back to the plain one (126 GB). Half it.
+wt = open(f'{W}/code/src/wan_transformer3d_audio_2512.py').read()
+wt = wt.replace("out = torch.nn.functional.scaled_dot_product_attention(\n            q, k, v, attn_mask",
+                "_dt = q.dtype\n        out = torch.nn.functional.scaled_dot_product_attention(\n            q.half(), k.half(), v.half(), attn_mask")
+wt = wt.replace("is_causal=causal, dropout_p=dropout_p)\n\n        out = out.transpose(1, 2).contiguous()",
+                "is_causal=causal, dropout_p=dropout_p).to(_dt)\n\n        out = out.transpose(1, 2).contiguous()")
+open(f'{W}/code/src/wan_transformer3d_audio_2512.py', 'w').write(wt)
+print('half attention patch', 'q.half()' in wt, flush=True)
 open(f'{W}/code/infer_flash.py', 'w').write(src)
 for dtype in ('float16', 'bfloat16'):
     t = time.time()
@@ -118,7 +126,7 @@ for dtype in ('float16', 'bfloat16'):
               f'--prompt "{PROMPT}" '
               f'--num_inference_steps 8 --config_path config/config.yaml --model_name {base} '
               f'--transformer_path {trans[0]} --save_path /kaggle/working/out_{dtype} --wav2vec_model_dir {wav2vec} '
-              f'--sampler_name Flow_Unipc --video_length 161 --guidance_scale 6.0 --audio_guidance_scale 3.0 '
+              f'--sampler_name Flow_Unipc --video_length 81 --guidance_scale 6.0 --audio_guidance_scale 3.0 '
               f'--num_skip_start_steps 5 --weight_dtype {dtype} --sample_size 768 432 --fps 25 --shift 5.0')
     times['render_' + dtype] = round(time.time() - t)
     made = glob.glob(f'/kaggle/working/out_{dtype}/*.mp4')
