@@ -303,7 +303,7 @@ def pad(seconds, mood):
              'hopeful': [261.63, 329.63, 392.0], 'spiritual': [146.83, 220.0, 293.66]}.get(mood, [220.0, 261.63, 329.63])
     chord = sum(np.sin(2 * np.pi * f * t) * (0.5 + 0.5 * np.sin(2 * np.pi * t / (7 + i))) for i, f in enumerate(roots))
     swell = np.minimum(1, t / 2.5) * np.minimum(1, (seconds - t) / 2.5)
-    return (0.035 * chord * swell).astype(np.float32)
+    return (0.06 * chord * swell).astype(np.float32)  # louder in the pauses; ducked under the voice
 
 
 def owner_background(target, seed=''):
@@ -385,13 +385,15 @@ def reel(job):
         cursor += seconds + len(pause) / media.RATE
     voice = np.concatenate(speech + [np.zeros(int(media.RATE * 1.5), np.float32)])
     total = len(voice) / media.RATE
-    mix = voice * 0.95 + pad(total, poem.get('mood', 'sad'))[:len(voice)]
+    # Soft music that dips under every spoken line and rises again in the pauses (voice ducking).
+    from core import sound
+    mix = voice * 0.95 + sound.duck(pad(total, poem.get('mood', 'sad')), voice, depth=0.65)[:len(voice)]
     media.write_wav(mix, OUT / 'mix.wav')
 
     font = media._local(OUT, media.FONT)
     filters = ['scale=1350:2400:force_original_aspect_ratio=increase,crop=1350:2400',
-               f"zoompan=z='1+0.1*on/{round(total * media.FPS)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-               f":d={round(total * media.FPS)}:s=1080x1920:fps={media.FPS}",
+               # Gentle moves only (push in, dolly in, crane up), so the owner's face stays in the frame.
+               media.camera(round(total * media.FPS), '1080x1920', int(time.strftime('%j')), moves=[0, 5, 6]),
                'eq=contrast=1.08:saturation=0.75:brightness=-0.08', 'vignette=PI/3.8', 'noise=alls=4:allf=t']
     rows = len(lines)
     # One size for every line, the largest at which the longest line still fits inside the frame.

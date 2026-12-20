@@ -262,7 +262,19 @@ MOTIONS = [
     ("1.14", "(iw-iw/zoom)*on/{n}", "ih/2-(ih/zoom/2)"),                  # pan left to right
     ("1.14", "iw/2-(iw/zoom/2)", "(ih-ih/zoom)*(1-on/{n})"),              # tilt up
     ("1+0.08*on/{n}", "(iw-iw/zoom)*(1-on/{n})", "(ih-ih/zoom)*0.3"),     # drift
+    # Film camera moves, eased in and out like a real rig (no sudden start or stop):
+    ("1+0.18*(0.5-0.5*cos(PI*on/{n}))", "iw/2-(iw/zoom/2)", "(ih-ih/zoom)*0.42"),                     # dolly in
+    ("1.06+0.1*on/{n}", "iw/2-(iw/zoom/2)", "(ih-ih/zoom)*(0.5+0.5*cos(PI*on/{n}))"),                # crane up
+    ("1.18-0.1*(0.5-0.5*cos(PI*on/{n}))", "iw/2-(iw/zoom/2)", "(ih-ih/zoom)*(0.5-0.5*cos(PI*on/{n}))"),  # crane down reveal
+    ("1.1+0.05*on/{n}", "(iw-iw/zoom)*(0.5-0.5*cos(PI*on/{n}))", "ih/2-(ih/zoom/2)"),                # truck sideways
 ]
+
+
+def camera(frames, size, index, moves=None):
+    """A zoompan filter for one of the camera moves, chosen by index (from `moves`, a list of MOTIONS positions)."""
+    pick = MOTIONS[moves[index % len(moves)]] if moves else MOTIONS[index % len(MOTIONS)]
+    z, x, y = (m.format(n=max(1, frames)) for m in pick)
+    return f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={size}:fps={FPS}"
 
 
 def _local(work, source):
@@ -365,7 +377,6 @@ def clip(work, index, picture, seconds, big, line, vertical=True, brand='', card
     font, font_latin = _local(work, FONT), _local(work, FONT_LATIN)
     w, h = (1080, 1920) if vertical else (1920, 1080)
     frames = max(1, round(seconds * FPS))
-    z, x, y = (m.format(n=frames) for m in MOTIONS[index % len(MOTIONS)])
     accent = ACCENTS[index % len(ACCENTS)]
     safe = w * (0.82 if vertical else 0.86)  # keep every letter inside the frame, with room for the outline and shadow
     big_lines, big_size = fit_text(big, Path(work) / font, safe, round(h / (8.5 if vertical else 7.5)),
@@ -376,7 +387,7 @@ def clip(work, index, picture, seconds, big, line, vertical=True, brand='', card
         'crop=iw:ih*0.94:0:0',  # drop the bottom strip where free generators put a watermark
         f'scale={round(w * 1.25)}:{round(h * 1.25)}:force_original_aspect_ratio=increase',
         f'crop={round(w * 1.25)}:{round(h * 1.25)}',
-        f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={w}x{h}:fps={FPS}",
+        camera(frames, f'{w}x{h}', index),
         'eq=contrast=1.12:saturation=0.82:brightness=-0.04',
         'colorbalance=rs=0.03:bs=0.06:rh=0.04',
         'vignette=PI/4.2',
