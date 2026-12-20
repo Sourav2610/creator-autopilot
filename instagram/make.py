@@ -543,6 +543,33 @@ def revoice(job):
     log(f'Revoiced {last - first:.1f}s: versions {", ".join(l for l, _ in results)}')
 
 
+def avatar_demo(job):
+    """Demo of the reel look without a poem: the owner's avatar, him on a shayari stage, and that scene moving."""
+    from core import animate, avatar, motion
+    OUT.mkdir(exist_ok=True)
+    ref = avatar.reference(OUT, log, fresh=bool(job.get('fresh')))
+    if ref is None:
+        raise RuntimeError('no usable photos of the owner for the avatar')
+    shutil_copy = __import__('shutil').copyfile
+    shutil_copy(ref, OUT / 'avatar_ref.jpg') if Path(ref) != OUT / 'avatar_ref.jpg' else None
+    scene = OUT / 'bg.jpg'
+    avatar.scene(job.get('visual') or 'on a small dark stage with one warm spotlight, holding a microphone, reciting '
+                 'shayari to a quiet audience whose silhouettes fill the dark foreground, soft haze in the light beam',
+                 job.get('mood') or 'romantic', scene, OUT, log=log)
+    telegram.photo(scene, 'Demo: stage par aapka avatar (AI). Ab ise chalta hua banaya ja raha hai.')
+    raw = animate.clip(scene, job.get('action') or 'speaks softly into the microphone, pauses, then raises one hand '
+                       'gently while saying the last line', OUT / 'raw.mp4', log=log)
+    if raw:
+        animate.cover(raw, 12, OUT / 'demo.mp4')
+        note = 'Demo: AI ne avatar ko chalaya (free HF GPU)'
+    else:
+        motion.living(scene, 12, OUT / 'demo.mp4', mood=job.get('mood') or 'romantic', log=log)
+        note = 'Demo: free GPU nahi mila, isliye 3D gehraai wala hilta scene'
+    telegram.video(OUT / 'demo.mp4', note)
+    (OUT / 'meta.json').write_text(json.dumps({'type': 'avatar_demo', 'moving_clip': bool(raw)}), encoding='utf-8')
+    log(note)
+
+
 def main():
     job = json.loads(os.environ.get('PAYLOAD') or '{}')
     job['id'] = os.environ.get('JOB') or job.get('id') or f'ig-local-{int(time.time())}'
@@ -550,6 +577,8 @@ def main():
         return recite(job)
     if job.get('kind') == 'revoice':
         return revoice(job)
+    if job.get('kind') == 'avatar_demo':
+        return avatar_demo(job)
     try:
         meta = reel(job) if job.get('kind') == 'reel' else photo(job)
         (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
