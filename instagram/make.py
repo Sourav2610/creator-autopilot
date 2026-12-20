@@ -551,6 +551,10 @@ def revoice(job):
     if short is None:
         raise RuntimeError('no voice notes from the owner')
     results = []
+    from core import rvc
+    own = rvc.convert(source, OUT / 'rvc.wav', OUT, log=log)  # his own trained voice model, when it exists
+    if own:
+        results.append(('C', own))
     if job.get('engines', SHAYARI.get('revoice_engines', ['chatterbox'])).count('seedvc'):
         try:  # optional; the owner picked Chatterbox (version B) on 2026-12-20 as sounding most like him
             results.append(('A', seedvc.convert(source, long, OUT / 'seedvc', log=log)))
@@ -602,6 +606,18 @@ def avatar_demo(job):
     log(note)
 
 
+def voice_train(job):
+    """Train the owner's own voice model once from all his voice notes (Kaggle free GPU)."""
+    from core import rvc
+    OUT.mkdir(exist_ok=True)
+    done = rvc.train(OUT, log=log, epochs=int(job.get('epochs') or 300))
+    telegram.message('Aapki awaaz ka apna model ban gaya. Ab har shayari isi se aapki awaaz mein banegi.' if done else
+                  'Awaaz ka model abhi nahi ban paya. Log dekh ke theek kar raha hoon.')
+    (OUT / 'meta.json').write_text(json.dumps({'type': 'voice_train', 'done': done}), encoding='utf-8')
+    if not done:
+        raise RuntimeError('voice model training failed')
+
+
 def main():
     job = json.loads(os.environ.get('PAYLOAD') or '{}')
     job['id'] = os.environ.get('JOB') or job.get('id') or f'ig-local-{int(time.time())}'
@@ -611,6 +627,8 @@ def main():
         return revoice(job)
     if job.get('kind') == 'avatar_demo':
         return avatar_demo(job)
+    if job.get('kind') == 'voice_train':
+        return voice_train(job)
     try:
         meta = reel(job) if job.get('kind') == 'reel' else photo(job)
         (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')

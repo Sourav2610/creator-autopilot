@@ -1,0 +1,81 @@
+"""Run a script on Kaggle's free GPU (30 h a week) with private input files, wait, and fetch its output files.
+
+Needs KAGGLE_USERNAME and KAGGLE_KEY. Every dataset and kernel is private to the owner's Kaggle account.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def ready():
+    return bool(os.environ.get('KAGGLE_USERNAME') and os.environ.get('KAGGLE_KEY'))
+
+
+def _kaggle(*args, check=True):
+    result = subprocess.run([sys.executable, '-m', 'kaggle.cli', *map(str, args)], capture_output=True, text=True)
+    if check and result.returncode:
+        raise RuntimeError(f'kaggle {args[0]} {args[1]}: {(result.stderr or result.stdout)[-300:]}')
+    return result.stdout + result.stderr
+
+
+def run(name, files, script, folder, log=print, wait=2700, gpu=True, keep_dataset=False):
+    """Folder with the kernel's output files after it completes, or None. `files`: paths uploaded as its input."""
+    if not ready():
+        return None
+    user = os.environ['KAGGLE_USERNAME']
+    folder = Path(folder) / f'kaggle-{name}'
+    shutil.rmtree(folder, ignore_errors=True)
+    data, code, out = folder / 'data', folder / 'code', folder / 'out'
+    for path in (data, code, out):
+        path.mkdir(parents=True)
+    subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'kaggle'], check=True)
+    dataset = f'{user}/{name}-input'
+    for file in files:
+        shutil.copyfile(file, data / Path(file).name)
+    (data / 'dataset-metadata.json').write_text(json.dumps(
+        {'id': dataset, 'title': f'{name}-input', 'licenses': [{'name': 'other'}]}))
+    if 'ready' in _kaggle('datasets', 'status', dataset, check=False).lower():
+        _kaggle('datasets', 'version', '-p', data, '-m', time.strftime('%Y-%m-%d %H:%M'))
+    else:
+        _kaggle('datasets', 'create', '-p', data)
+    for _ in range(60):  # the new version must finish processing before the kernel mounts it
+        time.sleep(10)
+        if 'ready' in _kaggle('datasets', 'status', dataset, check=False).lower():
+            break
+    (code / 'run.py').write_text(script, encoding='utf-8')
+    (code / 'kernel-metadata.json').write_text(json.dumps({
+        'id': f'{user}/{name}', 'title': name, 'code_file': 'run.py', 'language': 'python', 'kernel_type': 'script',
+        'is_private': True, 'enable_gpu': gpu, 'enable_internet': True,
+        **({'machine_shape': 'NvidiaTeslaT4'} if gpu else {}), 'dataset_sources': [dataset]}))
+    _kaggle('kernels', 'push', '-p', code)
+    log(f'Kaggle job {name} started')
+    started, status = time.time(), ''
+    while time.time() - started < wait:
+        time.sleep(45)
+        status = _kaggle('kernels', 'status', f'{user}/{name}', check=False).lower()
+        if any(word in status for word in ('complete', 'error', 'cancel')):
+            break
+    _kaggle('kernels', 'output', f'{user}/{name}', '-p', out, check=False)
+    if 'complete' in status:
+        log(f'Kaggle job {name} done in {(time.time() - started) / 60:.0f} min')
+        return out
+    logs = sorted(out.glob('*.log'))
+    log(f'Kaggle job {name} failed ({status.strip()[-120:]}): '
+        f'{logs[0].read_text(errors="ignore")[-800:] if logs else "no log"}')
+    return None
+
+
+def output(name, folder):
+    """Download the latest output files of an earlier kernel run (e.g. a trained model); folder or None."""
+    if not ready():
+        return None
+    subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'kaggle'], check=True)
+    out = Path(folder) / f'kaggle-{name}-output'
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    _kaggle('kernels', 'output', f"{os.environ['KAGGLE_USERNAME']}/{name}", '-p', out, check=False)
+    return out if any(out.iterdir()) else None

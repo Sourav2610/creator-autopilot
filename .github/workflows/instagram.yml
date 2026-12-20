@@ -27,6 +27,12 @@ jobs:
         with:
           path: ~/.voice-venv
           key: voice-venv-chatterbox-0.1.7-v1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.rvc-venv
+            ~/.rvc-code
+          key: rvc-applio-v1
       - name: Install voice and video tools
         run: |
           sudo apt-get update -qq &
