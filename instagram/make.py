@@ -534,6 +534,9 @@ ICON_CHOICES = ('diya (an oil lamp, only when the line means a lamp), chai, moon
                 'handkerchief, rose, clock, book, letter, bird, sun, waves, stars, eye, road, leaf, house, candle, none')
 
 
+SPEAKERS = []  # who says each line Gemini heard last: 'main' or 'friend'
+
+
 def _gemini_lines(wav):
     """Gemini listens to the recitation and writes down every word exactly, line by line with times, plus a
     picture for each line chosen by what the line MEANS (in "रुमाल दिया" दिया means gave, not a lamp)."""
@@ -547,7 +550,9 @@ def _gemini_lines(wav):
            'added, nothing left out, nothing corrected, no English letters. Split it into short lines of 2 to 8 words '
            'at the natural pauses, in order. For each line give its start and end time in seconds from the start of '
            f'the audio, and one picture that fits what the line MEANS, from: {ICON_CHOICES}. '
-           'Return JSON {"lines": [{"text": "...", "start": 0.0, "end": 0.0, "icon": "..."}], '
+           'If a second person (a friend) also speaks, mark who says each line: "main" for the one who speaks most, '
+           '"friend" for the other; keep the friend\'s short words too, as their own lines. '
+           'Return JSON {"lines": [{"text": "...", "start": 0.0, "end": 0.0, "icon": "...", "speaker": "main"}], '
            '"mood": one of sad, romantic, hopeful, spiritual}')
     for model in ('gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'):
         try:
@@ -568,7 +573,8 @@ def _gemini_lines(wav):
                 said.append((r['text'].strip(), start, end - start))
                 last = end
             if len(said) >= 2:
-                log(f'Gemini ({model}) heard {len(said)} lines')
+                SPEAKERS[:] = ['friend' if str(r.get('speaker', '')).lower() == 'friend' else 'main' for r in rows]
+                log(f'Gemini ({model}) heard {len(said)} lines, {SPEAKERS.count("friend")} by a friend')
                 return said, [r.get('icon') for r in rows], answer.get('mood', '')
         except Exception as error:
             log(f'Gemini listening ({model}) failed: {str(error)[:150]}')
@@ -648,6 +654,7 @@ def reel_from_reference(job):
     media.run('-i', OUT / 'sep' / 'htdemucs_ft' / 'src' / 'vocals.wav', '-ac', 1, '-ar', 24000,
               '-af', 'highpass=f=80,afftdn=nf=-30,agate=threshold=0.02:ratio=3', source)
     said, icons, heard_mood = _gemini_lines(source)
+    speakers = list(SPEAKERS)
     if not said:
         said, icons, heard_mood = _lines_from_speech(source, pick['caption']), None, ''
     if len(said) < 2:
@@ -657,9 +664,11 @@ def reel_from_reference(job):
         raise Held('aapki awaaz ka model (version C) nahi mila')
     first, last = said[0][1], said[-1][1] + said[-1][2]
     lead = 1.0  # a moment of paper before the first word
-    media.run('-ss', f'{max(0.0, first - 0.15):.2f}', '-to', f'{last + 0.4:.2f}', '-i', Path(own).resolve(),
+    cut = max(0.0, first - 0.15)
+    media.run('-ss', f'{cut:.2f}', '-to', f'{last + 0.4:.2f}', '-i', Path(own).resolve(),
               '-ac', 1, '-ar', media.RATE, '-c:a', 'pcm_s16le', 'voice_c.wav', cwd=OUT)
     voice = media.read_wav(OUT / 'voice_c.wav')
+    friend_spans = [(s - cut, s - cut + d) for (_, s, d), who in zip(said, speakers) if who == 'friend']
     # The check by ear: Gemini listens to HIS converted voice; if it cannot hear the same words clearly
     # (garbled, lisping, a song the model could not convert), the reel is held, never sent.
     import difflib
@@ -674,6 +683,15 @@ def reel_from_reference(job):
         voice = owner_voice.polish(voice, OUT)
     except Exception as error:
         log(f'voice polish skipped: {str(error)[:120]}')
+    if friend_spans:  # the friend keeps his own voice: only the owner's lines are in the owner's voice
+        media.run('-ss', f'{cut:.2f}', '-to', f'{last + 0.4:.2f}', '-i', source.resolve(), '-ac', 1, '-ar', media.RATE,
+                  '-c:a', 'pcm_s16le', 'voice_friend.wav', cwd=OUT)
+        theirs = media.read_wav(OUT / 'voice_friend.wav')
+        theirs = theirs / max(1e-6, np.abs(theirs).max()) * np.abs(voice).max() * 0.9
+        for a, b in friend_spans:
+            i, j = max(0, int((a - 0.08) * media.RATE)), min(len(voice), len(theirs), int((b + 0.12) * media.RATE))
+            voice[i:j] = theirs[i:j]
+        log(f'Friend keeps his own voice in {len(friend_spans)} lines')
     voice = np.concatenate([np.zeros(int(media.RATE * lead), np.float32), voice,
                             np.zeros(int(media.RATE * 1.8), np.float32)])
     shift = lead - max(0.0, first - 0.15)
@@ -686,7 +704,11 @@ def reel_from_reference(job):
     music = np.pad(music, (0, len(voice) - len(music)))
     media.write_wav(voice * 0.95 + music, OUT / 'mix.wav')
     from core import doodle
+    hop = media.RATE // 25  # loudness per video frame, for the cartoon friends' mouths
+    frames = np.abs(voice[:len(voice) // hop * hop]).reshape(-1, hop).mean(1)
+    loudness = np.clip(frames / max(1e-6, np.percentile(frames, 95)), 0, 1)
     doodle.render(lines, timings, total, OUT / 'mix.wav', OUT / 'reel.mp4', OUT / 'doodle', mood=mood, icons=icons,
+                  speakers=speakers if len(speakers) == len(lines) else None, loudness=loudness,
                   handle='@' + SETTINGS['instagram']['handle'], seed=int(time.strftime('%j')), log=log)
     remember_used(f'reel: {pick["permalink"]}')
     try:

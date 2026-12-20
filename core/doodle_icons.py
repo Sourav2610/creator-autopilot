@@ -357,3 +357,64 @@ def draw(frame, kind, center, size, age, reveal, fade, palette, wobble=None):
     if fade < 1:
         layer.putalpha(layer.getchannel('A').point(lambda v: int(v * fade)))
     frame.paste(layer, (int(center[0] - span), int(center[1] - span)), layer)
+
+
+# ---------------- two friends (a reel where a friend also speaks) ----------------
+FRIENDS = [  # the owner (left) and his friend (right): shirt, hair, cap
+    {'shirt': (178, 38, 30), 'hair': (30, 26, 24), 'cap': None, 'skin': (226, 184, 150)},
+    {'shirt': (52, 96, 160), 'hair': (40, 30, 24), 'cap': (230, 170, 40), 'skin': (210, 165, 128)},
+]
+
+
+def draw_friend(frame, who, center, size, age, talk, listening, palette):
+    """One cartoon friend: round head, hair, blinking eyes, a mouth that opens with his voice (`talk` 0..1),
+    a small bounce while he speaks, a turn of the head towards the other while he listens."""
+    look = FRIENDS[who]
+    ink = palette['ink']
+    span = int(size * 2.6)
+    layer = Image.new('RGBA', (span * 2, span * 2), (0, 0, 0, 0))
+    pen = ImageDraw.Draw(layer)
+    cx, cy = span, span
+    bounce = (0.05 * talk + 0.015 * math.sin(age * 2.2 + who)) * size
+    turn = (0.12 if who == 0 else -0.12) * size if listening else 0.0
+    px = lambda x, y: (cx + x * size, cy + y * size - bounce)
+    width = max(3, int(size * 0.05))
+    # body: shoulders and shirt
+    body = [px(-0.75, 1.75), px(-0.62, 0.95), px(-0.3, 0.72), px(0.3, 0.72), px(0.62, 0.95), px(0.75, 1.75)]
+    pen.polygon(body, fill=look['shirt'] + (255,), outline=ink + (255,), width=width)
+    pen.line([px(-0.12, 0.72), px(0, 0.9), px(0.12, 0.72)], fill=ink + (255,), width=max(2, width - 1))
+    # arm: the speaker's hand moves while he talks
+    swing = math.sin(age * 5.5) * 0.18 * talk
+    hand = (0.58 if who == 0 else -0.58) + swing, 0.95 - 0.25 * talk
+    pen.line([px((0.55 if who == 0 else -0.55), 1.05), px(*hand)], fill=look['shirt'] + (255,), width=int(size * 0.16))
+    pen.ellipse([px(hand[0] - 0.09, hand[1] - 0.09), px(hand[0] + 0.09, hand[1] + 0.09)], fill=look['skin'] + (255,),
+                outline=ink + (255,), width=max(2, width - 1))
+    # neck and head
+    hx = turn / size
+    pen.rectangle([px(-0.12, 0.45), px(0.12, 0.75)], fill=look['skin'] + (255,))
+    pen.ellipse([px(hx - 0.5, -0.55), px(hx + 0.5, 0.55)], fill=look['skin'] + (255,), outline=ink + (255,), width=width)
+    # hair (or cap)
+    if look['cap']:
+        pen.chord([px(hx - 0.52, -0.62), px(hx + 0.52, 0.3)], 180, 360, fill=look['cap'] + (255,), outline=ink + (255,),
+                  width=width)
+        visor = (0.35 if who == 0 else -0.75) + hx
+        pen.rectangle([px(visor, -0.2), px(visor + 0.4, -0.12)], fill=look['cap'] + (255,), outline=ink + (255,))
+    else:
+        pen.chord([px(hx - 0.53, -0.6), px(hx + 0.53, 0.25)], 185, 355, fill=look['hair'] + (255,))
+    # eyes: blink every few seconds, look at the other friend while listening
+    blink = (age + who * 1.3) % 3.7 < 0.12
+    gaze = (0.06 if who == 0 else -0.06) if listening else 0.0
+    for ex in (-0.19, 0.19):
+        x, y = hx + ex + gaze, -0.02
+        if blink:
+            pen.line([px(x - 0.07, y), px(x + 0.07, y)], fill=ink + (255,), width=width)
+        else:
+            pen.ellipse([px(x - 0.055, y - 0.075), px(x + 0.055, y + 0.075)], fill=ink + (255,))
+    # mouth: a line at rest, an open oval while speaking
+    open_ = 0.03 + 0.16 * talk * (0.6 + 0.4 * abs(math.sin(age * 17)))
+    if talk > 0.05:
+        pen.ellipse([px(hx - 0.13, 0.27 - open_ / 2), px(hx + 0.13, 0.27 + open_ / 2)], fill=(90, 30, 30, 255),
+                    outline=ink + (255,), width=max(2, width - 1))
+    else:
+        pen.arc([px(hx - 0.15, 0.1), px(hx + 0.15, 0.32)], 20, 160, fill=ink + (255,), width=width)
+    frame.paste(layer, (int(center[0] - span), int(center[1] - span)), layer)

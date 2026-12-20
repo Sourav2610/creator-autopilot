@@ -155,7 +155,8 @@ def _stroke(draw, points, progress, color, width):
     return path[-1]
 
 
-def render(lines, timings, total, audio, output, work, mood='sad', title='', handle='', seed=1, log=print, icons=None):
+def render(lines, timings, total, audio, output, work, mood='sad', title='', handle='', seed=1, log=print, icons=None,
+           speakers=None, loudness=None):
     """Render the reel to `output` (MP4 with `audio`); lines[i] is spoken at timings[i] = (start, seconds)."""
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
@@ -168,6 +169,9 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
     from core import doodle_icons
     pictures = doodle_icons.pick(lines, icons, mood)  # a living picture under every line, matching its words
     log(f'Doodle pictures: {", ".join(p or "-" for p in pictures)}')
+    # Two friends on screen when the reel has a second voice: whoever speaks moves his mouth and hands.
+    duo = bool(speakers) and 'friend' in speakers
+    speakers = list(speakers or ['main'] * len(lines))
     # Per line: rows of text masks, where each word ends (for the pen), the doodle and its timing.
     plan = []
     for index, (line, (start, seconds)) in enumerate(zip(lines, timings)):
@@ -210,7 +214,8 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
             else (x0, top + int(size * 0.35), x1, top + block - int(size * 0.5))
         plan.append({'placed': placed, 'weights': weights, 'start': start, 'seconds': seconds, 'finish': finish,
                      'kind': kind, 'points': _shape(kind, target, rng), 'seed': seed * 100 + index,
-                     'picture': pictures[index], 'bottom': top + block})
+                     'picture': pictures[index], 'bottom': top + block,
+                     'who': 1 if index < len(speakers) and speakers[index] == 'friend' else 0})
     title_mask = None
     if title and timings and timings[0][0] > 1.5:  # the title, as large as fits inside the frame
         title_size = 230
@@ -229,6 +234,7 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
          '-movflags', '+faststart', '-shortest', str(Path(output).resolve())],
         stdin=subprocess.PIPE)
     ink = Image.new('RGB', (W, H), palette['ink'])
+    friend_ink = Image.new('RGB', (W, H), doodle_icons.FRIENDS[1]['shirt'])  # the friend's words in his shirt colour
     try:
         for f in range(frames):
             t = f / FPS
@@ -272,13 +278,15 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
                         continue
                     part = mask.crop((0, 0, shown, mask.height))
                     alpha = part if fade >= 1 else part.point(lambda v: int(v * fade))
-                    frame.paste(ink.crop((0, 0) + part.size), (x, y), alpha)
+                    frame.paste((friend_ink if item['who'] else ink).crop((0, 0) + part.size), (x, y), alpha)
                 if pen and fade >= 1:
                     draw.ellipse([pen[0] - 7, pen[1] - 7, pen[0] + 7, pen[1] + 7], fill=palette['accent'])
                 appear = t - (item['start'] + 0.25)
                 if appear > 0 and item['picture']:
                     centre_y = max(item['bottom'] + 380, int(H * 0.64))
-                    doodle_icons.draw(frame, item['picture'], (W / 2, min(centre_y, int(H * 0.68))), 235, appear,
+                    where, size = ((W / 2, max(item['bottom'] + 150, int(H * 0.575))), 120) if duo else \
+                        ((W / 2, min(centre_y, int(H * 0.68))), 235)
+                    doodle_icons.draw(frame, item['picture'], where, size, appear,
                                       appear / 1.3, fade, palette,
                                       wobble=lambda pts, k=item['seed'] + boil: _wobble(pts, k, 0.012))
                     draw = ImageDraw.Draw(frame)
@@ -289,6 +297,14 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
                     if drawn < 1:
                         draw.ellipse([end_point[0] - 6, end_point[1] - 6, end_point[0] + 6, end_point[1] + 6],
                                      fill=color)
+            if duo:
+                level = float(loudness[min(f, len(loudness) - 1)]) if loudness is not None and len(loudness) else 0.5
+                speaking = next((p['who'] for p in plan if p['start'] - 0.05 <= t < p['start'] + p['seconds'] + 0.1), None)
+                for who, x in ((0, W * 0.3), (1, W * 0.7)):
+                    talk = level if speaking == who else 0.0
+                    doodle_icons.draw_friend(frame, who, (x, H * 0.705), 128, t, talk, speaking not in (None, who),
+                                             palette)
+                draw = ImageDraw.Draw(frame)
             if handle_mask is not None:
                 hx, hy = int((W - handle_mask.width) / 2), int(H * 0.90)
                 frame.paste(Image.new('RGB', handle_mask.size, palette['ink']), (hx, hy),
