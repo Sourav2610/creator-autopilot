@@ -167,7 +167,7 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
     paper = _paper(palette, seed)
     from core import doodle_icons
     pictures = doodle_icons.pick(lines, icons, mood)  # a living picture under every line, matching its words
-    log(f'Doodle pictures: {", ".join(pictures)}')
+    log(f'Doodle pictures: {", ".join(p or "-" for p in pictures)}')
     # Per line: rows of text masks, where each word ends (for the pen), the doodle and its timing.
     plan = []
     for index, (line, (start, seconds)) in enumerate(zip(lines, timings)):
@@ -188,19 +188,25 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
         placed = []
         for r, mask in enumerate(masks):
             x = int((W - mask.width) / 2)
-            placed.append((mask, x, top + y, ends[r]))
+            placed.append((mask, x, top + y, ends[r], rows[r]))
             y += mask.height - int(size * 0.55)
         weights = [len(w) + 2 for words in rows for w in words]
         finish = timings[index + 1][0] - 0.25 if index + 1 < len(timings) else total
         kind = ('underline', 'circle')[(seed + index) % 2]  # a pen mark on the last word; the picture says the rest
         x0 = min(p[1] for p in placed)
         x1 = max(p[1] + p[0].width for p in placed)
-        # the box around the last word, for underline/circle; the whole block for the others
-        last_mask, last_x, last_y, last_ends = placed[-1]
-        word_x0 = last_x + (last_ends[-2] + 12 if len(last_ends) > 1 else 0)
-        ink = last_mask.getbbox() or (0, 0, last_mask.width, last_mask.height)
-        ink_top, ink_bottom = last_y + ink[1], last_y + ink[3]
-        target = (word_x0, ink_top, last_x + last_mask.width, ink_bottom) if kind in ('underline', 'circle') \
+        # the pen mark goes on the word that matters (the picture's word, else the weightiest), never on "ने"/"है"
+        mark = doodle_icons.key_word(line, pictures[index])
+        row_mask, row_x, row_y, row_ends, row_words = placed[0]
+        for candidate in placed:
+            if mark < len(candidate[4]):
+                row_mask, row_x, row_y, row_ends, row_words = candidate
+                break
+            mark -= len(candidate[4])
+        word_x0 = row_x + (row_ends[mark - 1] + 12 if mark > 0 else 0)
+        word_x1 = row_x + row_ends[mark]
+        ink = row_mask.getbbox() or (0, 0, row_mask.width, row_mask.height)
+        target = (word_x0, row_y + ink[1], word_x1, row_y + ink[3]) if kind in ('underline', 'circle') \
             else (x0, top + int(size * 0.35), x1, top + block - int(size * 0.5))
         plan.append({'placed': placed, 'weights': weights, 'start': start, 'seconds': seconds, 'finish': finish,
                      'kind': kind, 'points': _shape(kind, target, rng), 'seed': seed * 100 + index,
@@ -245,12 +251,12 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
                 if not (item['start'] - 0.05 <= t < item['finish'] + 0.35):
                     continue
                 fade = 1.0 if t < item['finish'] else max(0.0, 1 - (t - item['finish']) / 0.35)
-                written = min(1.0, max(0.0, (t - item['start']) / max(0.4, item['seconds'] * 0.92)))
+                written = min(1.0, max(0.0, (t - item['start'] + 0.15) / max(0.35, item['seconds'] * 0.75)))
                 # Share of each word in the line's time, by its length; the pen reaches a word's end on time.
                 cumulative = np.cumsum(item['weights']) / sum(item['weights'])
                 pen = None
                 done_words = 0
-                for mask, x, y, ends in item['placed']:
+                for mask, x, y, ends, _ in item['placed']:
                     shown = 0
                     for k, end in enumerate(ends):
                         lo = cumulative[done_words - 1] if done_words else 0.0
@@ -270,7 +276,7 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
                 if pen and fade >= 1:
                     draw.ellipse([pen[0] - 7, pen[1] - 7, pen[0] + 7, pen[1] + 7], fill=palette['accent'])
                 appear = t - (item['start'] + 0.25)
-                if appear > 0:
+                if appear > 0 and item['picture']:
                     centre_y = max(item['bottom'] + 380, int(H * 0.64))
                     doodle_icons.draw(frame, item['picture'], (W / 2, min(centre_y, int(H * 0.68))), 235, appear,
                                       appear / 1.3, fade, palette,

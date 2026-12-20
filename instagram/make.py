@@ -446,9 +446,8 @@ def write_shayari(topic, brief='', job_id=''):
         '(place, time of day, light, weather, what he is doing; e.g. alone on a rainy railway platform at night), '
         '"action": in English, the one slow movement he makes in that scene (e.g. walks along the wet platform and '
         'looks back), '
-        '"icons": for each line, one picture that fits a word in it, from: diya, chai, moon, rain, heart, '
-        'broken_heart, tear, rose, clock, book, letter, bird, sun, waves, stars, eye, road, leaf, house, candle '
-        '(e.g. a line about a lamp\'s flame gets diya, about the last sip of tea gets chai), '
+        f'"icons": for each line, one picture that fits what the line MEANS, from: {ICON_CHOICES} '
+        '(e.g. a lamp\'s flame gets diya, the last sip of tea gets chai; in "रुमाल दिया" दिया means gave, so handkerchief), '
         '"caption": two-line Hinglish caption, "hashtags": 12 to 16 hashtags, "from": reference number or 0}',
         'You are a modern Hindi-Urdu poet and performer who knows how Instagram shayari is recited.',
         json_mode=True, check=check)
@@ -511,9 +510,9 @@ def banked_poem(job):
         return None
 
 
-def reference_reels():
+def reference_reels(only=None, limit=25):
     """Video reels of the owner's readable reference profiles: dicts with profile, url, caption, permalink."""
-    names = list(SHAYARI.get('reference_profiles') or [])
+    names = list(only or SHAYARI.get('reference_profiles') or [])
     try:
         for item in worker_api.memory_get('references') or []:
             match = re.search(r'instagram\.com/([A-Za-z0-9_.]+)/?(?:$|\?)', item.get('url', ''))
@@ -521,6 +520,8 @@ def reference_reels():
                 names.append(match.group(1))
     except Exception as error:
         log(f'references unavailable: {error}')
+    if only:
+        names = list(only)
     worker_api.load_instagram()
     user, token = os.environ.get('IG_USER_ID'), os.environ.get('IG_ACCESS_TOKEN')
     if not (names and user and token):
@@ -529,7 +530,7 @@ def reference_reels():
     names = names[day % len(names):] + names[:day % len(names)]  # a different profile first each day
     found = []
     for name in names:
-        fields = f'business_discovery.username({name}){{media.limit(25){{media_type,media_url,caption,permalink}}}}'
+        fields = f'business_discovery.username({name}){{media.limit({limit}){{media_type,media_url,caption,permalink}}}}'
         try:
             with urlopen(f'https://graph.facebook.com/v21.0/{user}?fields={quote(fields)}&access_token={token}',
                          timeout=30) as response:
@@ -543,6 +544,51 @@ def reference_reels():
         if len(found) >= 12:
             break
     return found
+
+
+ICON_CHOICES = ('diya (an oil lamp, only when the line means a lamp), chai, moon, rain, heart, broken_heart, tear, '
+                'handkerchief, rose, clock, book, letter, bird, sun, waves, stars, eye, road, leaf, house, candle, none')
+
+
+def _gemini_lines(wav):
+    """Gemini listens to the recitation and writes down every word exactly, line by line with times, plus a
+    picture for each line chosen by what the line MEANS (in "रुमाल दिया" दिया means gave, not a lamp)."""
+    import base64
+    key = os.environ.get('GEMINI_API_KEY', '').strip()
+    if not key:
+        return [], None, ''
+    media.run('-i', Path(wav).resolve(), '-ac', 1, '-ar', 16000, '-c:a', 'libmp3lame', '-b:a', '48k', 'listen.mp3', cwd=OUT)
+    audio = base64.b64encode((OUT / 'listen.mp3').read_bytes()).decode()
+    ask = ('Listen to this Hindi/Urdu recitation. Write down EVERY word exactly as spoken, in Devanagari, nothing '
+           'added, nothing left out, nothing corrected, no English letters. Split it into short lines of 2 to 8 words '
+           'at the natural pauses, in order. For each line give its start and end time in seconds from the start of '
+           f'the audio, and one picture that fits what the line MEANS, from: {ICON_CHOICES}. '
+           'Return JSON {"lines": [{"text": "...", "start": 0.0, "end": 0.0, "icon": "..."}], '
+           '"mood": one of sad, romantic, hopeful, spiritual}')
+    for model in ('gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'):
+        try:
+            body = json.dumps({'contents': [{'parts': [{'inline_data': {'mime_type': 'audio/mp3', 'data': audio}},
+                                                       {'text': ask}]}],
+                               'generationConfig': {'response_mime_type': 'application/json', 'temperature': 0}}).encode()
+            request = Request(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+                              data=body, headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+            with urlopen(request, timeout=300) as response:
+                text = json.load(response)['candidates'][0]['content']['parts'][0]['text']
+            answer = json.loads(text)
+            rows = [r for r in answer.get('lines', []) if media_devanagari(r.get('text'))
+                    and not re.search('[A-Za-z]', r.get('text', ''))]
+            said, last = [], 0.0
+            for r in rows:
+                start = max(float(r['start']), last)
+                end = max(start + 0.6, float(r['end']))
+                said.append((r['text'].strip(), start, end - start))
+                last = end
+            if len(said) >= 2:
+                log(f'Gemini ({model}) heard {len(said)} lines')
+                return said, [r.get('icon') for r in rows], answer.get('mood', '')
+        except Exception as error:
+            log(f'Gemini listening ({model}) failed: {str(error)[:150]}')
+    return [], None, ''
 
 
 def _lines_from_speech(wav, caption):
@@ -593,16 +639,22 @@ def reel_from_reference(job):
     from core import owner_voice, rvc, sound
     OUT.mkdir(exist_ok=True)
     used = set(used_lines())
-    choices = [r for r in ([{'profile': job.get('profile', ''), 'url': job['url'], 'caption': job.get('caption', ''),
-                             'permalink': job['url'][:120]}] if job.get('url') else reference_reels())
-               if f'reel: {r["permalink"]}'[:120] not in used]
+    if job.get('reference'):  # one exact reel the owner chose (its link and the profile that posted it)
+        code = re.search(r'/(?:reel|reels|p)/([\w-]+)', job['reference']).group(1)
+        choices = [r for r in reference_reels([job['profile']], limit=60) if code in r['permalink']]
+        if not choices:
+            raise Held(f'@{job["profile"]} ki ye reel cloud se nahi khul rahi (gaane wali reels Instagram nahi deta)')
+    else:
+        choices = [r for r in ([{'profile': job.get('profile', ''), 'url': job['url'], 'caption': job.get('caption', ''),
+                                 'permalink': job['url'][:120]}] if job.get('url') else reference_reels())
+                   if f'reel: {r["permalink"]}'[:120] not in used]
     if not choices:
         raise Held('reference profiles se koi nayi reel nahi mili')
     pick = choices[0]
     log(f'Reference reel from @{pick["profile"]}: {pick["permalink"]}')
     with urlopen(Request(pick['url'], headers={'User-Agent': 'Mozilla/5.0'}), timeout=120) as response:
         (OUT / 'src.mp4').write_bytes(response.read())
-    media.run('-i', 'src.mp4', '-vn', '-ac', 2, '-ar', 44100, '-t', 58, 'src.wav', cwd=OUT)
+    media.run('-i', 'src.mp4', '-vn', '-ac', 2, '-ar', 44100, '-t', 170, 'src.wav', cwd=OUT)
     owner_voice.setup(log)
     python = str(owner_voice._python())
     subprocess.run([python, '-m', 'pip', 'install', '--quiet', 'demucs'], check=True)
@@ -611,7 +663,9 @@ def reel_from_reference(job):
     source = OUT / 'poem_vocals.wav'  # only the voice: music, crowd and hiss filtered out
     media.run('-i', OUT / 'sep' / 'htdemucs_ft' / 'src' / 'vocals.wav', '-ac', 1, '-ar', 24000,
               '-af', 'highpass=f=80,afftdn=nf=-30,agate=threshold=0.02:ratio=3', source)
-    said = _lines_from_speech(source, pick['caption'])
+    said, icons, heard_mood = _gemini_lines(source)
+    if not said:
+        said, icons, heard_mood = _lines_from_speech(source, pick['caption']), None, ''
     if len(said) < 2:
         raise Held('reference reel mein shayari ke shabd saaf nahi sune gaye')
     own = rvc.convert(source, OUT / 'rvc.wav', OUT, log=log)
@@ -622,6 +676,16 @@ def reel_from_reference(job):
     media.run('-ss', f'{max(0.0, first - 0.15):.2f}', '-to', f'{last + 0.4:.2f}', '-i', Path(own).resolve(),
               '-ac', 1, '-ar', media.RATE, '-c:a', 'pcm_s16le', 'voice_c.wav', cwd=OUT)
     voice = media.read_wav(OUT / 'voice_c.wav')
+    # The check by ear: Gemini listens to HIS converted voice; if it cannot hear the same words clearly
+    # (garbled, lisping, a song the model could not convert), the reel is held, never sent.
+    import difflib
+    from core import owner_voice as _ov
+    again, _, _ = _gemini_lines(OUT / 'voice_c.wav')
+    match = difflib.SequenceMatcher(None, _ov._skeleton(' '.join(x[0] for x in again)),
+                                    _ov._skeleton(' '.join(x[0] for x in said))).ratio() if again else 0.0
+    log(f'Clarity check of his voice: {match:.2f}')
+    if match < 0.75:
+        raise Held(f'aapki awaaz mein shabd saaf nahi sune gaye ({match:.2f})')
     try:
         voice = owner_voice.polish(voice, OUT)
     except Exception as error:
@@ -632,13 +696,13 @@ def reel_from_reference(job):
     lines = [text for text, _, _ in said]
     timings = [(start + shift, seconds) for _, start, seconds in said]
     total = len(voice) / media.RATE
-    mood = next((m for m, words in {'romantic': ['इश्क', 'मोहब्बत', 'प्यार', 'चाहत'], 'spiritual': ['रब', 'ख़ुदा', 'भगवान', 'महादेव']}.items()
+    mood = heard_mood or next((m for m, words in {'romantic': ['इश्क', 'मोहब्बत', 'प्यार', 'चाहत'], 'spiritual': ['रब', 'ख़ुदा', 'भगवान', 'महादेव']}.items()
                  if any(w in ' '.join(lines) for w in words)), 'sad')
-    music = sound.duck(pad(total, mood), voice, depth=0.65)[:len(voice)]
+    music = sound.duck(sound.cinematic(total, mood, seed=int(time.strftime('%j'))), voice, depth=0.65)[:len(voice)]
     music = np.pad(music, (0, len(voice) - len(music)))
     media.write_wav(voice * 0.95 + music, OUT / 'mix.wav')
     from core import doodle
-    doodle.render(lines, timings, total, OUT / 'mix.wav', OUT / 'reel.mp4', OUT / 'doodle', mood=mood,
+    doodle.render(lines, timings, total, OUT / 'mix.wav', OUT / 'reel.mp4', OUT / 'doodle', mood=mood, icons=icons,
                   handle='@' + SETTINGS['instagram']['handle'], seed=int(time.strftime('%j')), log=log)
     remember_used(f'reel: {pick["permalink"]}')
     try:
@@ -656,11 +720,13 @@ def reel_from_reference(job):
 
 
 def reel(job):
-    if (job.get('look_style') or SHAYARI.get('look')) == 'doodle' and SHAYARI.get('source') == 'reference_reel' \
-            and not job.get('lines'):
+    if (job.get('look_style') or SHAYARI.get('look')) == 'doodle' and not job.get('lines') \
+            and (SHAYARI.get('source') == 'reference_reel' or job.get('reference')):
         try:
             return reel_from_reference(job)
         except Exception as error:
+            if job.get('reference'):  # the owner asked for that exact reel: say why, never swap in another poem
+                raise
             log(f'reference reel failed, using a reference shayari instead: {str(error)[:200]}')
     topic = job.get('topic') or 'adhoori mohabbat'
     if job.get('lines'):  # given lines (tests, or a poem the owner sent): no writing step, no AI quota needed
@@ -758,7 +824,7 @@ def reel(job):
     total = len(voice) / media.RATE
     # Soft music that dips under every spoken line and rises again in the pauses (voice ducking).
     from core import sound
-    music = sound.duck(pad(total, poem.get('mood', 'sad')), voice, depth=0.65)[:len(voice)]
+    music = sound.duck(sound.cinematic(total, poem.get('mood', 'sad'), seed=int(time.strftime('%j'))), voice, depth=0.65)[:len(voice)]
     music = np.pad(music, (0, len(voice) - len(music)))  # the pad can come out one sample short
     mix = voice * 0.95 + music
     media.write_wav(mix, OUT / 'mix.wav')
@@ -885,6 +951,9 @@ def _finish(poem, lines, total, owner_voice_used, owner_face, stage, job):
         if not verdict['passed']:
             raise Held('; '.join(verdict['problems']))
         synced_note += '\n✅ Jaanch paas: ' + ', '.join(f'{k} {v}' for k, v in verdict['scores'].items())
+    if 'test' in str(job.get('id', '')):  # tests reach the owner only after Claude has watched and heard them
+        log('Test reel: no Telegram preview (checked by hand first)')
+        return meta
     lock = '' if owner_voice_used else ('🔒 TEST ONLY: ye aawaz aapki nahi hai, isliye ye reel kabhi post nahi hogi.\n\n')
     try:
         telegram.video(OUT / 'reel.mp4', f'{lock}🎙️ Shayari reel preview: {poem["title"]}\n{synced_note}\n\n'

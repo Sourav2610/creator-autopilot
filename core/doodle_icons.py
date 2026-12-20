@@ -9,11 +9,13 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
-KINDS = ['diya', 'candle', 'chai', 'letter', 'book', 'rain', 'tear', 'rose', 'bird', 'waves', 'stars', 'sun',
+KINDS = ['diya', 'candle', 'chai', 'handkerchief', 'letter', 'book', 'rain', 'tear', 'rose', 'bird', 'waves', 'stars', 'sun',
          'clock', 'road', 'leaf', 'house', 'broken_heart', 'moon', 'eye', 'heart']
 # Words that call for each picture, most specific first (the first kind in KINDS order with a match wins).
 WORDS = {
-    'diya': ['दिया', 'दिए', 'दीया', 'दीप', 'चराग़', 'चराग', 'चिराग़', 'चिराग', 'लौ', 'दीपक', 'जला', 'जल'],
+    # Only words that always mean a lamp: दिया/दिए also mean "gave" (रुमाल दिया), so they are left to the AI reader.
+    'diya': ['दीया', 'दीपक', 'दीप', 'चराग़', 'चराग', 'चिराग़', 'चिराग', 'लौ'],
+    'handkerchief': ['रुमाल', 'रूमाल'],
     'candle': ['शमा', 'शम्अ', 'मोमबत्ती', 'परवाना', 'परवाने'],
     'chai': ['चाय', 'चुस्की', 'प्याला', 'प्याली', 'कॉफ़ी', 'कॉफी'],
     'letter': ['ख़त', 'खत', 'चिट्ठी', 'पैग़ाम', 'पैगाम', 'संदेसा'],
@@ -48,14 +50,29 @@ def pick(lines, hints=None, mood='sad'):
     for n, line in enumerate(lines):
         words = str(line).replace(',', ' ').replace('।', ' ').split()
         kind = next((k for k in KINDS if any(w.startswith(key) for w in words for key in WORDS[k])), None)
-        hint = (hints or [None] * len(lines))[n] if hints and n < len(hints) else None
-        if not kind and hint in KINDS and (not chosen or chosen[-1] != hint):
+        hint = str(hints[n]).strip().lower() if hints and n < len(hints) and hints[n] else None
+        if hint == 'none':  # the reader found nothing to draw for this line: better nothing than a wrong picture
+            chosen.append(None)
+            continue
+        if hint in KINDS:  # the AI read the whole line and knows what it means: it wins over a single word
             kind = hint
         if not kind:
             kind = next((k for k in pool if not chosen or chosen[-1] != k), pool[0])
             pool = pool[1:] + pool[:1]
         chosen.append(kind)
     return chosen
+
+
+def key_word(line, kind):
+    """Index of the word worth a pen mark: the one the picture is about, else the weightiest word."""
+    words = str(line).split()
+    small = {'है', 'हैं', 'था', 'थे', 'थी', 'ने', 'को', 'की', 'के', 'का', 'में', 'से', 'पर', 'और', 'भी', 'तो', 'ही',
+             'जो', 'वो', 'ये', 'हम', 'तुम', 'मैं', 'मुझे', 'किसी', 'कोई', 'अब', 'जब', 'तब', 'क्या', 'कि', 'ना', 'न', 'नहीं'}
+    for n, w in enumerate(words):
+        if kind and any(w.startswith(k) for k in WORDS.get(kind, [])):
+            return n
+    scored = [(len(w.strip(',.।!?')), n) for n, w in enumerate(words) if w.strip(',.।!?') not in small]
+    return max(scored)[1] if scored else len(words) - 1
 
 
 # ---------------- geometry helpers (unit coordinates, about -1..1) ----------------
@@ -267,6 +284,17 @@ def _parts(kind, age, ink, accent):
             leaf = np.stack([x + leaf[:, 0] * c - leaf[:, 1] * s_, y + leaf[:, 0] * s_ + leaf[:, 1] * c], 1)
             alpha = int(255 * min(1, (1 - fall) * 3))
             live += [('poly', leaf, LEAF if k != 1 else GOLD, None, alpha), ('line', leaf, ink, 0.5, alpha)]
+    elif kind == 'handkerchief':
+        wave = 0.06 * math.sin(age * 2.4)
+        cloth = np.array([(-0.7, -0.55 + wave), (0.65, -0.62 - wave), (0.75, 0.55 + wave), (-0.6, 0.62 - wave)])
+        fold = _seg((-0.7, -0.55 + wave), (0.75, 0.55 + wave), n=10)
+        live += [('poly', cloth, (246, 240, 228), None, 255), ('line', np.vstack([cloth, cloth[:1]]), ink, 1, 255),
+                 ('line', fold, ink, 0.5, 200)]
+        for k in range(10):  # embroidered border in the accent colour
+            a = k / 10
+            live.append(('line', np.array([(-0.55 + 1.2 * a, -0.48 - 0.07 * a + wave * (1 - 2 * a)),
+                                           (-0.5 + 1.2 * a, -0.5 - 0.07 * a + wave * (1 - 2 * a))]), accent, 0.7, 255))
+        live.append(('poly', _heart(0.42, 0.3, 0.14), ROSE, None, 255))
     else:  # house
         still += [(_seg((-0.7, 0.85), (-0.7, -0.05), (0, -0.65), (0.7, -0.05), (0.7, 0.85), (-0.7, 0.85)), ink, 1),
                   (_seg((-0.15, 0.85), (-0.15, 0.4), (0.15, 0.4), (0.15, 0.85)), ink, 1),

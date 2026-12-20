@@ -137,7 +137,7 @@
     "shayari": {
       "source": "reference_reel",
       "reference_profiles": [],
-      "repeat_first_line": true,
+      "repeat_first_line": false,
       "speed": 0.82,
       "voice_mode": "clone",
       "emotion": 0.7,

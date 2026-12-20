@@ -225,3 +225,48 @@ def mix(voice, cues, moods, seed=7):
         end = min(out.size, start + sound.size)
         out[start:end] += sound[: end - start]
     return out.astype(np.float32)
+
+
+def cinematic(seconds, mood='sad', seed=3):
+    """Soft cinematic bed for shayari reels: a warm low drone, slow string chords that swell and breathe, sparse
+    felt-piano notes, all in a big hall reverb. Same key and feel as the old soft pad the owner liked, only fuller."""
+    rng = np.random.default_rng(seed)
+    t = _t(seconds)
+    keys = {'sad': (57, [0, 3, 7, 10], [0, 8, 5, 3]), 'romantic': (59, [0, 4, 7, 11], [0, 9, 5, 7]),
+            'hopeful': (60, [0, 4, 7, 9], [0, 5, 9, 7]), 'spiritual': (50, [0, 7, 12, 14], [0, 5, 7, 0])}
+    root, chord, steps = keys.get(str(mood).lower(), keys['sad'])
+    hz = lambda note: 440.0 * 2 ** ((note - 69) / 12)
+    out = np.zeros(t.size)
+    # low drone: root an octave down, slow tremble
+    drone = hz(root - 24)
+    out += 0.05 * (np.sin(2 * np.pi * drone * t) + 0.4 * np.sin(2 * np.pi * drone * 2 * t)) * (0.8 + 0.2 * np.sin(2 * np.pi * t / 11))
+    # strings: one chord every 8 s, slow attack and release, a little vibrato and detune
+    span = 8.0
+    for k in range(int(seconds // span) + 1):
+        start = k * span
+        base = root + steps[k % len(steps)]
+        seg = (t >= start) & (t < start + span + 2.5)
+        local = t[seg] - start
+        env = np.minimum(1, local / 2.5) * np.clip((span + 2.5 - local) / 2.5, 0, 1)
+        for n in chord[:3]:
+            f = hz(base + n - 12)
+            for detune in (-0.12, 0.12):
+                vib = 1 + 0.003 * np.sin(2 * np.pi * 5.2 * local + rng.random() * 6)
+                phase = 2 * np.pi * f * (1 + detune / 100) * local * vib
+                out[seg] += 0.016 * env * (np.sin(phase) + 0.35 * np.sin(2 * phase) + 0.15 * np.sin(3 * phase))
+    # felt piano: a soft note every 2-4 s from the chord, quick attack, long fade
+    when = 1.5
+    while when < seconds - 2:
+        base = root + steps[int(when // span) % len(steps)]
+        f = hz(base + chord[rng.integers(len(chord))] + 12 * rng.integers(0, 2))
+        seg = (t >= when) & (t < when + 4)
+        local = t[seg] - when
+        env = (1 - np.exp(-local * 60)) * np.exp(-local * 1.3)
+        tone = sum(np.sin(2 * np.pi * f * h * local) / h ** 1.6 for h in (1, 2, 3, 4))
+        out[seg] += 0.05 * env * tone
+        when += rng.uniform(2.0, 4.0)
+    out = band(out, 40, 6000)
+    wet = reverb(out, seconds=3.0, mix=0.45, seed=seed)[:t.size]
+    fade = np.minimum(1, t / 2.5) * np.minimum(1, (seconds - t) / 2.5)
+    wet *= fade
+    return (0.09 * wet / max(1e-9, np.max(np.abs(wet)))).astype(np.float32)  # dips under the voice via duck()
