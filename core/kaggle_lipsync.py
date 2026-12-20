@@ -37,64 +37,26 @@ print('DONE', flush=True)
 
 
 def ready():
-    return bool(os.environ.get('KAGGLE_USERNAME') and os.environ.get('KAGGLE_KEY'))
-
-
-def _kaggle(*args, check=True):
-    result = subprocess.run([sys.executable, '-m', 'kaggle.cli', *map(str, args)], capture_output=True, text=True)
-    if check and result.returncode:
-        raise RuntimeError(f'kaggle {args[0]} {args[1]}: {(result.stderr or result.stdout)[-300:]}')
-    return result.stdout + result.stderr
+    from core import kaggle
+    return kaggle.ready()
 
 
 def sync(video, voice, output, folder, log=print, wait=2700):
     """Path of the lip-synced video, or None."""
-    if not ready():
+    from core import kaggle
+    if not kaggle.ready():
         return None
-    user = os.environ['KAGGLE_USERNAME']
-    folder = Path(folder) / 'kaggle'
-    shutil.rmtree(folder, ignore_errors=True)
-    data, code = folder / 'data', folder / 'code'
-    data.mkdir(parents=True)
-    code.mkdir()
     try:
-        subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'kaggle', 'six'], check=True)
-        shutil.copyfile(video, data / 'video.mp4')
-        shutil.copyfile(voice, data / 'voice.wav')
-        (data / 'dataset-metadata.json').write_text(json.dumps(
-            {'id': f'{user}/{DATASET}', 'title': DATASET, 'licenses': [{'name': 'other'}]}))
-        exists = 'ready' in _kaggle('datasets', 'status', f'{user}/{DATASET}', check=False).lower()
-        if exists:
-            _kaggle('datasets', 'version', '-p', data, '-m', time.strftime('%Y-%m-%d %H:%M'))
-        else:
-            _kaggle('datasets', 'create', '-p', data)
-        for _ in range(60):  # the new version must finish processing before the kernel mounts it
-            if 'ready' in _kaggle('datasets', 'status', f'{user}/{DATASET}', check=False).lower():
-                break
-            time.sleep(10)
-        (code / 'run.py').write_text(RUN, encoding='utf-8')
-        (code / 'kernel-metadata.json').write_text(json.dumps({
-            'id': f'{user}/{KERNEL}', 'title': KERNEL, 'code_file': 'run.py', 'language': 'python',
-            'kernel_type': 'script', 'is_private': True, 'enable_gpu': True, 'enable_internet': True,
-            'machine_shape': 'NvidiaTeslaT4', 'dataset_sources': [f'{user}/{DATASET}']}))
-        _kaggle('kernels', 'push', '-p', code)
-        log('Kaggle GPU lip-sync started')
-        started = time.time()
-        status = ''
-        while time.time() - started < wait:
-            time.sleep(45)
-            status = _kaggle('kernels', 'status', f'{user}/{KERNEL}', check=False).lower()
-            if any(word in status for word in ('complete', 'error', 'cancel')):
-                break
-        _kaggle('kernels', 'output', f'{user}/{KERNEL}', '-p', folder, check=False)
-        result = folder / 'out.mp4'
-        if 'complete' in status and result.exists():
+        staging = Path(folder) / 'kaggle-staging'
+        shutil.rmtree(staging, ignore_errors=True)
+        staging.mkdir(parents=True)
+        shutil.copyfile(video, staging / 'video.mp4')
+        shutil.copyfile(voice, staging / 'voice.wav')
+        out = kaggle.run(KERNEL, [staging / 'video.mp4', staging / 'voice.wav'], RUN, folder, log=log, wait=wait)
+        result = next(iter(Path(out).rglob('out.mp4')), None) if out else None
+        if result:
             shutil.copyfile(result, output)
-            log(f'Kaggle lip-sync done in {(time.time() - started) / 60:.0f} min')
             return Path(output)
-        logs = sorted(folder.glob('*.log'))
-        log(f'Kaggle lip-sync failed ({status.strip()[-120:]}): '
-            f'{logs[0].read_text(errors="ignore")[-600:] if logs else "no log"}')
     except Exception as error:
         log(f'Kaggle lip-sync failed: {str(error)[:300]}')
     return None

@@ -26,7 +26,7 @@ def run(name, files, script, folder, log=print, wait=2700, gpu=True, keep_datase
     """Folder with the kernel's output files after it completes, or None. `files`: paths uploaded as its input."""
     if not ready():
         return None
-    user = os.environ['KAGGLE_USERNAME']
+    user = os.environ['KAGGLE_USERNAME'].strip().lower()
     folder = Path(folder) / f'kaggle-{name}'
     shutil.rmtree(folder, ignore_errors=True)
     data, code, out = folder / 'data', folder / 'code', folder / 'out'
@@ -51,15 +51,23 @@ def run(name, files, script, folder, log=print, wait=2700, gpu=True, keep_datase
         'id': f'{user}/{name}', 'title': name, 'code_file': 'run.py', 'language': 'python', 'kernel_type': 'script',
         'is_private': True, 'enable_gpu': gpu, 'enable_internet': True,
         **({'machine_shape': 'NvidiaTeslaT4'} if gpu else {}), 'dataset_sources': [dataset]}))
-    _kaggle('kernels', 'push', '-p', code)
-    log(f'Kaggle job {name} started')
+    pushed = _kaggle('kernels', 'push', '-p', code)
+    # The real address is in the push reply (kaggle.com/code/<owner>/<slug>); the owner part may differ in case.
+    found = __import__('re').search(r'kaggle\.com/code/([^/\s]+)/([^/\s?]+)', pushed)
+    kernel = f'{found.group(1)}/{found.group(2)}' if found else f'{user}/{name}'
+    log(f'Kaggle job {kernel} started')
     started, status = time.time(), ''
     while time.time() - started < wait:
         time.sleep(45)
-        status = _kaggle('kernels', 'status', f'{user}/{name}', check=False).lower()
-        if any(word in status for word in ('complete', 'error', 'cancel')):
+        reply = _kaggle('kernels', 'status', kernel, check=False).lower()
+        match = __import__('re').search(r'status\W+(\w+)', reply)
+        if not match:
+            log(f'Kaggle status unreadable: {reply.strip()[-200:]}')
+            continue
+        status = match.group(1)
+        if status in ('complete', 'error', 'cancelacknowledged', 'cancelrequested', 'cancelled'):
             break
-    _kaggle('kernels', 'output', f'{user}/{name}', '-p', out, check=False)
+    _kaggle('kernels', 'output', kernel, '-p', out, check=False)
     if 'complete' in status:
         log(f'Kaggle job {name} done in {(time.time() - started) / 60:.0f} min')
         return out
@@ -77,5 +85,5 @@ def output(name, folder):
     out = Path(folder) / f'kaggle-{name}-output'
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
-    _kaggle('kernels', 'output', f"{os.environ['KAGGLE_USERNAME']}/{name}", '-p', out, check=False)
+    _kaggle('kernels', 'output', f"{os.environ['KAGGLE_USERNAME'].strip().lower()}/{name}", '-p', out, check=False)
     return out if any(out.iterdir()) else None
