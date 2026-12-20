@@ -44,7 +44,7 @@ def ready():
     return kaggle.ready()
 
 
-def sync(video, voice, output, folder, log=print, wait=2700):
+def sync(video, voice, output, folder, log=print, wait=6000):  # a 30-40 s reel takes about an hour on a T4
     """Path of the lip-synced video, or None."""
     from core import kaggle
     if not kaggle.ready():
