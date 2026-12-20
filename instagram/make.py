@@ -447,7 +447,7 @@ def reel(job):
         frames = round((total + 0.5) * 25)  # a very slow push-in (100% to 106%), like a camera operator at a show
         filters += ['scale=1080:1920:flags=lanczos',
                     f"zoompan=z='1+0.06*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/3-(ih/zoom/3)':d=1:s=1080x1920:fps=25",
-                    'drawbox=x=0:y=ih*0.60:w=iw:h=ih*0.40:color=black@0.42:t=fill']
+                    'drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.38:color=black@0.28:t=fill']
     filters += ['eq=contrast=1.06:saturation=0.9:brightness=-0.05', 'vignette=PI/4.2']
     rows = len(lines)
     # One size for every line, the largest at which the longest line still fits inside the frame.
