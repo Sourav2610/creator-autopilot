@@ -81,13 +81,13 @@ cfg = OmegaConf.load('config/config.yaml')['text_encoder_kwargs']
 base, pos, neg = sys.argv[1], sys.argv[2], sys.argv[3]
 tok = AutoTokenizer.from_pretrained(base + '/' + cfg.get('tokenizer_subpath', 'tokenizer'))
 enc = WanT5EncoderModel.from_pretrained(base + '/' + cfg.get('text_encoder_subpath'),
-    additional_kwargs=OmegaConf.to_container(cfg), low_cpu_mem_usage=True, torch_dtype=torch.bfloat16).eval().to('cuda')
+    additional_kwargs=OmegaConf.to_container(cfg), low_cpu_mem_usage=True, torch_dtype=torch.bfloat16).eval()  # CPU: 11 GB does not leave room on the T4
 out = {'neg_text': neg}
 for key, text in (('pos', pos), ('neg', neg)):
-    t = tok([text], padding='max_length', max_length=512, truncation=True, add_special_tokens=True, return_tensors='pt')
+    t = tok([text], padding='longest', max_length=512, truncation=True, add_special_tokens=True, return_tensors='pt')
     n = int(t.attention_mask.gt(0).sum())
     with torch.no_grad():
-        e = enc(t.input_ids.cuda(), attention_mask=t.attention_mask.cuda())[0]
+        e = enc(t.input_ids, attention_mask=t.attention_mask)[0]
     out[key] = e[0, :n].float().cpu()
 torch.save(out, '/kaggle/tmp/em/embeds.pt')
 print('EMB OK', tuple(out['pos'].shape), tuple(out['neg'].shape), flush=True)
