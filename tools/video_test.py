@@ -55,32 +55,39 @@ for i, s in enumerate(SCENES):
     print('still', i, times[f'still{i}'], flush=True)
 del pipe; gc.collect(); torch.cuda.empty_cache()
 
+# Each clip in its own process: the picture model's memory is surely gone and a failed clip cannot poison the next.
+VID = r"""
+import json, sys, time, torch
+from PIL import Image
 from diffusers import LTXImageToVideoPipeline
-video = None
-for repo in ('Lightricks/LTX-Video-0.9.5', 'Lightricks/LTX-Video'):
-    try:
+from diffusers.utils import export_to_video
+i, still, prompt, w, h, n, mode = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]), sys.argv[7]
+t = time.time()
+video = LTXImageToVideoPipeline.from_pretrained('Lightricks/LTX-Video-0.9.5', torch_dtype=torch.bfloat16)
+video.enable_sequential_cpu_offload() if mode == 'seq' else video.enable_model_cpu_offload()
+video.vae.enable_tiling()
+load = time.time() - t
+t = time.time()
+frames = video(image=Image.open(still).convert('RGB').resize((w, h)), prompt=prompt,
+               negative_prompt='worst quality, inconsistent motion, blurry, jittery, distorted, deformed face',
+               width=w, height=h, num_frames=n, num_inference_steps=30, guidance_scale=3.0,
+               generator=torch.Generator('cpu').manual_seed(11)).frames[0]
+export_to_video(frames, f'/kaggle/working/clip{i}.mp4', fps=24)
+print('DONE', round(load), round(time.time() - t), flush=True)
+"""
+open('/kaggle/working/vid.py', 'w').write(VID)
+for i, s in enumerate(SCENES):
+    for mode in ('model', 'seq'):
         t = time.time()
-        video = LTXImageToVideoPipeline.from_pretrained(repo, torch_dtype=torch.bfloat16)
-        video.enable_model_cpu_offload()
-        video.vae.enable_tiling()
-        times['video_model'] = repo
-        times['video_model_load'] = round(time.time() - t)
-        break
-    except Exception as e:
-        print('video model', repo, 'failed', str(e)[:300], flush=True)
-for i, (s, img) in enumerate(zip(SCENES, stills)):
-    t = time.time()
-    try:
-        frames = video(image=img.resize((768, 448)), prompt=s['move'] + ', ' + s['still'],
-                       negative_prompt='worst quality, inconsistent motion, blurry, jittery, distorted, deformed face',
-                       width=768, height=448, num_frames=97, num_inference_steps=40, guidance_scale=3.0,
-                       generator=torch.Generator('cpu').manual_seed(11)).frames[0]
-        export_to_video(frames, f'{out}/clip{i}.mp4', fps=24)
-        times[f'clip{i}'] = round(time.time() - t)
-    except Exception as e:
-        times[f'clip{i}'] = 'failed: ' + str(e)[:300]
-    print('clip', i, times[f'clip{i}'], flush=True)
-    json.dump(times, open(f'{out}/timings.json', 'w'), indent=1)
+        r = subprocess.run([sys.executable, '/kaggle/working/vid.py', str(i), f'{out}/still{i}.jpg',
+                            s['move'] + ', ' + s['still'], '704', '416', '81', mode], capture_output=True, text=True)
+        done = [l for l in r.stdout.splitlines() if l.startswith('DONE')]
+        times[f'clip{i}'] = {'mode': mode, 'seconds': round(time.time() - t), 'load_render': done[0] if done else None,
+                             'error': None if done else (r.stdout + r.stderr)[-600:]}
+        print('clip', i, times[f'clip{i}'], flush=True)
+        json.dump(times, open(f'{out}/timings.json', 'w'), indent=1)
+        if done:
+            break
 json.dump(times, open(f'{out}/timings.json', 'w'), indent=1)
 '''
 
