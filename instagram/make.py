@@ -637,6 +637,9 @@ def main():
         return avatar_demo(job)
     if job.get('kind') == 'voice_train':
         return voice_train(job)
+    if job.get('kind') == 'wardrobe':
+        from core import wardrobe
+        return log(f'Wardrobe step: {[p.name for p in wardrobe.daily(log=log)]}')
     try:
         meta = reel(job) if job.get('kind') == 'reel' else photo(job)
         (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -644,6 +647,12 @@ def main():
                           title=meta.get('title') or f'{meta.get("theme")} photo',
                           platform='instagram', kind=job.get('kind', 'photo'),
                           run_id=os.environ.get('GITHUB_RUN_ID', ''), artifact=f'instagram-{job["id"]}')
+        if job.get('kind') == 'reel':  # one wardrobe step a day rides along with the daily reel (never blocks it)
+            try:
+                from core import wardrobe
+                log(f'Wardrobe step: {[p.name for p in wardrobe.daily(log=log)]}')
+            except Exception as error:
+                log(f'wardrobe step skipped: {str(error)[:160]}')
     except Exception as error:
         import traceback
         traceback.print_exc()
