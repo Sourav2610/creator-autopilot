@@ -492,11 +492,55 @@ def recite(job):
     log(f'Recited {len(lines)} lines')
 
 
+def revoice(job):
+    """Swap the reciter's voice in a reel for the owner's: same words, same pauses, same timing (for him only).
+
+    job: url (the reel's video file), parts [[start, end], ...] in seconds (the poem lines only).
+    The voice is first separated from the music, then each part is voice-converted and put back at its second.
+    """
+    import subprocess
+    import wave
+    from urllib.request import Request, urlopen
+    from core import owner_voice
+    OUT.mkdir(exist_ok=True)
+    with urlopen(Request(job['url'], headers={'User-Agent': 'Mozilla/5.0'}), timeout=120) as response:
+        (OUT / 'src.mp4').write_bytes(response.read())
+    media.run('-i', 'src.mp4', '-vn', '-ac', 2, '-ar', 44100, 'src.wav', cwd=OUT)
+    owner_voice.setup(log)  # its own Python has torch and torchaudio, which the voice separator needs too
+    python = str(owner_voice._python())
+    subprocess.run([python, '-m', 'pip', 'install', '--quiet', 'demucs'], check=True)
+    subprocess.run([python, '-m', 'demucs', '--two-stems=vocals', '-n', 'htdemucs', '-o', str(OUT / 'sep'),
+                    str(OUT / 'src.wav')], check=True)
+    vocals = OUT / 'sep' / 'htdemucs' / 'src' / 'vocals.wav'
+    parts, sources = job['parts'], []
+    for n, (start, end) in enumerate(parts):
+        source = OUT / f'part_{n:02d}.wav'
+        media.run('-ss', start, '-to', end, '-i', vocals, '-ac', 1, '-ar', 24000, source)
+        sources.append(str(source))
+    ref = owner_voice.reference(OUT / 'voice_ref', log)
+    if ref is None:
+        raise RuntimeError('no voice notes from the owner')
+    converted = owner_voice._run({'mode': 'convert', 'ref': str(ref), 'sources': sources}, OUT, len(sources), log)
+    first, last = parts[0][0], parts[-1][1]
+    track = np.zeros(int(media.RATE * (last - first + 0.5)), np.float32)
+    for (start, _), audio in zip(parts, converted):
+        at = int(media.RATE * (start - first))
+        track[at:at + len(audio)] += audio[: len(track) - at]
+    media.write_wav(track, OUT / 'revoice.wav')
+    media.run('-i', 'revoice.wav', '-af', 'loudnorm=I=-16:TP=-1.5', '-c:a', 'libmp3lame', '-b:a', '192k',
+              'recite.mp3', cwd=OUT)
+    telegram.audio(OUT / 'recite.mp3', 'Usi reel ki shayari, usi timing mein, aapki awaaz mein')
+    (OUT / 'meta.json').write_text(json.dumps({'type': 'revoice', 'parts': parts}), encoding='utf-8')
+    log(f'Revoiced {len(parts)} parts, {last - first:.1f}s')
+
+
 def main():
     job = json.loads(os.environ.get('PAYLOAD') or '{}')
     job['id'] = os.environ.get('JOB') or job.get('id') or f'ig-local-{int(time.time())}'
     if job.get('kind') == 'recite':
         return recite(job)
+    if job.get('kind') == 'revoice':
+        return revoice(job)
     try:
         meta = reel(job) if job.get('kind') == 'reel' else photo(job)
         (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
