@@ -86,7 +86,7 @@ def setup(log=print):
     return python
 
 
-def convert(source, output, folder, log=print, pitch=0):
+def convert(source, output, folder, log=print, pitch=0, index_rate=0.75):
     """Path of `source` spoken in the owner's own trained voice, or None when there is no model yet."""
     try:
         model = kaggle.output(NAME, folder)
@@ -98,7 +98,7 @@ def convert(source, output, folder, log=print, pitch=0):
         subprocess.run([str(python), 'core.py', 'infer', '--input-path', str(Path(source).resolve()),
                         '--output-path', str(Path(output).resolve()), '--pth-path', str(pth.resolve()),
                         '--index-path', str(index.resolve()) if index else '', '--pitch', str(pitch),
-                        '--index-rate', '0.75', '--protect', '0.4'], check=True, cwd=CODE, timeout=1800)
+                        '--index-rate', str(index_rate), '--protect', '0.4'], check=True, cwd=CODE, timeout=1800)
         return Path(output) if Path(output).exists() else None
     except Exception as error:
         log(f'own voice model unavailable: {str(error)[:200]}')

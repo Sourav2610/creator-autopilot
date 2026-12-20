@@ -694,7 +694,9 @@ def reel_from_reference(job):
         said, icons, heard_mood = _lines_from_speech(source, pick['caption']), None, ''
     if len(said) < 2:
         raise Held('reference reel mein shayari ke shabd saaf nahi sune gaye')
-    own = rvc.convert(source, OUT / 'rvc.wav', OUT, log=log)
+    # A lighter index keeps the speaker's own articulation: with a small training set a strong index garbles
+    # fast, expressive speech (test 5, 2026-12-21: 'आप आप आप' in the gaps).
+    own = rvc.convert(source, OUT / 'rvc.wav', OUT, log=log, index_rate=0.45)
     if not own:
         raise Held('aapki awaaz ka model (version C) nahi mila')
     first, last = said[0][1], said[-1][1] + said[-1][2]
@@ -716,7 +718,42 @@ def reel_from_reference(job):
     if not judge:
         raise Held('awaaz ki jaanch nahi ho paayi (Gemini ki free limit khatam); baad mein dobara banega')
     if match < need:
-        raise Held(f'aapki awaaz mein shabd saaf nahi sune gaye ({match:.2f})')
+        # Plan B: the very words Gemini heard, said again in his voice (B read, C model), each line placed at the
+        # moment the original said it, so the pictures and timing still follow the reference.
+        log('Converted voice unclear: saying the heard words again in his voice, line by line at the original times')
+        spoken = owner_voice.speak_lines([x[0] for x in said], OUT, pace=0.35, emotion=0.6, speed=0.9, log=log)
+        if not spoken:
+            raise Held(f'aapki awaaz mein shabd saaf nahi sune gaye ({match:.2f})')
+        voice = np.zeros_like(voice)
+        for (text, start, seconds), audio in zip(said, spoken):
+            at = int((start - cut) * media.RATE)
+            room = int((seconds + 0.35) * media.RATE)
+            if len(audio) > room * 1.05:  # too long for its slot: speed it up, never past 1.35x
+                media.write_wav(audio, OUT / 'line.wav')
+                rate = min(1.35, len(audio) / room)
+                media.run('-i', 'line.wav', '-filter:a', f'atempo={rate:.3f}', 'line_fast.wav', cwd=OUT)
+                audio = media.read_wav(OUT / 'line_fast.wav')
+            end = min(len(voice), at + len(audio))
+            if at < len(voice):
+                voice[at:end] += audio[:end - at]
+        try:
+            from core import rvc as _rvc
+            media.write_wav(voice, OUT / 'respoken_b.wav')
+            own = _rvc.convert(OUT / 'respoken_b.wav', OUT / 'respoken_c.wav', OUT, log=log)
+            if own:
+                media.run('-i', Path(own).resolve(), '-ac', 1, '-ar', media.RATE, '-c:a', 'pcm_s16le',
+                          '-t', f'{len(voice) / media.RATE:.3f}', 'respoken_c_rate.wav', cwd=OUT)
+                deeper = media.read_wav(OUT / 'respoken_c_rate.wav')
+                voice = np.pad(deeper, (0, max(0, len(voice) - len(deeper))))[:len(voice)]
+        except Exception as error:
+            log(f'own voice model skipped on the re-spoken words: {str(error)[:150]}')
+        media.write_wav(voice, OUT / 'voice_c.wav')
+        again, judge = _heard_text(OUT / 'voice_c.wav')
+        match = difflib.SequenceMatcher(None, _ov._skeleton(again),
+                                        _ov._skeleton(' '.join(x[0] for x in said))).ratio() if again else 0.0
+        log(f'Clarity check of the re-spoken voice ({judge or "nobody"}): {match:.2f}')
+        if match < (0.6 if judge == 'whisper' else 0.7):
+            raise Held(f'aapki awaaz mein shabd saaf nahi sune gaye ({match:.2f})')
     try:
         voice = owner_voice.polish(voice, OUT)
     except Exception as error:
