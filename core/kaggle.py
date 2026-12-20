@@ -32,7 +32,7 @@ def run(name, files, script, folder, log=print, wait=2700, gpu=True, keep_datase
     data, code, out = folder / 'data', folder / 'code', folder / 'out'
     for path in (data, code, out):
         path.mkdir(parents=True)
-    subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'kaggle'], check=True)
+    subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'kaggle', 'six'], check=True)
     dataset = f'{user}/{name}-input'
     for file in files:
         shutil.copyfile(file, data / Path(file).name)
@@ -73,7 +73,7 @@ def output(name, folder):
     """Download the latest output files of an earlier kernel run (e.g. a trained model); folder or None."""
     if not ready():
         return None
-    subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'kaggle'], check=True)
+    subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'kaggle', 'six'], check=True)
     out = Path(folder) / f'kaggle-{name}-output'
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)

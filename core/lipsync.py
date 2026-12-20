@@ -37,7 +37,10 @@ def _pieces(voice, rate, limit=LIMIT):
 
 def _client(token):
     from gradio_client import Client
-    return Client(SPACE, hf_token=token or None, verbose=False)
+    try:
+        return Client(SPACE, token=token or None, verbose=False)
+    except TypeError:  # older gradio_client names it hf_token
+        return Client(SPACE, hf_token=token or None, verbose=False)
 
 
 def _sync(clients, video, audio, out, log):

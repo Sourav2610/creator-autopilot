@@ -30,7 +30,10 @@ def _draw(images, prompt, aspect='9:16'):
 
 def _kontext(image, prompt):
     from gradio_client import Client, handle_file
-    client = Client('black-forest-labs/FLUX.1-Kontext-Dev', hf_token=os.environ.get('HF_TOKEN') or None)
+    try:
+        client = Client('black-forest-labs/FLUX.1-Kontext-Dev', token=os.environ.get('HF_TOKEN') or None)
+    except TypeError:  # older gradio_client names it hf_token
+        client = Client('black-forest-labs/FLUX.1-Kontext-Dev', hf_token=os.environ.get('HF_TOKEN') or None)
     result = client.predict(handle_file(str(image)), prompt, 0, True, 2.5, 28, api_name='/infer')
     first = result[0] if isinstance(result, (list, tuple)) else result
     path = first.get('path') if isinstance(first, dict) else first

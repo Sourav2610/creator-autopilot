@@ -58,7 +58,7 @@ def sync(video, voice, output, folder, log=print, wait=2700):
     data.mkdir(parents=True)
     code.mkdir()
     try:
-        subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'kaggle'], check=True)
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'kaggle', 'six'], check=True)
         shutil.copyfile(video, data / 'video.mp4')
         shutil.copyfile(voice, data / 'voice.wav')
         (data / 'dataset-metadata.json').write_text(json.dumps(
