@@ -78,7 +78,7 @@ def setup(log=print):
     if not python.exists():
         log('Setting up the voice model tools (first time only)')
         subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'uv'], check=True)
-        subprocess.run([sys.executable, '-m', 'uv', 'venv', '-p', '3.11', str(VENV)], check=True)
+        subprocess.run([sys.executable, '-m', 'uv', 'venv', '--clear', '-p', '3.11', str(VENV)], check=True)
         subprocess.run([sys.executable, '-m', 'uv', 'pip', 'install', '-q', '--python', str(python), '-r',
                         str(CODE / 'requirements-engine.txt'), 'click', '--index-strategy', 'unsafe-best-match',
                         '--extra-index-url', 'https://download.pytorch.org/whl/cpu'], check=True)
