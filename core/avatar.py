@@ -20,6 +20,24 @@ MODEL = 'gemini-2.5-flash-image'
 
 
 def _draw(images, prompt, aspect='9:16'):
+    """Image bytes: Gemini first; when its free quota is spent, FLUX.1 Kontext on a free Hugging Face GPU."""
+    try:
+        return _gemini(images, prompt, aspect)
+    except Exception as error:
+        print(f'Gemini image failed ({str(error)[:80]}), trying FLUX Kontext', flush=True)
+    return _kontext(images[0], prompt)
+
+
+def _kontext(image, prompt):
+    from gradio_client import Client, handle_file
+    client = Client('black-forest-labs/FLUX.1-Kontext-Dev', hf_token=os.environ.get('HF_TOKEN') or None)
+    result = client.predict(handle_file(str(image)), prompt, 0, True, 2.5, 28, api_name='/infer')
+    first = result[0] if isinstance(result, (list, tuple)) else result
+    path = first.get('path') if isinstance(first, dict) else first
+    return Path(path).read_bytes()
+
+
+def _gemini(images, prompt, aspect):
     key = os.environ.get('GEMINI_API_KEY', '').strip()
     if not key:
         raise RuntimeError('no Gemini key')
