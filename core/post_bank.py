@@ -47,23 +47,31 @@ def make(date):
         {'text': text, 'engine': engine, 'look': look, 'face_match': score, 'made': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d %H:%M')},
         ensure_ascii=False, indent=1), encoding='utf-8')
     log(f'{post_id}: picture kept ({engine}, {look}, face {score})')
-    if plan.get('greeting'):  # festival day: its story picture too (full 9:16)
-        story_id = f'ig-{date}-1'
-        engine, look, score = avatar_photo.scene(plan.get('outfit', 'festive everyday kurta'), plan.get('place', plan['name']),
-                                                 'He smiles warmly at the camera, celebrating.', POSTS / f'{story_id}.jpg',
-                                                 date.toordinal() + 3, log=log, width=1080, height=1920)
-        (POSTS / f'{story_id}.json').write_text(json.dumps({'engine': engine, 'look': look, 'face_match': score},
-                                                           indent=1), encoding='utf-8')
-        for leftover in POSTS.glob('candidate_*.jpg'):
-            leftover.unlink()
 
 
-def remake_if_stale(date, log=log):
+def make_story(date):
+    """The evening story's picture (full 9:16): the festival scene, or the day's theme in a candid moment."""
+    from instagram import make as ig
+    story_id = f'ig-{date}-1'
+    _, plan = ig.day_plan({'id': story_id, 'date': str(date), 'kind': 'story'})
+    pose = 'He smiles warmly at the camera, celebrating.' if plan.get('greeting') else ig.STORY_POSE
+    engine, look, score = avatar_photo.scene(plan.get('outfit', 'a casual shirt with jeans'),
+                                             plan.get('place', plan.get('name') or plan.get('theme', 'nature')), pose,
+                                             POSTS / f'{story_id}.jpg', date.toordinal() + 3, log=log,
+                                             width=1080, height=1920)
+    (POSTS / f'{story_id}.json').write_text(json.dumps({'engine': engine, 'look': look, 'face_match': score},
+                                                       indent=1), encoding='utf-8')
+    for leftover in POSTS.glob('candidate_*.jpg'):
+        leftover.unlink()
+    log(f'{story_id}: story picture kept ({engine}, {look}, face {score})')
+
+
+def remake_if_stale(date, log=log, n=0):
     """The Worker makes a day's post job the afternoon before; if that job was made before this picture
     existed (an old version, or held for no picture), make the job again now so it uses the picture."""
     import os
     from urllib.request import Request, urlopen
-    post_id = f'ig-{date}-0'
+    post_id = f'ig-{date}-{n}'
     url, secret = os.environ.get('WORKER_URL', '').rstrip('/'), os.environ.get('WORKER_SECRET', '').strip()
     token, repo = os.environ.get('GITHUB_TOKEN'), os.environ.get('GITHUB_REPOSITORY')
     if not (url and secret and token and repo):
@@ -77,7 +85,7 @@ def remake_if_stale(date, log=log):
     made_utc = (dt.datetime.strptime(made, '%Y-%m-%d %H:%M') - dt.timedelta(minutes=0)).strftime('%Y-%m-%dT%H:%M')
     if (job.get('updated') or '')[:16] >= made_utc:
         return
-    payload = {'id': post_id, 'platform': 'instagram', 'kind': 'photo', 'date': str(date),
+    payload = {'id': post_id, 'platform': 'instagram', 'kind': 'story' if n else 'photo', 'date': str(date),
                'publish_at': job.get('publish_at'), 'source': 'catchup'}
     body = json.dumps({'ref': 'main', 'inputs': {'job': post_id, 'payload': json.dumps(payload)}}).encode()
     urlopen(Request(f'https://api.github.com/repos/{repo}/actions/workflows/instagram.yml/dispatches', data=body,
@@ -97,16 +105,20 @@ def main(days=3):
             pass
     if SETTINGS['instagram'].get('daily') != 'post_story':
         return log('daily post is off')
-    for ahead in range(0, days + 1):
-        date = start + dt.timedelta(days=ahead)
-        if ready(f'ig-{date}-0'):
+    stories = SETTINGS['instagram'].get('story') is not False
+    # Posts first for every day ahead, then the stories: the morning post matters most when quota is short.
+    work = [(f'ig-{start + dt.timedelta(days=a)}-0', make, start + dt.timedelta(days=a)) for a in range(days + 1)]
+    work += [(f'ig-{start + dt.timedelta(days=a)}-1', make_story, start + dt.timedelta(days=a)) for a in range(days + 1)
+             if stories or str(start + dt.timedelta(days=a)) in SETTINGS['instagram'].get('festivals', {})]
+    for item_id, maker, date in work:
+        if ready(item_id):
             continue
         try:
-            make(date)
+            maker(date)
         except RuntimeError as error:
             for leftover in POSTS.glob('candidate_*.jpg'):
                 leftover.unlink()
-            log(f'ig-{date}-0 not made yet: {error}')
+            log(f'{item_id} not made yet: {error}')
             break  # the free quotas are spent for now; the next run continues
 
 
@@ -114,11 +126,12 @@ def remake(days=3):
     """After the new pictures are committed: make again any post job that is older than its picture."""
     for ahead in range(0, days + 1):
         date = today() + dt.timedelta(days=ahead)
-        if ready(f'ig-{date}-0'):
-            try:
-                remake_if_stale(date)
-            except Exception as error:
-                log(f'ig-{date}-0: could not check its job ({str(error)[:120]})')
+        for n in (0, 1):
+            if ready(f'ig-{date}-{n}'):
+                try:
+                    remake_if_stale(date, n=n)
+                except Exception as error:
+                    log(f'ig-{date}-{n}: could not check its job ({str(error)[:120]})')
 
 
 if __name__ == '__main__':

@@ -154,7 +154,7 @@
     "signature": "Sourav Mahadev",
     "daily": "post_story",
     "live": false,
-    "story": false,
+    "story": true,
     "story_time": "19:00",
     "week": {
       "mon": {

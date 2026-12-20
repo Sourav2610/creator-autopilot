@@ -177,24 +177,34 @@ STORY_FALLBACK = {
 }
 
 
+STORY_LINE = {'bhakti': 'आज की सुबह महादेव के नाम', 'cinematic': 'शहर की शाम, अपनी रफ़्तार',
+              'nature': 'थोड़ा सुकून, थोड़ी हरियाली', 'bike ride': 'सड़क लंबी है, सफ़र अपना',
+              'book reading': 'एक कप चाय और कुछ पन्ने', 'Thar travel': 'रेत, हवा और अपनी थार',
+              'sports': 'मैदान वही, जोश नया'}
+STORY_POSE = 'A candid moment: he looks away from the camera, relaxed and natural, as if a friend took the photo.'
+
+
 def plan_story(job):
+    """The evening story's one short line (owner, 2026-12-20: an avatar photo story, never a shayari)."""
     date, plan = day_plan(job)
-    mood = plan.get('story') or job.get('theme') or 'zindagi'
+    theme = plan.get('theme') or job.get('theme') or 'zindagi'
     try:
         reply = ai.ask(
-            f'Write a two-line Hindi shayari (Devanagari) for an Instagram story. Mood: {mood}. Simple, heartfelt, '
-            f'original, about 6 to 10 words a line, no hashtags, no emoji, no poet names.\n'
-            f'Do not repeat: {"; ".join(used_lines()[-25:])}\nReturn JSON {{"lines": [line one, line two]}}',
+            f'Write ONE short line (3 to 8 words) in Hindi (Devanagari) for an Instagram story photo of a young man. '
+            f'Theme: {theme}. Place: {plan.get("place", "")}. It must sound like a real person\'s own story text, '
+            'warm and simple: not a shayari, no rhyme, no hashtags, no emoji.\n'
+            f'Do not repeat: {"; ".join(used_lines()[-25:])}\nReturn JSON {{"line": "..."}}',
             SYSTEM, json_mode=True,
-            check=lambda a: [] if len(a.get('lines') or []) == 2 else ['Give exactly two lines.'])
-        return {'lines': [str(x).strip() for x in reply['lines']], 'mood': mood}
+            check=lambda a: [] if 2 <= len(str(a.get('line') or '').split()) <= 9 else ['Give one line of 3 to 8 words.'])
+        line = str(reply['line']).strip()
     except Exception as error:  # the story must still go out on a day with no AI quota
-        log(f'story text by AI failed ({str(error)[:120]}); using a stock line')
-        return {'lines': STORY_FALLBACK.get(mood, STORY_FALLBACK['safar']), 'mood': mood}
+        log(f'story line by AI failed ({str(error)[:120]}); using a stock line')
+        line = STORY_LINE.get(theme, 'आज का दिन, अपने अंदाज़ में')
+    return {'line': line, 'lines': [line], 'theme': theme}
 
 
-def festival_story(job, date, plan):
-    """Festival day story: the owner's avatar in the festival scene, full 9:16, with the greeting and signature."""
+def avatar_story(job, date, plan, text, pose, festival=False):
+    """The evening story: the owner's avatar in the day's scene (or the festival's), full 9:16, one line and his sign."""
     from core import avatar_photo
     OUT.mkdir(exist_ok=True)
     picture = OUT / 'story_photo.jpg'
@@ -205,69 +215,43 @@ def festival_story(job, date, plan):
         look, score = made.get('look', ''), made.get('face_match', 0)
     else:
         try:
-            _, look, score = avatar_photo.scene(plan.get('outfit', 'festive everyday kurta'), plan.get('place', plan['name']),
-                                                'He smiles warmly at the camera, celebrating.', picture,
-                                                date.toordinal() + 3, log=log, width=1080, height=1920)
+            _, look, score = avatar_photo.scene(plan.get('outfit', 'a casual shirt with jeans'),
+                                                plan.get('place', plan.get('name') or plan.get('theme', 'nature')),
+                                                pose, picture, date.toordinal() + 3, log=log, width=1080, height=1920)
         except RuntimeError as error:
             raise Held(str(error)) from None
-    font = media._local(OUT, media.FONT_LATIN)
-    (OUT / 'greeting.txt').write_text(plan.get('greeting') or plan['name'], encoding='utf-8')
+    devanagari = media_devanagari(text)
+    font = media._local(OUT, media.FONT if devanagari else media.FONT_LATIN)
+    (OUT / 'greeting.txt').write_text(text, encoding='utf-8')
     media.run('-i', picture.resolve(), '-vf',
               'scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,'
               'drawbox=x=0:y=ih*0.74:w=iw:h=ih*0.16:color=black@0.35:t=fill,'
-              f'drawtext=fontfile={font}:textfile=greeting.txt:expansion=none:fontcolor=white:fontsize=84:'
+              f'drawtext=fontfile={font}:textfile=greeting.txt:expansion=none:fontcolor=white:fontsize={84 if festival else 66}:'
               'x=(w-tw)/2:y=h*0.82-th/2:borderw=3:bordercolor=black@0.5', '-q:v', 1, 'story.jpg', cwd=OUT)
     sign(OUT / 'story.jpg', vertical=True)
-    meta = {'type': 'story', 'theme': plan['name'], 'look': look, 'face_match': score, 'owner_face': True,
+    name = plan.get('name') or plan.get('theme', '')
+    meta = {'type': 'story', 'theme': name, 'line': text, 'look': look, 'face_match': score, 'owner_face': True,
             'caption': ''}
     try:
-        telegram.photo(OUT / 'story.jpg', f'📱 STORY {date:%a %d %b} 19:00 · {plan["name"]} (exact jo story mein lagega)'[:1000])
+        telegram.photo(OUT / 'story.jpg', f'📱 STORY {date:%a %d %b} 19:00 · {name} (exact jo story mein lagega)'[:1000])
     except Exception as error:
         log(f'Telegram preview failed: {error}')
     return meta
 
 
 def story(job):
-    """The evening story (festival days): the owner's avatar in the festival scene with the greeting."""
-    from core import avatar_photo
+    """The evening story: festival days the festival scene and greeting, other days the day's theme and one line."""
     date, plan = day_plan(job)
     if plan.get('greeting'):
-        return festival_story(job, date, plan)
-    text = banked(job, ('lines',)) or plan_story(job)
-    looks = avatar_photo.references()
-    if not looks:
-        raise RuntimeError('no avatar looks in assets/looks')
-    look = looks[(date.toordinal() + 5) % len(looks)]  # a different look from the morning post
-    OUT.mkdir(exist_ok=True)
-    font = media._local(OUT, media.FONT)
-    filters = ['scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920',
-               'drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.38:color=black@0.45:t=fill']
-    rows = []
-    for line in text['lines'][:2]:
-        rows += media.fit_text(line, OUT / font, 1080 * 0.86, 60, 38, max_lines=2)[0]
-    size = min(media.fit_text(line, OUT / font, 1080 * 0.86, 60, 38, max_lines=2)[1] for line in text['lines'][:2])
-    for row, line in enumerate(rows):
-        (OUT / f'story{row}.txt').write_text(line, encoding='utf-8')
-        y = round(1920 * 0.74 + (row - (len(rows) - 1) / 2) * size * 1.45)
-        filters.append(f'drawtext=fontfile={font}:textfile=story{row}.txt:expansion=none:fontcolor=white:'
-                       f'fontsize={size}:x=(w-tw)/2:y={y}-th/2:borderw=2:bordercolor=black@0.6')
-    media.run('-i', look.resolve(), '-vf', ','.join(filters), '-q:v', 1, 'story.jpg', cwd=OUT)
-    sign(OUT / 'story.jpg', vertical=True)
+        return avatar_story(job, date, plan, plan['greeting'], 'He smiles warmly at the camera, celebrating.', True)
+    text = banked(job, ('line',)) or plan_story(job)
     try:
-        remember_used(f'story: {text["lines"][0]}')
+        remember_used(f'story: {text["line"]}')
     except Exception as error:
-        log(f'story memory skipped: {error}')
-    meta = {'type': 'story', 'theme': text.get('mood', ''), 'lines': text['lines'], 'look': look.name,
-            'owner_face': True, 'caption': ''}
-    try:
-        telegram.photo(OUT / 'story.jpg', f'📱 STORY {date:%a %d %b} 19:00 (exact jo story mein lagega, 9:16)\n'
-                                          f'Mood: {text.get("mood", "")}'[:1000])
-    except Exception as error:
-        log(f'Telegram preview failed: {error}')
-    return meta
+        log(f'post memory skipped: {error}')
+    return avatar_story(job, date, plan, text['line'], STORY_POSE)
 
 
-# ---------------- shayari reel ----------------
 SHAYARI = SETTINGS['instagram'].get('shayari', {})
 FILLERS = ('इरशाद', 'वाह', 'तालियाँ', 'तालियां', 'मुकर्रर', 'क्या बात')
 
