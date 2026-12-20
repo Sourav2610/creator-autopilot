@@ -1,0 +1,38 @@
+name: Stage wardrobe
+run-name: 'Stage wardrobe ${{ github.event_name }}'
+# One wardrobe step a day on free Hugging Face GPUs, after the daily ZeroGPU quota refills: a tested
+# light-movement clip for a calm look (or, when all have one, a new everyday outfit). Committed to assets/looks.
+on:
+  schedule:
+    - cron: '15 11 * * *'  # 16:45 IST
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: stage-wardrobe
+  cancel-in-progress: false
+jobs:
+  step:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libegl1 libgles2
+          python -m pip install --quiet numpy pillow opencv-python-headless gradio_client mediapipe
+      - name: Wardrobe step
+        env:
+          PYTHONUNBUFFERED: '1'
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python -c "from core import wardrobe; print('Wardrobe step:', [p.name for p in wardrobe.daily()])"
+      - name: Save new stage looks
+        if: always()
+        run: |
+          git add assets/looks || true
+          if ! git diff --cached --quiet; then
+            git -c user.name="creator-autopilot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Wardrobe: daily stage step"
+            git pull --rebase -q origin main && git push -q origin HEAD:main
+          fi
