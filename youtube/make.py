@@ -143,7 +143,17 @@ def add_source_cards(beats, found, facts, limit):
     return out
 
 
-def make(job):
+def progress(job, message, **extra):
+    """Progress to the Worker; never while banking ahead (a report would create the job before its day)."""
+    if not job.get('banking'):
+        worker_api.report(job['id'], 'progress', message, **extra)
+
+
+def write(job):
+    """Research, fact sheet, script and SEO: every AI step of one item, returned as a pack (no rendering).
+
+    The pack is kept in Worker memory as pack:<job id>, so the bank can write days ahead while the free AI quota
+    is open and the day's job only renders."""
     kind = job.get('kind', 'short')
     vertical = kind == 'short'
     topic = pick_topic(job)
@@ -153,7 +163,7 @@ def make(job):
         radar.remember(topic, kind)
     except Exception as error:
         log(f'Topic memory skipped: {error}')
-    worker_api.report(job['id'], 'progress', f'Research: {topic}', topic=topic)
+    progress(job, f'Research: {topic}', topic=topic)
     plan = script.search_plan(topic)
     found = research.collect(topic, plan, plan.get('keys'), extra_urls=job.get('sources'))
     log(f'Sources found: {len(found["sources"])}')
@@ -163,7 +173,7 @@ def make(job):
                            'Nothing was invented; send source links with /banao or pick another topic.')
     names = ', '.join(p.get('name', '') for p in facts.get('people', [])[:6])
     log(f'Fact sheet: {len(facts.get("facts", []))} facts; people: {names}')
-    worker_api.report(job['id'], 'progress', f'{len(found["sources"])} sources, {len(facts["facts"])} facts. '
+    progress(job, f'{len(found["sources"])} sources, {len(facts["facts"])} facts. '
                       f'Log: {names}', topic=topic)
     rules = worker_api.guidance()
     if rules:
@@ -172,6 +182,7 @@ def make(job):
         found['material'] = f'Owner feedback for this version (follow it): {job["brief"]}\n\n' + found['material']
     saved, previous = previous_parts(job)
 
+    summary = ''
     if kind == 'short':
         parts = 3 if job.get('story') else 1
         written = script.short(topic, found['material'], int(job.get('part', 1)), parts, previous, facts)
@@ -186,6 +197,7 @@ def make(job):
             beats.append({'narration': '', 'big_word': 'पूरी कहानी', 'line': full['hi'], 'card': True,
                           'visual': beats[-1]['visual'], 'sfx': 'whoosh'})
         title, description, tags = written['title'], written['description'], written.get('tags', [])
+        summary = written.get('summary', '')
     else:
         film = script.long_film(topic, found['material'], kind, previous, facts)
         beats = []
@@ -195,12 +207,51 @@ def make(job):
             beats.extend(chapter['beats'])
         title, description, tags = film['title'], film['description'], film.get('tags', [])
     packed = seo.package(topic, title, description, tags, facts, vertical, plan.get('keys') or [], log=log)
+    if SETTINGS['youtube'].get('style', 'cinematic') == 'cinematic':
+        beats = add_source_cards(beats, found, facts, 1 if vertical else 6)
+    if kind == 'short' and job.get('story'):  # later parts build on this one, even when written days ahead
+        key, _ = story_key(job)
+        saved.setdefault('parts', {})[str(job.get('part', 1))] = summary or packed['title']
+        saved['topic'] = topic
+        worker_api.memory_put(f'story:{key}', saved)
+    return {'topic': topic, 'kind': kind, 'beats': beats, 'packed': packed, 'facts': facts,
+            'sources': found['sources'], 'summary': summary, 'written_at': time.strftime('%Y-%m-%d %H:%M')}
+
+
+def get_pack(job):
+    """The bank's pack for this job, unless the owner asked for a new version (feedback or a re-make)."""
+    if job.get('brief') or int(job.get('attempt', 1)) > 1 or job.get('fresh'):
+        return None
+    try:
+        pack = worker_api.memory_get(f'pack:{job["id"]}')
+        return pack if pack and pack.get('beats') else None
+    except Exception as error:
+        log(f'Bank unavailable: {error}')
+        return None
+
+
+def make(job):
+    kind = job.get('kind', 'short')
+    vertical = kind == 'short'
+    pack = get_pack(job)
+    if pack:
+        log(f'Using the written pack from the bank ({pack.get("written_at")}): no AI writing needed today')
+    else:
+        pack = write(job)
+        try:
+            worker_api.memory_put(f'pack:{job["id"]}', pack, days=14)
+        except Exception as error:
+            log(f'Pack not banked: {error}')
+    topic, beats, packed, facts = pack['topic'], pack['beats'], pack['packed'], pack['facts']
+    job['topic'] = topic
+    found = {'sources': pack['sources']}
     title, description, tags = packed['title'], packed['description'], packed['tags']
+    written = {'summary': pack.get('summary', '')}
+    for beat in beats:  # JSON turned picture paths into strings; the renderer makes pictures afresh anyway
+        beat.pop('picture', None)
     worker_api.report(job['id'], 'progress', f'Script ready: {title} ({len(beats)} beats)', title=title)
 
     cinematic = SETTINGS['youtube'].get('style', 'cinematic') == 'cinematic'
-    if cinematic:
-        beats = add_source_cards(beats, found, facts, 1 if vertical else 6)
     log('Generating pictures')
     sources = pictures(beats, OUT / 'images', vertical, both=vertical)
     face = None
@@ -246,11 +297,6 @@ def make(job):
         log(f'SEO check: {meta["seo_problems"]}')
     (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
 
-    if kind == 'short' and job.get('story'):
-        key, _ = story_key(job)
-        saved.setdefault('parts', {})[str(job.get('part', 1))] = meta['summary'] or title
-        saved['topic'] = topic
-        worker_api.memory_put(f'story:{key}', saved)
 
     minutes = f'{int(seconds // 60)}:{int(seconds % 60):02d}'
     caption = (f'▶️ {kind.upper()} preview ({minutes}) — exactly what goes on YouTube\n{title}\n'

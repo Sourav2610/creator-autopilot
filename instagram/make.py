@@ -336,14 +336,30 @@ def pad(seconds, mood):
     return (0.06 * chord * swell).astype(np.float32)  # louder in the pauses; ducked under the voice
 
 
+def banked_poem(job):
+    """The bank's shayari for this reel, unless the owner asked for a new version."""
+    if job.get('brief') or int(job.get('attempt', 1)) > 1 or not job.get('id'):
+        return None
+    try:
+        poem = worker_api.memory_get(f'pack:{job["id"]}')
+        return poem if poem and poem.get('lines') else None
+    except Exception as error:
+        log(f'Bank unavailable: {error}')
+        return None
+
+
 def reel(job):
     topic = job.get('topic') or 'adhoori mohabbat'
     if job.get('lines'):  # given lines (tests, or a poem the owner sent): no writing step, no AI quota needed
         poem = {'title': job.get('title') or topic, 'lines': job['lines'], 'poet': job.get('poet', ''),
                 'mood': job.get('mood', 'sad'), 'visual': job.get('visual', ''), 'caption': '', 'hashtags': []}
     else:
-        poem = write_shayari(topic, ' '.join(filter(None, [job.get('brief', ''), worker_api.guidance()])),
-                             job.get('id', ''))
+        poem = banked_poem(job)
+        if poem:
+            log('Shayari from the bank: no AI writing needed today')
+        else:
+            poem = write_shayari(topic, ' '.join(filter(None, [job.get('brief', ''), worker_api.guidance()])),
+                                 job.get('id', ''))
     if public_domain_poet(poem.get('poet')):
         poem['poet'] = public_domain_poet(poem['poet'])
     else:

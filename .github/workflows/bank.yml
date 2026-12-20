@@ -1,0 +1,49 @@
+name: Content bank
+run-name: 'Content bank ${{ github.event_name }}'
+# Writes the coming week's scripts and shayari ahead, so the day's jobs only render and never wait on AI quota.
+on:
+  schedule:
+    - cron: '20 8 * * *'   # 13:50 IST, just after Gemini's daily quota refills
+    - cron: '0 14 * * *'   # 19:30 IST
+    - cron: '0 20 * * *'   # 01:30 IST
+    - cron: '30 2 * * *'   # 08:00 IST
+  workflow_dispatch:
+    inputs:
+      days: {description: Days ahead, required: false, type: string, default: ''}
+permissions:
+  models: read
+  contents: read
+concurrency:
+  group: content-bank
+  cancel-in-progress: false
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --quiet numpy pillow opencv-python-headless
+      - name: Write ahead
+        env:
+          PYTHONUNBUFFERED: '1'
+          BANK_DAYS: ${{ inputs.days }}
+          BANK_REPORT: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_MODELS_TOKEN: ${{ github.token }}
+          OLLAMA_LOCAL: '1'
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python -m core.bank

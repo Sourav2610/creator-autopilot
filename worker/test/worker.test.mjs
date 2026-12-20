@@ -20,9 +20,18 @@ test('weekly YouTube plan matches the agreed cadence', () => {
   assert.equal(wedShort.publish_at, '2026-12-23T12:30:00.000Z'); // 18:00 IST
 });
 
-test('Instagram rotates themes daily at 09:00 IST', () => {
+test('Instagram: one stage reel a day at 20:00 IST, topic rotating daily', () => {
   const a = instagramSlots('2026-12-21', settings)[0];
   const b = instagramSlots('2026-12-22', settings)[0];
+  assert.equal(a.kind, 'reel');
+  assert.notEqual(a.topic, b.topic);
+  assert.equal(a.publish_at, '2026-12-21T14:30:00.000Z');
+});
+
+test('Instagram photo days still rotate themes at 09:00 IST', () => {
+  const photo = {...settings, instagram: {...settings.instagram, daily: 'photo'}};
+  const a = instagramSlots('2026-12-21', photo)[0];
+  const b = instagramSlots('2026-12-22', photo)[0];
   assert.notEqual(a.theme, b.theme);
   assert.equal(a.publish_at, '2026-12-21T03:30:00.000Z');
 });
@@ -144,8 +153,8 @@ test('afternoon tick produces tomorrow once; media expires', async () => {
   await tick(env, t);
   await tick(env, t);
   const jobs = calls.filter(c => c.url.includes('/dispatches')).map(c => c.body.inputs.job);
-  // Tomorrow's three items, plus the catch-up of today's 19:00 Short that nobody had produced yet; each once.
-  assert.deepEqual(jobs, ['yt-2026-12-23-0', 'yt-2026-12-23-1', 'ig-2026-12-23-0', 'yt-2026-12-22-0']);
+  // Tomorrow's three items, plus the catch-up of today's 19:00 Short and 20:00 reel that nobody had produced yet; each once.
+  assert.deepEqual(jobs, ['yt-2026-12-23-0', 'yt-2026-12-23-1', 'ig-2026-12-23-0', 'yt-2026-12-22-0', 'ig-2026-12-22-0']);
 
   const up = await worker.fetch(new Request('https://w.dev/media?hours=24', {method: 'POST',
     headers: {Authorization: `Bearer ${env.WORKER_SECRET}`, 'Content-Type': 'image/jpeg'}, body: new Uint8Array([1, 2, 3])}), env);
