@@ -360,7 +360,7 @@ def public_domain_poet(name):
 def pick_mode(job_id=''):
     """Copyright-free only: a public-domain classic or an original in the reference style, alternating."""
     mode = SHAYARI.get('source', 'classic_and_original')
-    if mode in ('classic_public_domain', 'original'):
+    if mode in ('classic_public_domain', 'original', 'famous'):
         return mode
     # 'classic_and_original' (and the retired 'credited_reference', which copied living poets): alternate daily.
     day = int(time.strftime('%j'))
@@ -372,6 +372,7 @@ def write_shayari(topic, brief='', job_id=''):
     mode = pick_mode(job_id)
     log(f'Shayari mode: {mode}')
     classic = mode == 'classic_public_domain'
+    famous = mode == 'famous'  # owner, 2026-12-20: well-known shayari like his references, poet credited
     credited = False  # copying living poets' posts is off: copyright-free policy
     used = used_lines()
 
@@ -385,20 +386,22 @@ def write_shayari(topic, brief='', job_id=''):
             if not source or any(_plain(line) not in _plain(source) for line in lines):
                 problems.append('Copy the lines exactly from one numbered reference post and give its number in "from".')
             return problems
-        if not 4 <= len(lines) <= 6:
+        if famous and not str(answer.get('poet') or '').strip():
+            problems.append('Name the poet who wrote these famous lines in "poet".')
+        if not (2 if famous else 4) <= len(lines) <= 6:
             problems.append('Give four to six lines (at least two full shers): a lone couplet feels unfinished.')
         for n, line in enumerate(lines, 1):
             if not media_devanagari(line) or not 3 <= len(line.split()) <= 11:
                 problems.append(f'Line {n} must be Devanagari with three to eleven words.')
             if any(word in line for word in FILLERS):
                 problems.append(f'Line {n}: no audience words (irshad, wah, taaliyan), only the poem.')
-        if examples and not classic and overlaps(lines, examples):
+        if examples and not (classic or famous) and overlaps(lines, examples):
             problems.append('Some words repeat a reference poem. Write completely new lines in that style.')
         if classic and not public_domain_poet(answer.get('poet')):
             problems.append('Only a poet who died before 1960 (Ghalib, Mir, Momin, Zauq, Daagh, Iqbal, Kabir, Akbar '
                             'Allahabadi, Hasrat Mohani, Fani, Jigar, Majaz, Zafar, Nazeer): name him in "poet".')
         if not problems:
-            problems += judge(lines, answer.get('poet', '') if classic else '')
+            problems += judge(lines, answer.get('poet', '') if (classic or famous) else '')
         return problems
 
     style = ''
@@ -411,6 +414,14 @@ def write_shayari(topic, brief='', job_id=''):
         task = (f'From the numbered reference posts, pick ONE shayari that fits: {topic}. Copy its four to six lines '
                 'exactly as written (only drop hashtags/emojis), put the post number in "from", and the poet\'s name in '
                 '"poet" if the post names one, else "".')
+    elif famous:
+        task = (f'Choose a FAMOUS, much-loved shayari (two to six lines: one or two shers of the same ghazal or nazm) '
+                f'on: {topic}, the kind shared again and again on Instagram shayari pages, by a well-known poet '
+                '(for example Jaun Elia, Ahmad Faraz, Faiz Ahmad Faiz, Mirza Ghalib, Bashir Badr, Rahat Indori, Gulzar, '
+                'Nida Fazli, Parveen Shakir, Waseem Barelvi, Munawwar Rana, Wasi Shah, Tehzeeb Hafi, Ali Zaryoun, '
+                'Kumar Vishwas). Quote it word for word exactly as the poet wrote it, in Devanagari; if you are not '
+                'sure of every word, choose another one you know exactly. Put the poet in "poet".'
+                + (' The reference posts below show the kind of shayari the owner loves.' if examples else ''))
     elif classic:
         task = (f'Choose a famous, well-known sher or short ghazal excerpt (two to six lines) on: {topic}, by a poet '
                 'who died before 1960 so the text is public domain in India (Ghalib, Mir Taqi Mir, Momin, Zauq, Daagh, '
@@ -430,6 +441,9 @@ def write_shayari(topic, brief='', job_id=''):
         '(place, time of day, light, weather, what he is doing; e.g. alone on a rainy railway platform at night), '
         '"action": in English, the one slow movement he makes in that scene (e.g. walks along the wet platform and '
         'looks back), '
+        '"icons": for each line, one picture that fits a word in it, from: diya, chai, moon, rain, heart, '
+        'broken_heart, tear, rose, clock, book, letter, bird, sun, waves, stars, eye, road, leaf, house, candle '
+        '(e.g. a line about a lamp\'s flame gets diya, about the last sip of tea gets chai), '
         '"caption": two-line Hinglish caption, "hashtags": 12 to 16 hashtags, "from": reference number or 0}',
         'You are a modern Hindi-Urdu poet and performer who knows how Instagram shayari is recited.',
         json_mode=True, check=check)
@@ -503,6 +517,8 @@ def reel(job):
                                  job.get('id', ''))
     if public_domain_poet(poem.get('poet')):
         poem['poet'] = public_domain_poet(poem['poet'])
+    elif pick_mode(job.get('id', '')) == 'famous' and poem.get('poet') and not job.get('lines'):
+        poem['poet'] = str(poem['poet']).strip()  # famous lines: always credit the poet
     else:
         poem['poet'] = ''  # original: no credit line
     lines = poem['lines']
@@ -561,6 +577,21 @@ def reel(job):
         speech += [audio, pause]
         cursor += seconds + len(pause) / media.RATE
     voice = np.concatenate(speech + [np.zeros(int(media.RATE * 1.5), np.float32)])
+    if owner_voice_used and SHAYARI.get('own_model', True):
+        # Version C: the cloned speech is passed through his own trained voice model (owner's pick, 2026-12-20:
+        # B alone sounds too thin). Same length out, so every line keeps its on-screen time.
+        try:
+            from core import rvc
+            media.write_wav(voice, OUT / 'voice_b.wav')
+            own = rvc.convert(OUT / 'voice_b.wav', OUT / 'voice_c.wav', OUT, log=log)
+            if own:
+                media.run('-i', Path(own).resolve(), '-ac', 1, '-ar', media.RATE, '-c:a', 'pcm_s16le', '-t', f'{len(voice) / media.RATE:.3f}',
+                          'voice_c_rate.wav', cwd=OUT)
+                deeper = media.read_wav(OUT / 'voice_c_rate.wav')
+                voice = np.pad(deeper, (0, max(0, len(voice) - len(deeper))))[:len(voice)]
+                log('Voice: his own trained model (version C)')
+        except Exception as error:
+            log(f'own voice model skipped: {str(error)[:160]}')
     if owner_voice_used:
         try:
             voice = owner_voice.polish(voice, OUT)
@@ -575,7 +606,7 @@ def reel(job):
     media.write_wav(mix, OUT / 'mix.wav')
     if doodled:
         from core import doodle
-        doodle.render(lines, timings, total, OUT / 'mix.wav', OUT / 'reel.mp4', OUT / 'doodle',
+        doodle.render(lines, timings, total, OUT / 'mix.wav', OUT / 'reel.mp4', OUT / 'doodle', icons=poem.get('icons'),
                       mood=poem.get('mood', 'sad'), title=poem.get('title', '') if len(poem.get('title', '')) <= 14 else '',
                       handle='@' + SETTINGS['instagram']['handle'], seed=int(time.strftime('%j')), log=log)
     else:

@@ -135,7 +135,7 @@
       "ride"
     ],
     "shayari": {
-      "source": "original",
+      "source": "famous",
       "reference_profiles": [],
       "repeat_first_line": true,
       "speed": 0.82,
@@ -146,7 +146,8 @@
       "revoice_engines": [
         "chatterbox"
       ],
-      "motion": "gentle"
+      "motion": "gentle",
+      "own_model": true
     },
     "meta_app_id": "2329222297930205",
     "meta_config_id": "1642617574311243",

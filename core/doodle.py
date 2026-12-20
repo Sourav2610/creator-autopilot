@@ -155,7 +155,7 @@ def _stroke(draw, points, progress, color, width):
     return path[-1]
 
 
-def render(lines, timings, total, audio, output, work, mood='sad', title='', handle='', seed=1, log=print):
+def render(lines, timings, total, audio, output, work, mood='sad', title='', handle='', seed=1, log=print, icons=None):
     """Render the reel to `output` (MP4 with `audio`); lines[i] is spoken at timings[i] = (start, seconds)."""
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
@@ -165,6 +165,9 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
     hand = font(work, 'hand', log)
     latin = font(work, 'latin', log)
     paper = _paper(palette, seed)
+    from core import doodle_icons
+    pictures = doodle_icons.pick(lines, icons, mood)  # a living picture under every line, matching its words
+    log(f'Doodle pictures: {", ".join(pictures)}')
     # Per line: rows of text masks, where each word ends (for the pen), the doodle and its timing.
     plan = []
     for index, (line, (start, seconds)) in enumerate(zip(lines, timings)):
@@ -189,7 +192,7 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
             y += mask.height - int(size * 0.55)
         weights = [len(w) + 2 for words in rows for w in words]
         finish = timings[index + 1][0] - 0.25 if index + 1 < len(timings) else total
-        kind = DOODLES[(seed + index * 3) % len(DOODLES)]
+        kind = ('underline', 'circle')[(seed + index) % 2]  # a pen mark on the last word; the picture says the rest
         x0 = min(p[1] for p in placed)
         x1 = max(p[1] + p[0].width for p in placed)
         # the box around the last word, for underline/circle; the whole block for the others
@@ -200,7 +203,8 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
         target = (word_x0, ink_top, last_x + last_mask.width, ink_bottom) if kind in ('underline', 'circle') \
             else (x0, top + int(size * 0.35), x1, top + block - int(size * 0.5))
         plan.append({'placed': placed, 'weights': weights, 'start': start, 'seconds': seconds, 'finish': finish,
-                     'kind': kind, 'points': _shape(kind, target, rng), 'seed': seed * 100 + index})
+                     'kind': kind, 'points': _shape(kind, target, rng), 'seed': seed * 100 + index,
+                     'picture': pictures[index], 'bottom': top + block})
     title_mask = None
     if title and timings and timings[0][0] > 1.5:  # the title, as large as fits inside the frame
         title_size = 230
@@ -265,6 +269,13 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
                     frame.paste(ink.crop((0, 0) + part.size), (x, y), alpha)
                 if pen and fade >= 1:
                     draw.ellipse([pen[0] - 7, pen[1] - 7, pen[0] + 7, pen[1] + 7], fill=palette['accent'])
+                appear = t - (item['start'] + 0.25)
+                if appear > 0:
+                    centre_y = max(item['bottom'] + 380, int(H * 0.64))
+                    doodle_icons.draw(frame, item['picture'], (W / 2, min(centre_y, int(H * 0.68))), 235, appear,
+                                      appear / 1.3, fade, palette,
+                                      wobble=lambda pts, k=item['seed'] + boil: _wobble(pts, k, 0.012))
+                    draw = ImageDraw.Draw(frame)
                 drawn = (t - (item['start'] + item['seconds'] * 0.85)) / 0.8
                 if drawn > 0 and fade > 0.05:
                     color = tuple(int(c * fade + b * (1 - fade)) for c, b in zip(palette['accent'], palette['bg']))

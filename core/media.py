@@ -255,6 +255,14 @@ def write_wav(samples, path):
         handle.writeframes((samples * 32767).astype('<i2').tobytes())
 
 
+
+def read_wav(path):
+    """Mono 16-bit wav (as write_wav makes, or ffmpeg with -ac 1) as float32 samples."""
+    with wave.open(str(path), 'rb') as handle:
+        data = np.frombuffer(handle.readframes(handle.getnframes()), '<i2').astype(np.float32) / 32767
+    return data
+
+
 # ---------------- edit ----------------
 MOTIONS = [
     ("1+0.13*on/{n}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"),           # slow push in
