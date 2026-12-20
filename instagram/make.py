@@ -528,14 +528,15 @@ def revoice(job):
         log(f'Seed-VC failed: {str(error)[:200]}')
     try:
         owner_voice._run({'mode': 'convert', 'ref': str(short), 'sources': [str(source)]}, OUT, 0, log)
-        results.append(('B', OUT / 'cloned' / 'line_00.wav'))
+        results.append(('B', OUT / 'cloned' / 'line_00.wav'))  # raw model output: no edge trimming, tails intact
     except Exception as error:
         log(f'Chatterbox VC failed: {str(error)[:200]}')
     if not results:
         raise RuntimeError('no voice conversion worked')
     for label, wav in results:
         name = f'revoice_{label.lower()}.mp3'
-        media.run('-i', wav, '-af', 'loudnorm=I=-16:TP=-1.5', '-ac', 1, '-c:a', 'libmp3lame', '-b:a', '192k', name,
+        # dynaudnorm lifts any stretch the separator left quiet, so the voice never dips mid-poem
+        media.run('-i', wav, '-af', 'dynaudnorm=f=300:g=15:p=0.9:m=8,loudnorm=I=-16:TP=-1.5', '-ac', 1, '-c:a', 'libmp3lame', '-b:a', '192k', name,
                   cwd=OUT)
         telegram.audio(OUT / name, f'Version {label}: usi reel ki shayari, usi timing mein, aapki awaaz mein')
     (OUT / 'meta.json').write_text(json.dumps({'type': 'revoice', 'versions': [l for l, _ in results]}),
