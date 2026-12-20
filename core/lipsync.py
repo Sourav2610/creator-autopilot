@@ -77,6 +77,19 @@ def stage_video(voice, output, folder, log=print, master=MASTER):
                   f'crop=iw:ih*0.95:0:0,scale={SIZE[0]}:{SIZE[1]}:force_original_aspect_ratio=increase,'
                   f'crop={SIZE[0]}:{SIZE[1]},format=yuv420p', '-t', total + 1, '-r', 25, '-c:v', 'libx264', '-crf', 16,
                   still)
+    from core import kaggle_lipsync
+    if kaggle_lipsync.ready():  # first choice: the whole poem in one go on Kaggle's free GPU
+        whole = folder / 'voice_all.wav'
+        with wave.open(str(whole), 'wb') as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(2)
+            handle.setframerate(rate)
+            handle.writeframes((np.clip(voice, -1, 1) * 32767).astype(np.int16).tobytes())
+        made = kaggle_lipsync.sync(still, whole, folder / 'kaggle_out.mp4', folder, log=log)
+        if made:
+            media.run('-i', made, '-an', '-vf', f'scale={SIZE[0]}:{SIZE[1]},fps=25,tpad=stop_mode=clone:stop_duration=2',
+                      '-t', f'{total:.3f}', '-c:v', 'libx264', '-crf', 16, '-pix_fmt', 'yuv420p', Path(output).resolve())
+            return Path(output), 1, 1
     token = os.environ.get('HF_TOKEN', '').strip()
     clients = [('account', lambda: _client(token))] if token else []
     clients.append(('guest', lambda: _client('')))
