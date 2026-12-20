@@ -71,13 +71,13 @@ t = time.time()
 frames = video(image=Image.open(still).convert('RGB').resize((w, h)), prompt=prompt,
                negative_prompt='worst quality, inconsistent motion, blurry, jittery, distorted, deformed face',
                width=w, height=h, num_frames=n, num_inference_steps=30, guidance_scale=3.0,
-               generator=torch.Generator('cpu').manual_seed(11)).frames[0]
+               generator=torch.Generator('cuda').manual_seed(11)).frames[0]
 export_to_video(frames, f'/kaggle/working/clip{i}.mp4', fps=24)
 print('DONE', round(load), round(time.time() - t), flush=True)
 """
 open('/kaggle/working/vid.py', 'w').write(VID)
 for i, s in enumerate(SCENES):
-    for mode in ('model', 'seq'):
+    for mode in ('model',):
         t = time.time()
         r = subprocess.run([sys.executable, '/kaggle/working/vid.py', str(i), f'{out}/still{i}.jpg',
                             s['move'] + ', ' + s['still'], '704', '416', '81', mode], capture_output=True, text=True)
