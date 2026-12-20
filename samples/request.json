@@ -1,2 +1,1 @@
-[{"workflow": "instagram.yml", "id": "ig-voice-test-6", "platform": "instagram", "kind": "reel", "topic": "intezaar", "source": "telegram", "attempt": 1, "voice_mode": "convert"},
- {"workflow": "instagram.yml", "id": "ig-voice-test-7", "platform": "instagram", "kind": "reel", "topic": "intezaar", "source": "telegram", "attempt": 1, "voice_mode": "clone"}]
+[{"workflow": "instagram.yml", "id": "ig-voice-test-8", "platform": "instagram", "kind": "reel", "topic": "intezaar", "source": "telegram", "attempt": 1}]

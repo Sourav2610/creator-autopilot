@@ -483,6 +483,11 @@ async function previewCard(env, job) {
 }
 
 async function publishJob(env, job) {
+  if (/test/i.test(job.id)) {  // test items are for listening/looking only, even if approved by mistake
+    job.status = 'stopped';
+    await putJob(env, job);
+    return say(env, `🧪 ${job.id} sirf test hai, isliye kabhi post nahi hoga.`);
+  }
   if (!['youtube', 'instagram'].includes(job.platform)) {
     job.status = 'failed';
     await putJob(env, job);

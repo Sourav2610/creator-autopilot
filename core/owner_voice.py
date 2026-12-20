@@ -83,6 +83,25 @@ def reference(folder, log=print):
     return ref
 
 
+def clean_edges(audio, rate=None):
+    """Cut the click/garble the model sometimes makes before the first word, then fade in and out softly."""
+    rate = rate or media.RATE
+    frame = rate // 100  # 10 ms
+    energy = np.array([np.sqrt(np.mean(audio[i:i + frame] ** 2)) for i in range(0, max(0, len(audio) - frame), frame)])
+    if len(energy) > 20:
+        loud = energy > max(0.02, float(np.max(energy)) * 0.12)
+        # The first run of at least 120 ms of steady sound is where speech starts; anything before is noise.
+        start = next((i for i in range(len(loud) - 12) if loud[i:i + 12].all()), 0)
+        audio = audio[max(0, start * frame - rate // 25):]
+        end = len(loud) - next((i for i in range(len(loud)) if loud[::-1][i]), 0)
+        audio = audio[:min(len(audio), end * frame + rate // 5)]
+    fade_in, fade_out = min(len(audio), rate // 40), min(len(audio), rate // 10)
+    audio = audio.astype(np.float32).copy()
+    audio[:fade_in] *= np.linspace(0, 1, fade_in, dtype=np.float32)
+    audio[len(audio) - fade_out:] *= np.linspace(1, 0, fade_out, dtype=np.float32)
+    return audio
+
+
 def _run(request, folder, count, log):
     out = folder / 'cloned'
     out.mkdir(parents=True, exist_ok=True)
@@ -100,7 +119,7 @@ def _run(request, folder, count, log):
         media.run('-i', wav, '-ac', 1, '-ar', media.RATE, '-c:a', 'pcm_s16le', fixed)
         with wave.open(str(fixed)) as handle:
             audio = np.frombuffer(handle.readframes(handle.getnframes()), np.int16).astype(np.float32) / 32768
-        result.append((audio / max(1e-6, float(np.max(np.abs(audio)))) * 0.9).astype(np.float32))
+        result.append(clean_edges(audio / max(1e-6, float(np.max(np.abs(audio)))) * 0.9))
     return result
 
 

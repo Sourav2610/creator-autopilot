@@ -306,6 +306,33 @@ def pad(seconds, mood):
     return (0.035 * chord * swell).astype(np.float32)
 
 
+def owner_background(target, seed=''):
+    """One of the owner's own photos, cropped 9:16 with his face in the upper part so the words sit below it."""
+    try:
+        from PIL import Image
+        from core import host
+        photos = host.host_photos(OUT / 'faces', limit=12, log=log)
+        if not photos:
+            return False
+        index = (int(time.strftime('%j')) + len(seed)) % len(photos)
+        path, (x, y, w, h) = photos[index]
+        with Image.open(path) as picture:
+            picture = picture.convert('RGB')
+            width, height = picture.size
+            crop_h = height
+            crop_w = round(crop_h * 9 / 16)
+            if crop_w > width:
+                crop_w, crop_h = width, round(width * 16 / 9)
+            left = min(max(0, x + w // 2 - crop_w // 2), width - crop_w)
+            top = min(max(0, y + h // 2 - round(crop_h * 0.24)), height - crop_h)
+            picture.crop((left, top, left + crop_w, top + crop_h)).save(target, quality=95)
+        log(f'Background: owner photo {index + 1} of {len(photos)}')
+        return True
+    except Exception as error:
+        log(f'owner photo background skipped: {str(error)[:150]}')
+        return False
+
+
 def reel(job):
     topic = job.get('topic') or 'adhoori mohabbat'
     poem = write_shayari(topic, ' '.join(filter(None, [job.get('brief', ''), worker_api.guidance()])), job.get('id', ''))
@@ -325,8 +352,10 @@ def reel(job):
     log(f'Shayari: {poem["title"]}')
     OUT.mkdir(exist_ok=True)
     background = OUT / 'bg.jpg'
-    media.image(poem['visual'], background, vertical=True,
-                style='cinematic, moody, soft bokeh, rain or dusk light, film grain, dark tones')
+    owner_face = owner_background(background, job.get('id', ''))
+    if not owner_face:
+        media.image(poem['visual'], background, vertical=True,
+                    style='cinematic, moody, soft bokeh, rain or dusk light, film grain, dark tones')
     # Voice each line separately so every word gets a known on-screen time.
     speech, timings, cursor = [], [], 1.2
     gap = np.zeros(int(media.RATE * 0.9), np.float32)
@@ -336,10 +365,12 @@ def reel(job):
     if SHAYARI.get('repeat_first_line', True) and len(lines) >= 4:
         spoken = [lines[0]] + lines  # mushaira andaaz: the opening line is said twice
     from core import owner_voice
-    mode = job.get('voice_mode') or SHAYARI.get('voice_mode', 'convert')
-    cloned = owner_voice.speak_lines(spoken, OUT, pace=0.35, emotion=0.55, speed=speed, mode=mode, log=log)
-    if cloned is None and mode == 'convert':
-        cloned = owner_voice.speak_lines(spoken, OUT, pace=0.35, emotion=0.55, mode='clone', log=log)
+    mode = job.get('voice_mode') or SHAYARI.get('voice_mode', 'clone')
+    # Shayari delivery: more feeling (emotion) and a slower, weightier pace (lower pace value).
+    emotion, pace = SHAYARI.get('emotion', 0.7), SHAYARI.get('pace', 0.3)
+    cloned = owner_voice.speak_lines(spoken, OUT, pace=pace, emotion=emotion, speed=speed, mode=mode, log=log)
+    if cloned is None and mode != 'clone':
+        cloned = owner_voice.speak_lines(spoken, OUT, pace=pace, emotion=emotion, mode='clone', log=log)
     owner_voice_used = cloned is not None
     for n, line in enumerate(spoken):
         audio = cloned[n] if cloned else media.speak(line, speed=speed)
@@ -401,7 +432,7 @@ def reel(job):
     except Exception as error:
         log(f'post memory skipped: {error}')
     meta = {'type': 'reel', 'title': poem['title'], 'caption': caption[:2200], 'seconds': round(total, 1),
-            'lines': lines, 'owner_voice': owner_voice_used}
+            'lines': lines, 'owner_voice': owner_voice_used, 'owner_face': owner_face}
     lock = '' if owner_voice_used else ('🔒 TEST ONLY: ye aawaz aapki nahi hai, isliye ye reel kabhi post nahi hogi.\n\n')
     try:
         telegram.video(OUT / 'reel.mp4', f'{lock}🎙️ Shayari reel preview: {poem["title"]}\n\n' + '\n'.join(lines))

@@ -139,7 +139,9 @@
       "reference_profiles": [],
       "repeat_first_line": true,
       "speed": 0.82,
-      "voice_mode": "convert"
+      "voice_mode": "clone",
+      "emotion": 0.7,
+      "pace": 0.3
     },
     "meta_app_id": "2329222297930205",
     "meta_config_id": "1642617574311243",
