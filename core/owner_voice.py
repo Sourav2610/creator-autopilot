@@ -58,7 +58,7 @@ def best_window(path, seconds):
     return float(np.argmax(sums)) / 10
 
 
-def reference(folder, log=print):
+def reference(folder, log=print, seconds=10.0, name='reference.wav'):
     """Download the owner's voice notes and cut the best reference: ~12 s of speech from the longest one."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -76,10 +76,11 @@ def reference(folder, log=print):
     if not clips:
         return None
     length, best = max(clips)
-    ref = folder / 'reference.wav'
-    start = best_window(best, 10.0)
-    media.run('-ss', round(start, 2), '-t', 10, '-i', best, '-af', 'loudnorm=I=-18', '-ac', 1, '-ar', 24000, ref)
-    log(f'Voice reference: 10s from {start:.0f}s of a {length:.0f}s note ({len(clips)} notes)')
+    ref = folder / name
+    seconds = min(seconds, length)
+    start = best_window(best, seconds)
+    media.run('-ss', round(start, 2), '-t', seconds, '-i', best, '-af', 'loudnorm=I=-18', '-ac', 1, '-ar', 24000, ref)
+    log(f'Voice reference: {seconds:.0f}s from {start:.0f}s of a {length:.0f}s note ({len(clips)} notes)')
     return ref
 
 

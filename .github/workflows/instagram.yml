@@ -76,6 +76,7 @@ jobs:
             out/story.jpg
             out/reel.mp4
             out/recite.mp3
+            out/revoice_*.mp3
           if-no-files-found: error
           retention-days: 3
           compression-level: 0

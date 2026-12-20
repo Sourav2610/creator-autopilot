@@ -495,13 +495,13 @@ def recite(job):
 def revoice(job):
     """Swap the reciter's voice in a reel for the owner's: same words, same pauses, same timing (for him only).
 
-    job: url (the reel's video file), parts [[start, end], ...] in seconds (the poem lines only).
-    The voice is first separated from the music, then each part is voice-converted and put back at its second.
+    job: url (the reel's video file), parts [[start, end], ...] in seconds: the poem only, from the first start to
+    the last end, converted in ONE piece so nothing is cut, sped up or levelled line by line. Two engines are tried
+    (Seed-VC and Chatterbox VC) and both are sent, so the owner can pick the one that sounds like him.
     """
     import subprocess
-    import wave
     from urllib.request import Request, urlopen
-    from core import owner_voice
+    from core import owner_voice, seedvc
     OUT.mkdir(exist_ok=True)
     with urlopen(Request(job['url'], headers={'User-Agent': 'Mozilla/5.0'}), timeout=120) as response:
         (OUT / 'src.mp4').write_bytes(response.read())
@@ -509,29 +509,38 @@ def revoice(job):
     owner_voice.setup(log)  # its own Python has torch and torchaudio, which the voice separator needs too
     python = str(owner_voice._python())
     subprocess.run([python, '-m', 'pip', 'install', '--quiet', 'demucs'], check=True)
-    subprocess.run([python, '-m', 'demucs', '--two-stems=vocals', '-n', 'htdemucs', '-o', str(OUT / 'sep'),
+    subprocess.run([python, '-m', 'demucs', '--two-stems=vocals', '-n', 'htdemucs_ft', '-o', str(OUT / 'sep'),
                     str(OUT / 'src.wav')], check=True)
-    vocals = OUT / 'sep' / 'htdemucs' / 'src' / 'vocals.wav'
-    parts, sources = job['parts'], []
-    for n, (start, end) in enumerate(parts):
-        source = OUT / f'part_{n:02d}.wav'
-        media.run('-ss', start, '-to', end, '-i', vocals, '-ac', 1, '-ar', 24000, source)
-        sources.append(str(source))
-    ref = owner_voice.reference(OUT / 'voice_ref', log)
-    if ref is None:
+    vocals = OUT / 'sep' / 'htdemucs_ft' / 'src' / 'vocals.wav'
+    first, last = job['parts'][0][0], job['parts'][-1][1]
+    source = OUT / 'poem_vocals.wav'
+    media.run('-ss', first, '-to', last, '-i', vocals, '-ac', 1, '-ar', 24000,
+              '-af', 'highpass=f=80,afftdn=nf=-30,agate=threshold=0.02:ratio=3', source)
+    folder = OUT / 'voice_ref'
+    short = owner_voice.reference(folder, log)
+    long = owner_voice.reference(folder, log, seconds=25.0, name='reference25.wav')
+    if short is None:
         raise RuntimeError('no voice notes from the owner')
-    converted = owner_voice._run({'mode': 'convert', 'ref': str(ref), 'sources': sources}, OUT, len(sources), log)
-    first, last = parts[0][0], parts[-1][1]
-    track = np.zeros(int(media.RATE * (last - first + 0.5)), np.float32)
-    for (start, _), audio in zip(parts, converted):
-        at = int(media.RATE * (start - first))
-        track[at:at + len(audio)] += audio[: len(track) - at]
-    media.write_wav(track, OUT / 'revoice.wav')
-    media.run('-i', 'revoice.wav', '-af', 'loudnorm=I=-16:TP=-1.5', '-c:a', 'libmp3lame', '-b:a', '192k',
-              'recite.mp3', cwd=OUT)
-    telegram.audio(OUT / 'recite.mp3', 'Usi reel ki shayari, usi timing mein, aapki awaaz mein')
-    (OUT / 'meta.json').write_text(json.dumps({'type': 'revoice', 'parts': parts}), encoding='utf-8')
-    log(f'Revoiced {len(parts)} parts, {last - first:.1f}s')
+    results = []
+    try:
+        results.append(('A', seedvc.convert(source, long, OUT / 'seedvc', log=log)))
+    except Exception as error:
+        log(f'Seed-VC failed: {str(error)[:200]}')
+    try:
+        owner_voice._run({'mode': 'convert', 'ref': str(short), 'sources': [str(source)]}, OUT, 0, log)
+        results.append(('B', OUT / 'cloned' / 'line_00.wav'))
+    except Exception as error:
+        log(f'Chatterbox VC failed: {str(error)[:200]}')
+    if not results:
+        raise RuntimeError('no voice conversion worked')
+    for label, wav in results:
+        name = f'revoice_{label.lower()}.mp3'
+        media.run('-i', wav, '-af', 'loudnorm=I=-16:TP=-1.5', '-ac', 1, '-c:a', 'libmp3lame', '-b:a', '192k', name,
+                  cwd=OUT)
+        telegram.audio(OUT / name, f'Version {label}: usi reel ki shayari, usi timing mein, aapki awaaz mein')
+    (OUT / 'meta.json').write_text(json.dumps({'type': 'revoice', 'versions': [l for l, _ in results]}),
+                                   encoding='utf-8')
+    log(f'Revoiced {last - first:.1f}s: versions {", ".join(l for l, _ in results)}')
 
 
 def main():
