@@ -202,7 +202,9 @@ def write(job):
         film = script.long_film(topic, found['material'], kind, previous, facts)
         beats = []
         for number, chapter in enumerate(film['chapters'], 1):
+            first = (chapter['beats'][0].get('narration') or '').split('।')[0]
             beats.append({'narration': '', 'big_word': chapter['heading'][:40], 'line': f'अध्याय {number}',
+                          'sub': first[:70] + ('…' if len(first) > 70 else ''),
                           'card': True, 'visual': chapter['beats'][0]['visual'], 'sfx': 'impact'})
             beats.extend(chapter['beats'])
         title, description, tags = film['title'], film['description'], film.get('tags', [])
@@ -251,11 +253,13 @@ def make(job):
         beat.pop('picture', None)
     worker_api.report(job['id'], 'progress', f'Script ready: {title} ({len(beats)} beats)', title=title)
 
-    cinematic = SETTINGS['youtube'].get('style', 'cinematic') == 'cinematic'
+    style = SETTINGS['youtube'].get('style', 'cinematic')
+    film = style == 'film'  # owner, 2026-12-20: calm movie-like films, as in his own Sumitra-Shiva videos
+    cinematic = style in ('cinematic', 'film')
     log('Generating pictures')
-    sources = pictures(beats, OUT / 'images', vertical, both=vertical)
+    sources = pictures(beats, OUT / 'images', vertical and not film, both=vertical)
     face = None
-    if cinematic:
+    if cinematic and not film:
         try:
             face = add_host(beats, vertical)
         except Exception as error:  # the owner's face is a bonus; never lose the video over it
@@ -263,8 +267,12 @@ def make(job):
     log('Recording voice and rendering')
     OUT.mkdir(exist_ok=True)
     video = OUT / 'video.mp4'
-    render = cinema.assemble if cinematic else media.assemble
-    seconds = render(OUT / 'work', beats, video, vertical=vertical, brand=SETTINGS['youtube']['channel_name'], log=log)
+    if film:
+        seconds = cinema.assemble(OUT / 'work', beats, video, vertical=vertical, brand=SETTINGS['youtube']['channel_name'],
+                                  log=log, film=True, title=title[:40] if vertical else '')
+    else:
+        render = cinema.assemble if cinematic else media.assemble
+        seconds = render(OUT / 'work', beats, video, vertical=vertical, brand=SETTINGS['youtube']['channel_name'], log=log)
     log(f'Rendered {seconds:.1f}s, {video.stat().st_size / 1e6:.1f} MB')
     chapters = []
     if not vertical:

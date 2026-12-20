@@ -9,6 +9,7 @@ What the reference documentaries do, rebuilt with free tools on the runner:
 - Source cards: the real source and the sentence a fact came from, highlighted, pushed in on screen.
 Text (big word, caption, channel name) is drawn by FFmpeg so Hindi letters are shaped correctly.
 """
+import os
 from pathlib import Path
 import subprocess
 import textwrap
@@ -82,6 +83,14 @@ def grade(rgb, mood):
         img = np.clip((img - 0.5) * 1.18 + 0.5, 0, 1)
     img = np.clip(img, 0, 1)
     return (img * 255).astype(np.uint8) if img.dtype != np.uint8 else img
+
+
+def film_grade(rgb):
+    """Natural colour like a period drama: keep the real colours, a touch warmer, gentle contrast, soft blacks."""
+    img = rgb.astype(np.float32) / 255
+    img = img * np.array([1.04, 1.0, 0.94], np.float32)
+    img = np.clip((img - 0.5) * 1.08 + 0.5, 0, 1) * 0.96 + 0.02
+    return (np.clip(img, 0, 1) * 255).astype(np.uint8)
 
 
 # ---------------- overlays ----------------
@@ -190,7 +199,7 @@ TRANSITION_FRAMES = {'flash': 6, 'dip': 7, 'burn': 8, 'whip': 5, 'glitch': 5}
 
 
 def shot(work, index, picture, seconds, vertical=True, mood='tension', framing='wide', move='push',
-         transition='cut', text_filters=(), depth=None, seed=0, embers=False, leak=True):
+         transition='cut', text_filters=(), depth=None, seed=0, embers=False, leak=True, film=False):
     """Render one shot to work/shotNNNN.mp4 and return its path."""
     cv2 = _cv2()
     work = Path(work)
@@ -202,7 +211,8 @@ def shot(work, index, picture, seconds, vertical=True, mood='tension', framing='
         depth = depth_map(rgb)
     elif depth.shape[:2] != rgb.shape[:2]:
         depth = cv2.resize(depth, (rgb.shape[1], rgb.shape[0]))
-    src, dsrc = _framing(grade(rgb, mood), depth, w, h, framing, rng)
+    src, dsrc = _framing(film_grade(rgb) if film and mood != 'none' else grade(rgb, mood), depth, w, h, framing, rng)
+    leak = leak and not film
     sh, sw = src.shape[:2]
     frames = max(1, round(seconds * FPS))
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -229,7 +239,7 @@ def shot(work, index, picture, seconds, vertical=True, mood='tension', framing='
             py = strength * (dy * h * 0.9 + (zoom - 1) * (yy - h / 2) * 0.9) * d
             frame = cv2.remap(src, bx - px, by - py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
             img = frame.astype(np.float32) * vignette
-            specks = dust.frame()[..., None]
+            specks = dust.frame()[..., None] * (0 if film else 1)
             img = img + specks * (np.array([255, 140, 60], np.float32) if (embers or mood == 'horror') else 200)
             if leak:
                 img = img + light_leak(w, h, t, leak_seed)[..., None] * warm * (0.10 + 0.05 * np.sin(t * 6))
@@ -315,7 +325,8 @@ SFX_FOR_BEAT = {'impact': ['boom', 'braam', 'hit'], 'riser': ['riser'], 'heartbe
                 'whoosh': ['whoosh'], 'tick': ['tick']}
 
 
-def assemble(work, beats, output, vertical=True, brand='', speed=1.05, log=print, seed=11, shot_seconds=3.0):
+def assemble(work, beats, output, vertical=True, brand='', speed=1.05, log=print, seed=11, shot_seconds=3.0,
+             film=False, title=''):
     """beats: [{narration, big_word, line, pictures|picture, mood, sfx, card?, source_card?}] -> finished MP4."""
     from core import sound
     cv2 = _cv2()
@@ -324,6 +335,9 @@ def assemble(work, beats, output, vertical=True, brand='', speed=1.05, log=print
     rng = np.random.default_rng(seed)
     depth_cache, voice, cues, moods, shots = {}, [], [], [], []
     cursor, last_move = 0.0, None
+    final_vertical = vertical
+    if film:  # a calm film: 16:9 frames throughout, longer shots, cuts and dissolves only, no flashes or whooshes
+        vertical, shot_seconds = False, max(shot_seconds, 5.0)
 
     def depth_for(picture):
         if isinstance(picture, np.ndarray):  # the host's own photo
@@ -351,13 +365,18 @@ def assemble(work, beats, output, vertical=True, brand='', speed=1.05, log=print
         speech = np.pad(speech, (0, max(0, round(frames / FPS * media.RATE) - len(speech))))[: round(frames / FPS * media.RATE)]
         voice.append(speech)
         pictures = beat.get('pictures') or [beat['picture']]
-        transition = rng.choice(TRANSITION_BY_MOOD.get(mood, ['flash', 'whip', 'dip'])) if b else 'dip'
-        if b == 0:
+        transition = ('dip' if film else rng.choice(TRANSITION_BY_MOOD.get(mood, ['flash', 'whip', 'dip']))) if b else 'dip'
+        if b == 0 and not film:
             cues.append((0.0, 'braam'))
-        for kind in SFX_FOR_BEAT.get(beat.get('sfx') or '', []):
+        for kind in SFX_FOR_BEAT.get(beat.get('sfx') or '', []) if not film else []:
             cues.append((cursor, rng.choice(SFX_FOR_BEAT[beat['sfx']])))
             break
-        if beat.get('source_card'):
+        if film and beat.get('card'):
+            rgb = film_card(work, b, beat.get('line', ''), beat.get('big_word', ''), beat.get('sub', ''))
+            shots.append(shot(work, len(shots), rgb, frames / FPS, False, 'none', 'wide', 'drift', 'dip',
+                              depth=np.full(rgb.shape[:2], 0.5, np.float32), seed=int(rng.integers(1 << 30)), film=True))
+            cues.append((cursor, 'swell'))
+        elif beat.get('source_card'):
             card = beat['source_card']
             bg = cv2.cvtColor(cv2.imread(str(pictures[0])), cv2.COLOR_BGR2RGB)
             rgb, depth = source_card(bg, card['source'], card['quote'], vertical)
@@ -375,13 +394,14 @@ def assemble(work, beats, output, vertical=True, brand='', speed=1.05, log=print
             for i in range(count):
                 picture = pictures[i % len(pictures)]
                 framing = 'wide' if i < len(pictures) else ['close', 'detail', 'close', 'wide'][i % 4]
-                move = rng.choice([m for m in MOVES if m != last_move])
+                move = rng.choice([m for m in (FILM_MOVES if film else MOVES) if m != last_move])
                 last_move = move
-                cut = transition if i == 0 else rng.choice(['cut', 'cut', 'whip', 'flash'] if mood != 'grief' else ['cut', 'dip'])
-                text = media.text_layers(work, b, beat.get('big_word', ''), beat.get('line', ''), vertical, False,
-                                         brand, show_big=(i == 0), fade_line=(i == 0))
+                cut = transition if i == 0 else (rng.choice(['cut', 'cut', 'dip']) if film else
+                                                 rng.choice(['cut', 'cut', 'whip', 'flash'] if mood != 'grief' else ['cut', 'dip']))
+                text = () if film else media.text_layers(work, b, beat.get('big_word', ''), beat.get('line', ''), vertical,
+                                                        False, brand, show_big=(i == 0), fade_line=(i == 0))
                 shots.append(shot(work, len(shots), picture, (edges[i + 1] - edges[i]) / FPS, vertical, mood, framing,
-                                  move, cut, text, depth=depth_for(picture), seed=int(rng.integers(1 << 30))))
+                                  move, cut, text, depth=depth_for(picture), seed=int(rng.integers(1 << 30)), film=film))
                 if cut != 'cut':  # plain cuts stay silent; only whips, flashes and dips get a sound
                     cues.append((cursor + edges[i] / FPS, SFX_FOR_TRANSITION.get(cut, 'whoosh')))
         cursor += frames / FPS
@@ -396,6 +416,62 @@ def assemble(work, beats, output, vertical=True, brand='', speed=1.05, log=print
     media.run('-f', 'concat', '-safe', 0, '-i', listing, '-i', audio, '-map', '0:v', '-map', '1:a',
               '-c:v', 'copy', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '160k',
               '-ar', '48000', '-movflags', '+faststart', '-shortest', output)
+    if film:
+        raw = Path(output).with_name('film_raw.mp4')
+        Path(output).replace(raw)
+        film_finish(work, raw, output, final_vertical, title)
     media.run('-xerror', '-v', 'error', '-i', output, '-f', 'null', '-')
     log(f'{len(shots)} shots, {len(cues)} sound cues, moods: {[m for _, m in moods]}')
     return media.duration(output)
+
+
+# ---------------- film look (owner, 2026-12-20: like his movie-style documentaries) ----------------
+GOLD, CARD_BG = '0xC9A46A', '0x14110F'
+FILM_MOVES = ['push', 'pull', 'drift', 'truck_left', 'truck_right']
+
+
+def film_card(work, index, label, title, sub=''):
+    """A chapter card as in his reference films: near-black, a small gold label, a large title, a grey line of
+    detail, a thin gold rule with a dot. Text is drawn by ffmpeg, which shapes Devanagari correctly."""
+    work = Path(work)
+    font = media._local(work, media.FONT)
+    regular = media._local(work, os.environ.get('FONT_HINDI_REGULAR', '/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf'))
+    regular = regular if (work / regular).exists() else font
+    parts = []
+    for name, text in (('label', label), ('title', title), ('sub', sub)):
+        (work / f'card{index}_{name}.txt').write_text(text or ' ', encoding='utf-8')
+    dot = 0.25 + 0.6 * ((index * 37) % 100) / 100
+    parts += [f"drawtext=fontfile={regular}:textfile=card{index}_label.txt:expansion=none:fontcolor={GOLD}:fontsize=34:x=300:y=h*0.36",
+              f"drawtext=fontfile={regular}:textfile=card{index}_title.txt:expansion=none:fontcolor=0xF2EEE6:fontsize=96:x=296:y=h*0.36+60",
+              f"drawtext=fontfile={regular}:textfile=card{index}_sub.txt:expansion=none:fontcolor=0xA49C92:fontsize=36:x=300:y=h*0.36+215",
+              f'drawbox=x=300:y=ih*0.36+330:w=iw*0.42:h=2:color={GOLD}@0.7:t=fill',
+              f'drawbox=x=300+iw*0.42*{dot:.2f}-6:y=ih*0.36+318:w=12:h=12:color={GOLD}:t=fill',
+              'vignette=PI/3.2']
+    out = work / f'card{index:04d}.png'
+    media.run('-f', 'lavfi', '-i', f'color=c={CARD_BG}:s=1920x1080:d=1', '-frames:v', 1, '-vf', ','.join(parts),
+              out.name, cwd=work)
+    cv2 = _cv2()
+    return cv2.cvtColor(cv2.imread(str(out)), cv2.COLOR_BGR2RGB)
+
+
+def film_finish(work, video, output, vertical, title='', tag='नाट्य रूपांतरण'):
+    """Letterbox bars and the dramatisation tag (16:9); for a Short, the 16:9 film in the middle of a blurred copy
+    of itself with the title above, the way his reference Shorts look."""
+    work = Path(work)
+    font = media._local(work, media.FONT)
+    (work / 'film_tag.txt').write_text(tag, encoding='utf-8')
+    (work / 'film_title.txt').write_text(title or ' ', encoding='utf-8')
+    bars = 'drawbox=x=0:y=0:w=iw:h=ih*0.115:color=black:t=fill,drawbox=x=0:y=ih*0.885:w=iw:h=ih*0.115:color=black:t=fill'
+    tag_text = (f"drawtext=fontfile={font}:textfile=film_tag.txt:expansion=none:fontcolor=white@0.85:fontsize=26:"
+                "x=w-tw-40:y=h*0.115+24:box=1:boxcolor=black@0.45:boxborderw=8")
+    if not vertical:
+        vf = f'{bars},{tag_text}'
+    else:
+        vf = (f'split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:2,'
+              f'eq=brightness=-0.18[bg];[b]scale=1080:-2,{bars},{tag_text}[fg];[bg][fg]overlay=0:(H-h)/2,'
+              f"drawtext=fontfile={font}:textfile=film_title.txt:expansion=none:fontcolor=white:fontsize=58:"
+              "x=(w-tw)/2:y=h*0.17:borderw=2:bordercolor=black@0.6")
+    media.run('-i', Path(video).resolve(), '-filter_complex', vf + '[v]', '-map', '[v]', '-map', '0:a',
+              '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-c:a', 'copy',
+              '-movflags', '+faststart', Path(output).resolve(), cwd=work)
+    return output
