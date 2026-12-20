@@ -155,7 +155,43 @@
     "live": false,
     "story": false,
     "story_time": "19:00",
-    "week": {"mon": {"theme": "Mahadev temple", "outfit": "a plain white cotton kurta with white pajama", "place": "the courtyard of an old Shiva temple at sunrise, brass bells and diyas, soft morning light", "story": "bhakti"}, "tue": {"theme": "cafe", "outfit": "an olive green casual shirt, sleeves rolled up, with blue jeans", "place": "a cosy cafe by a big window with warm light, a cup of chai on the wooden table", "story": "dosti"}, "wed": {"theme": "city night", "outfit": "a black bomber jacket over a grey t-shirt with black jeans", "place": "a city street at night with soft neon reflections on wet road and bokeh lights", "story": "tanhai"}, "thu": {"theme": "mountains travel", "outfit": "a navy blue hoodie with grey jeans", "place": "a mountain viewpoint in the Himalayas with pine trees and clouds, cool daylight", "story": "safar"}, "fri": {"theme": "style", "outfit": "a charcoal grey two-piece coat suit with a white shirt and no tie", "place": "a stylish old haveli corridor with arches and warm golden light", "story": "khud se mohabbat"}, "sat": {"theme": "sunset ride", "outfit": "a brown leather jacket over a black t-shirt with dark jeans", "place": "an open highway at sunset standing beside a motorbike seen from the side so no number plate is visible", "story": "yaadein"}, "sun": {"theme": "ghat peace", "outfit": "a sky blue cotton kurta with off-white pajama", "place": "the stone steps of a river ghat in the evening with diyas floating on the water", "story": "maa"}},
+    "week": {
+      "mon": {
+        "theme": "bhakti",
+        "outfit": "a plain white cotton kurta with white pajama",
+        "place": "the courtyard of an old Shiva temple at sunrise, brass bells and diyas, soft morning light"
+      },
+      "tue": {
+        "theme": "cinematic",
+        "outfit": "a black t-shirt with dark jeans and a brown leather jacket",
+        "place": "a moody city street at blue hour with warm street lamps and light haze, cinematic colour grade"
+      },
+      "wed": {
+        "theme": "nature",
+        "outfit": "an olive green casual shirt, sleeves rolled up, with beige chinos",
+        "place": "a green valley with a waterfall and soft mist, natural daylight"
+      },
+      "thu": {
+        "theme": "bike ride",
+        "outfit": "a black bomber jacket over a grey t-shirt with black jeans",
+        "place": "a mountain highway, standing beside a black motorbike seen from the side so no number plate is visible"
+      },
+      "fri": {
+        "theme": "book reading",
+        "outfit": "a beige knitted sweater with dark trousers",
+        "place": "a cosy cafe corner by a big window, reading a book with a cup of chai, warm light"
+      },
+      "sat": {
+        "theme": "Thar travel",
+        "outfit": "a navy blue hoodie with grey jeans",
+        "place": "a desert road at golden hour leaning on a black Mahindra Thar seen from the side so no number plate is visible"
+      },
+      "sun": {
+        "theme": "sports",
+        "outfit": "a white sports t-shirt with black track pants and sneakers",
+        "place": "a local cricket ground in the evening holding a cricket bat, golden light"
+      }
+    },
     "reel_time": "20:00",
     "reel_topics": [
       "adhoori mohabbat",
@@ -170,7 +206,45 @@
       "judaai",
       "khud se mohabbat",
       "umeed"
-    ]
+    ],
+    "festivals": {
+      "2026-12-25": {
+        "name": "Christmas",
+        "outfit": "a red sweater with dark jeans",
+        "place": "a warmly lit street with fairy lights and a decorated Christmas tree",
+        "greeting": "Merry Christmas"
+      },
+      "2027-01-01": {
+        "name": "New Year",
+        "outfit": "a navy blue blazer over a white t-shirt with dark jeans",
+        "place": "a rooftop at night with fireworks in the sky",
+        "greeting": "Happy New Year 2027"
+      },
+      "2027-01-13": {
+        "name": "Lohri",
+        "outfit": "a mustard yellow cotton kurta with white pajama",
+        "place": "beside a Lohri bonfire at night with family and friends in the background",
+        "greeting": "Happy Lohri"
+      },
+      "2027-01-26": {
+        "name": "Republic Day",
+        "outfit": "a plain white cotton kurta with a tricolour scarf",
+        "place": "in front of India Gate with the Indian flag waving in the morning sky",
+        "greeting": "Happy Republic Day"
+      },
+      "2027-08-15": {
+        "name": "Independence Day",
+        "outfit": "a plain white cotton kurta with a tricolour scarf",
+        "place": "a rooftop at sunrise holding the Indian flag",
+        "greeting": "Happy Independence Day"
+      },
+      "2027-10-02": {
+        "name": "Gandhi Jayanti",
+        "outfit": "a plain white khadi kurta with white pajama",
+        "place": "a peaceful ashram courtyard with a charkha",
+        "greeting": "Gandhi Jayanti"
+      }
+    }
   },
   "ai": {
     "text_chain": [

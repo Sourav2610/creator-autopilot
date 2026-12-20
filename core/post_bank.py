@@ -47,6 +47,15 @@ def make(date):
         {'text': text, 'engine': engine, 'look': look, 'face_match': score, 'made': time.strftime('%Y-%m-%d %H:%M')},
         ensure_ascii=False, indent=1), encoding='utf-8')
     log(f'{post_id}: picture kept ({engine}, {look}, face {score})')
+    if plan.get('greeting'):  # festival day: its story picture too (full 9:16)
+        story_id = f'ig-{date}-1'
+        engine, look, score = avatar_photo.scene(plan.get('outfit', 'festive everyday kurta'), plan.get('place', plan['name']),
+                                                 'He smiles warmly at the camera, celebrating.', POSTS / f'{story_id}.jpg',
+                                                 date.toordinal() + 3, log=log, width=1080, height=1920)
+        (POSTS / f'{story_id}.json').write_text(json.dumps({'engine': engine, 'look': look, 'face_match': score},
+                                                           indent=1), encoding='utf-8')
+        for leftover in POSTS.glob('candidate_*.jpg'):
+            leftover.unlink()
 
 
 def main(days=3):

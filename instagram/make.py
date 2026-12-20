@@ -82,6 +82,9 @@ def day_plan(job):
         date = dt.date.fromisoformat(job.get('date') or job['id'].split('-', 1)[1][:10])
     except Exception:
         date = dt.date.today()
+    festival = SETTINGS['instagram'].get('festivals', {}).get(str(date))
+    if festival:  # festival days: the festival's own look, place and greeting
+        return date, {'theme': festival['name'], **festival}
     return date, SETTINGS['instagram'].get('week', {}).get(WEEKDAYS[date.weekday()], {})
 
 
@@ -110,7 +113,9 @@ def plan_photo(job):
                   + '\n- '.join(mine))
     return ai.ask(
         f'Plan the Instagram photo post for {date:%A}. Theme: {theme}. Place: {plan.get("place", theme)}. '
-        f'Outfit: {plan.get("outfit", "casual everyday clothes")}.{brief}\n'
+        f'Outfit: {plan.get("outfit", "casual everyday clothes")}.'
+        + (f' Today is {plan["name"]}: the caption wishes everyone ({plan.get("greeting", "")}) warmly.' if plan.get('greeting') else '')
+        + f'{brief}\n'
         f'Recent posts (do not repeat their caption): {"; ".join(used_lines()[-25:])}\n'
         'Return JSON {"pose": one English sentence on his natural pose and expression in that place (candid, '
         'relaxed, no props that hide his face), "caption": Hinglish caption of two to four lines with one emoji at '
@@ -188,10 +193,46 @@ def plan_story(job):
         return {'lines': STORY_FALLBACK.get(mood, STORY_FALLBACK['safar']), 'mood': mood}
 
 
+def festival_story(job, date, plan):
+    """Festival day story: the owner's avatar in the festival scene, full 9:16, with the greeting and signature."""
+    from core import avatar_photo
+    OUT.mkdir(exist_ok=True)
+    picture = OUT / 'story_photo.jpg'
+    ahead = ROOT / 'assets' / 'posts' / f'ig-{date}-1'
+    if ahead.with_suffix('.jpg').exists() and not job.get('brief') and int(job.get('attempt', 1)) == 1:
+        picture.write_bytes(ahead.with_suffix('.jpg').read_bytes())
+        made = json.loads(ahead.with_suffix('.json').read_text(encoding='utf-8')) if ahead.with_suffix('.json').exists() else {}
+        look, score = made.get('look', ''), made.get('face_match', 0)
+    else:
+        try:
+            _, look, score = avatar_photo.scene(plan.get('outfit', 'festive everyday kurta'), plan.get('place', plan['name']),
+                                                'He smiles warmly at the camera, celebrating.', picture,
+                                                date.toordinal() + 3, log=log, width=1080, height=1920)
+        except RuntimeError as error:
+            raise Held(str(error)) from None
+    font = media._local(OUT, media.FONT_LATIN)
+    (OUT / 'greeting.txt').write_text(plan.get('greeting') or plan['name'], encoding='utf-8')
+    media.run('-i', picture.resolve(), '-vf',
+              'scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,'
+              'drawbox=x=0:y=ih*0.74:w=iw:h=ih*0.16:color=black@0.35:t=fill,'
+              f'drawtext=fontfile={font}:textfile=greeting.txt:expansion=none:fontcolor=white:fontsize=84:'
+              'x=(w-tw)/2:y=h*0.82-th/2:borderw=3:bordercolor=black@0.5', '-q:v', 1, 'story.jpg', cwd=OUT)
+    sign(OUT / 'story.jpg', vertical=True)
+    meta = {'type': 'story', 'theme': plan['name'], 'look': look, 'face_match': score, 'owner_face': True,
+            'caption': ''}
+    try:
+        telegram.photo(OUT / 'story.jpg', f'📱 STORY {date:%a %d %b} 19:00 · {plan["name"]} (exact jo story mein lagega)'[:1000])
+    except Exception as error:
+        log(f'Telegram preview failed: {error}')
+    return meta
+
+
 def story(job):
-    """The evening story: one of the owner's avatar looks, full 9:16, with a two-line shayari and his signature."""
+    """The evening story (festival days): the owner's avatar in the festival scene with the greeting."""
     from core import avatar_photo
     date, plan = day_plan(job)
+    if plan.get('greeting'):
+        return festival_story(job, date, plan)
     text = banked(job, ('lines',)) or plan_story(job)
     looks = avatar_photo.references()
     if not looks:

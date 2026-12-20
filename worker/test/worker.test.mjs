@@ -262,3 +262,10 @@ test('approved Instagram items wait unposted until Instagram is live', async () 
   assert.equal(calls.filter(c => c.url.includes('publish.yml')).length, 0);
   assert.equal(JSON.parse(await env.STATE.get('job:ig-2026-12-19-0')).status, 'waiting_live');
 });
+
+test('festival days get a festival post and story', () => {
+  const slots = instagramSlots('2026-12-25', settings);
+  assert.deepEqual(slots.map(s => s.kind), ['photo', 'story']);
+  assert.equal(slots[0].theme, 'Christmas');
+  assert.equal(instagramSlots('2026-12-24', settings).length, 1);
+});
