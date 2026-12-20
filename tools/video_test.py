@@ -36,7 +36,8 @@ subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-U', 'diffusers',
 import torch
 from diffusers import StableDiffusionXLPipeline
 from diffusers.utils import export_to_video
-SCENES = json.loads(open('/kaggle/input/' + os.listdir('/kaggle/input')[0] + '/scenes.json').read())
+import glob
+SCENES = json.loads(open(glob.glob('/kaggle/input/**/scenes.json', recursive=True)[0]).read())
 out = '/kaggle/working'
 times = {'gpu': torch.cuda.get_device_name(0)}
 t = time.time()
