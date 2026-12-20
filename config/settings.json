@@ -151,7 +151,10 @@
     "meta_app_id": "2329222297930205",
     "meta_config_id": "1642617574311243",
     "signature": "Sourav Mahadev",
-    "daily": "reel",
+    "daily": "post_story",
+    "live": false,
+    "story_time": "19:00",
+    "week": {"mon": {"theme": "Mahadev temple", "outfit": "a plain white cotton kurta with white pajama", "place": "the courtyard of an old Shiva temple at sunrise, brass bells and diyas, soft morning light", "story": "bhakti"}, "tue": {"theme": "cafe", "outfit": "an olive green casual shirt, sleeves rolled up, with blue jeans", "place": "a cosy cafe by a big window with warm light, a cup of chai on the wooden table", "story": "dosti"}, "wed": {"theme": "city night", "outfit": "a black bomber jacket over a grey t-shirt with black jeans", "place": "a city street at night with soft neon reflections on wet road and bokeh lights", "story": "tanhai"}, "thu": {"theme": "mountains travel", "outfit": "a navy blue hoodie with grey jeans", "place": "a mountain viewpoint in the Himalayas with pine trees and clouds, cool daylight", "story": "safar"}, "fri": {"theme": "style", "outfit": "a charcoal grey two-piece coat suit with a white shirt and no tie", "place": "a stylish old haveli corridor with arches and warm golden light", "story": "khud se mohabbat"}, "sat": {"theme": "sunset ride", "outfit": "a brown leather jacket over a black t-shirt with dark jeans", "place": "an open highway at sunset standing beside a motorbike seen from the side so no number plate is visible", "story": "yaadein"}, "sun": {"theme": "ghat peace", "outfit": "a sky blue cotton kurta with off-white pajama", "place": "the stone steps of a river ghat in the evening with diyas floating on the water", "story": "maa"}},
     "reel_time": "20:00",
     "reel_topics": [
       "adhoori mohabbat",

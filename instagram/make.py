@@ -1,7 +1,8 @@
-"""Produce one Instagram item from a Worker job: a daily photo post or a shayari reel.
+"""Produce one Instagram item from a Worker job: the daily post, the evening story, or a shayari reel.
 
-photo: AI image for the day's theme (with the owner's face once reference photos are
-       set up), caption, hashtags and a matching story frame.
+photo: the owner's own avatar placed in the weekday's place and outfit (settings instagram.week), face
+       checked against the avatar before it is shown, caption and hashtags; signed.
+story: one of the avatar looks, full 9:16, with a two-line shayari for the weekday's mood; signed.
 reel:  original Hindi/Urdu shayari, slow narration, kinetic word-by-word lyric typography
        over a moody AI background with a soft synthesised pad.
 Nothing is posted here; the preview goes to Telegram and publish.yml posts after approval.
@@ -71,8 +72,35 @@ def own_style():
         return []
 
 
-def photo(job):
-    theme = job.get('theme') or job.get('topic') or 'nature'
+WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+
+
+def day_plan(job):
+    """This date's entry of the weekly post/story plan (settings instagram.week)."""
+    import datetime as dt
+    try:
+        date = dt.date.fromisoformat(job.get('date') or job['id'].split('-', 1)[1][:10])
+    except Exception:
+        date = dt.date.today()
+    return date, SETTINGS['instagram'].get('week', {}).get(WEEKDAYS[date.weekday()], {})
+
+
+def banked(job, need):
+    """The content bank's text for this job (written ahead), unless the owner asked for a new version."""
+    if job.get('brief') or int(job.get('attempt', 1)) > 1 or not job.get('id'):
+        return None
+    try:
+        pack = worker_api.memory_get(f'pack:{job["id"]}')
+        return pack if pack and all(pack.get(k) for k in need) else None
+    except Exception as error:
+        log(f'Bank unavailable: {error}')
+        return None
+
+
+def plan_photo(job):
+    """Caption, hashtags and pose for the day's post (AI; the bank writes it days ahead)."""
+    date, plan = day_plan(job)
+    theme = plan.get('theme') or job.get('theme') or 'nature'
     brief = f' Owner feedback for this version: {job["brief"]}' if job.get('brief') else ''
     rules = worker_api.guidance()
     brief += f'\n{rules}' if rules else ''
@@ -80,51 +108,111 @@ def photo(job):
     if mine:
         brief += ('\nThe owner\'s own recent captions (match this voice and kind of post, never copy them):\n- '
                   + '\n- '.join(mine))
-    plan = ai.ask(
-        f'Plan today\'s Instagram photo post. Theme: {theme}.{brief}\n'
-        f'Recent posts (do not repeat their scene, place, vehicle or caption): {"; ".join(used_lines()[-25:])}\n'
-        f'{VEHICLE_RULE}\n'
-        'Return JSON {"scene": detailed English photo prompt of one Indian man in his twenties (describe outfit, pose, '
-        'place, light, lens; photorealistic, candid, no text), "caption": Hinglish caption of two to four lines with one '
-        'emoji at most per line, "hashtags": 12 to 18 relevant hashtags without spaces, '
-        '"story": short Hinglish line for a matching story frame}', SYSTEM, json_mode=True,
-        check=lambda a: [] if a.get('scene') and a.get('caption') and len(a.get('hashtags') or []) >= 8 else
-        ['Give scene, caption and at least eight hashtags.'])
+    return ai.ask(
+        f'Plan the Instagram photo post for {date:%A}. Theme: {theme}. Place: {plan.get("place", theme)}. '
+        f'Outfit: {plan.get("outfit", "casual everyday clothes")}.{brief}\n'
+        f'Recent posts (do not repeat their caption): {"; ".join(used_lines()[-25:])}\n'
+        'Return JSON {"pose": one English sentence on his natural pose and expression in that place (candid, '
+        'relaxed, no props that hide his face), "caption": Hinglish caption of two to four lines with one emoji at '
+        'most per line, "hashtags": 12 to 18 relevant hashtags without spaces}', SYSTEM, json_mode=True,
+        check=lambda a: [] if a.get('pose') and a.get('caption') and len(a.get('hashtags') or []) >= 8 else
+        ['Give pose, caption and at least eight hashtags.'])
+
+
+def photo(job):
+    """The day's feed post: the owner's avatar in the weekday's place and outfit, face checked, signed."""
+    from core import avatar_photo
+    date, plan = day_plan(job)
+    theme = plan.get('theme') or job.get('theme') or 'nature'
+    text = banked(job, ('pose', 'caption', 'hashtags')) or plan_photo(job)
     OUT.mkdir(exist_ok=True)
     picture = OUT / 'photo.jpg'
-    source = media.image(plan['scene'], picture, vertical=False,
-                         style='photorealistic, natural skin texture, shot on 50mm, golden hour, Instagram aesthetic')
-    # Instagram feed: 4:5 portrait.
-    # Instagram feed: 4:5 portrait at its full 1080 width, sharpened and signed.
+    try:
+        engine, look, score = avatar_photo.scene(plan.get('outfit', 'a casual shirt with jeans'),
+                                                 plan.get('place', theme), text['pose'], picture,
+                                                 date.toordinal(), log=log)
+    except RuntimeError as error:
+        raise Held(str(error)) from None
     media.run('-i', picture.resolve(), '-vf', 'scale=1080:1350:force_original_aspect_ratio=increase:flags=lanczos,'
               'crop=1080:1350,unsharp=5:5:0.6', '-q:v', 1, (OUT / 'post.jpg').resolve())
     sign(OUT / 'post.jpg')
-    font = media._local(OUT, media.FONT)
-    story_lines, story_size = media.fit_text(plan.get('story', ''), OUT / font, 1080 * 0.84, 58, 36, max_lines=2)
-    story_filters = ['scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=2:1',
-                     'drawbox=x=0:y=ih*0.70:w=iw:h=ih*0.18:color=black@0.45:t=fill']
-    for row, text in enumerate(story_lines):
-        (OUT / f'story{row}.txt').write_text(text, encoding='utf-8')
-        y = round(1920 * 0.79 + (row - (len(story_lines) - 1) / 2) * story_size * 1.3)
-        story_filters.append(f'drawtext=fontfile={font}:textfile=story{row}.txt:expansion=none:fontcolor=white:'
-                             f'fontsize={story_size}:x=(w-tw)/2:y={y}-th/2:borderw=2:bordercolor=black@0.6')
-    media.run('-i', picture.resolve(), '-vf', ','.join(story_filters), '-q:v', 1, 'story.jpg', cwd=OUT)
-    sign(OUT / 'story.jpg', vertical=True)
-    hashtags = ' '.join('#' + h.lstrip('#').replace(' ', '') for h in plan['hashtags'][:18])
-    caption = f'{plan["caption"]}\n\n{hashtags}'
-    owner_face = source.startswith('owner-face')  # only the face pipeline that uses Sourav's reference photos
+    hashtags = ' '.join('#' + h.lstrip('#').replace(' ', '') for h in text['hashtags'][:18])
+    caption = f'{text["caption"]}\n\n{hashtags}'
     try:
-        remember_used(f'photo: {plan["caption"].splitlines()[0]} | {plan["scene"][:60]}')
+        remember_used(f'photo: {text["caption"].splitlines()[0]} | {theme}')
     except Exception as error:
         log(f'post memory skipped: {error}')
-    meta = {'type': 'photo', 'theme': theme, 'caption': caption[:2200], 'story': plan.get('story', ''),
-            'image_source': source, 'owner_face': owner_face}
-    lock = '' if owner_face else ('🔒 TEST ONLY: ye AI ka banaya koi aur chehra hai, aapka nahi. '
-                                  'Lock ki wajah se ye kabhi post nahi hoga.\n\n')
+    meta = {'type': 'photo', 'theme': theme, 'caption': caption[:2200], 'image_source': f'owner-face avatar {engine}',
+            'look': look, 'face_match': score, 'owner_face': True}
     try:
-        telegram.photo(OUT / 'post.jpg', f'{lock}📸 FEED POST (exact jo post hoga, 4:5)\nTheme: {theme}\n\n{caption}'[:1000])
-        telegram.photo(OUT / 'story.jpg', f'{lock}📱 STORY (exact jo story mein lagega, 9:16)'[:1000])
+        telegram.photo(OUT / 'post.jpg', f'📸 FEED POST {date:%a %d %b} 09:00 (exact jo post hoga, 4:5)\n'
+                                         f'Theme: {theme} · chehra jaanch {score:.2f} ✅\n\n{caption}'[:1000])
         telegram.document(OUT / 'post.jpg', 'Full quality post file')
+    except Exception as error:
+        log(f'Telegram preview failed: {error}')
+    return meta
+
+
+STORY_FALLBACK = {
+    'bhakti': ['जो मिला उसका शुक्र है, जो नहीं मिला वो महादेव की मर्ज़ी', 'हर हर महादेव'],
+    'dosti': ['कुछ रिश्ते ख़ून के नहीं, दिल के होते हैं', 'और वही सबसे गहरे होते हैं'],
+    'tanhai': ['भीड़ में भी अकेले हैं हम', 'ये शहर बड़ा है, पर दिल छोटा'],
+    'safar': ['मंज़िल का पता नहीं', 'पर रास्ते बहुत ख़ूबसूरत हैं'],
+    'khud se mohabbat': ['दूसरों से पहले', 'ख़ुद से मोहब्बत करना सीखो'],
+    'yaadein': ['कुछ यादें ढलते सूरज जैसी होती हैं', 'जाती भी हैं, और रोशनी भी छोड़ जाती हैं'],
+    'maa': ['दुनिया की हर दुआ एक तरफ़', 'और माँ की एक दुआ एक तरफ़'],
+}
+
+
+def plan_story(job):
+    date, plan = day_plan(job)
+    mood = plan.get('story') or job.get('theme') or 'zindagi'
+    try:
+        reply = ai.ask(
+            f'Write a two-line Hindi shayari (Devanagari) for an Instagram story. Mood: {mood}. Simple, heartfelt, '
+            f'original, about 6 to 10 words a line, no hashtags, no emoji, no poet names.\n'
+            f'Do not repeat: {"; ".join(used_lines()[-25:])}\nReturn JSON {{"lines": [line one, line two]}}',
+            SYSTEM, json_mode=True,
+            check=lambda a: [] if len(a.get('lines') or []) == 2 else ['Give exactly two lines.'])
+        return {'lines': [str(x).strip() for x in reply['lines']], 'mood': mood}
+    except Exception as error:  # the story must still go out on a day with no AI quota
+        log(f'story text by AI failed ({str(error)[:120]}); using a stock line')
+        return {'lines': STORY_FALLBACK.get(mood, STORY_FALLBACK['safar']), 'mood': mood}
+
+
+def story(job):
+    """The evening story: one of the owner's avatar looks, full 9:16, with a two-line shayari and his signature."""
+    from core import avatar_photo
+    date, plan = day_plan(job)
+    text = banked(job, ('lines',)) or plan_story(job)
+    looks = avatar_photo.references()
+    if not looks:
+        raise RuntimeError('no avatar looks in assets/looks')
+    look = looks[(date.toordinal() + 5) % len(looks)]  # a different look from the morning post
+    OUT.mkdir(exist_ok=True)
+    font = media._local(OUT, media.FONT)
+    filters = ['scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920',
+               'drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.38:color=black@0.45:t=fill']
+    rows = []
+    for line in text['lines'][:2]:
+        rows += media.fit_text(line, OUT / font, 1080 * 0.86, 60, 38, max_lines=2)[0]
+    size = min(media.fit_text(line, OUT / font, 1080 * 0.86, 60, 38, max_lines=2)[1] for line in text['lines'][:2])
+    for row, line in enumerate(rows):
+        (OUT / f'story{row}.txt').write_text(line, encoding='utf-8')
+        y = round(1920 * 0.74 + (row - (len(rows) - 1) / 2) * size * 1.45)
+        filters.append(f'drawtext=fontfile={font}:textfile=story{row}.txt:expansion=none:fontcolor=white:'
+                       f'fontsize={size}:x=(w-tw)/2:y={y}-th/2:borderw=2:bordercolor=black@0.6')
+    media.run('-i', look.resolve(), '-vf', ','.join(filters), '-q:v', 1, 'story.jpg', cwd=OUT)
+    sign(OUT / 'story.jpg', vertical=True)
+    try:
+        remember_used(f'story: {text["lines"][0]}')
+    except Exception as error:
+        log(f'story memory skipped: {error}')
+    meta = {'type': 'story', 'theme': text.get('mood', ''), 'lines': text['lines'], 'look': look.name,
+            'owner_face': True, 'caption': ''}
+    try:
+        telegram.photo(OUT / 'story.jpg', f'📱 STORY {date:%a %d %b} 19:00 (exact jo story mein lagega, 9:16)\n'
+                                          f'Mood: {text.get("mood", "")}'[:1000])
     except Exception as error:
         log(f'Telegram preview failed: {error}')
     return meta
@@ -675,10 +763,10 @@ def main():
         from core import wardrobe
         return log(f'Wardrobe step: {[p.name for p in wardrobe.daily(log=log)]}')
     try:
-        meta = reel(job) if job.get('kind') == 'reel' else photo(job)
+        meta = {'reel': reel, 'story': story}.get(job.get('kind'), photo)(job)
         (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
         worker_api.report(job['id'], 'ready', meta.get('title') or meta.get('theme', ''),
-                          title=meta.get('title') or f'{meta.get("theme")} photo',
+                          title=meta.get('title') or f'{meta.get("theme")} {job.get("kind", "photo")}',
                           platform='instagram', kind=job.get('kind', 'photo'),
                           run_id=os.environ.get('GITHUB_RUN_ID', ''), artifact=f'instagram-{job["id"]}')
         if job.get('kind') == 'reel':  # one wardrobe step a day rides along with the daily reel (never blocks it)
@@ -691,7 +779,7 @@ def main():
         log(f'HELD by the quality check: {held}')
         worker_api.report(job['id'], 'held', f'Quality check: {held}'[:500])
         try:
-            telegram.message(f'🚫 {job["id"]}: reel approval ke liye nahi bheji, apni jaanch mein fail hui.\n'
+            telegram.message(f'🚫 {job["id"]}: {job.get("kind", "item")} approval ke liye nahi bheji, apni jaanch mein fail hui.\n'
                              f'Wajah: {held}'[:4000])
         except Exception as error:
             log(f'Telegram note failed: {error}')

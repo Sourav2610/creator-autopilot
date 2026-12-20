@@ -57,7 +57,7 @@ def main():
             raise SystemExit('Instagram is not connected yet: send /connect instagram to the bot.')
         user = os.environ['IG_USER_ID'].strip()
         meta = json.loads((IN / 'meta.json').read_text(encoding='utf-8'))
-        if meta['type'] == 'photo' and not meta.get('owner_face'):
+        if meta['type'] in ('photo', 'story') and not meta.get('owner_face'):
             # Hard lock: the account only ever shows Sourav's own face.
             raise RuntimeError('Locked: this photo does not use the owner\'s face, so it is never posted.')
         if meta['type'] == 'reel' and not meta.get('owner_voice'):
@@ -66,13 +66,19 @@ def main():
         if meta['type'] == 'reel':
             video = worker_api.store_media(IN / 'reel.mp4', 'video/mp4', hours=6)
             media_id = post(user, media_type='REELS', video_url=video, caption=meta['caption'], share_to_feed='true')
+        elif meta['type'] == 'story':  # the evening story on its own
+            story = worker_api.store_media(IN / 'story.jpg', 'image/jpeg', hours=6)
+            media_id = post(user, media_type='STORIES', image_url=story)
         else:
             photo = worker_api.store_media(IN / 'post.jpg', 'image/jpeg', hours=6)
             media_id = post(user, image_url=photo, caption=meta['caption'])
             if (IN / 'story.jpg').exists():
                 story = worker_api.store_media(IN / 'story.jpg', 'image/jpeg', hours=6)
                 post(user, media_type='STORIES', image_url=story)
-        link = call(media_id, fields='permalink').get('permalink', '')
+        try:
+            link = call(media_id, fields='permalink').get('permalink', '')
+        except RuntimeError:  # stories have no permalink
+            link = ''
         worker_api.report(job, 'published', link, url=link, media_id=media_id)
     except BaseException as error:
         print(f'Publish stopped: {type(error).__name__}: {error}', flush=True)

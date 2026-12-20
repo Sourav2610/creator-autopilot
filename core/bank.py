@@ -19,7 +19,8 @@ from core import telegram, worker_api  # noqa: E402
 SETTINGS = json.loads((ROOT / 'config' / 'settings.json').read_text(encoding='utf-8'))
 DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 QUOTA = ('Every AI provider failed', 'No AI provider', 'quota', 'exceeded', '429')
-KIND_HI = {'short': 'Short', 'long': 'Long video', 'documentary': 'Documentary', 'reel': 'Reel'}
+KIND_HI = {'short': 'Short', 'long': 'Long video', 'documentary': 'Documentary', 'reel': 'Reel',
+           'photo': 'Insta post', 'story': 'Insta story'}
 
 
 def log(text):
@@ -42,6 +43,12 @@ def slots(days):
         date = today() + dt.timedelta(days=ahead)
         for index, slot in enumerate(SETTINGS['youtube']['week'].get(DAYS[date.weekday()], [])):
             out.append({**slot, 'platform': 'youtube', 'id': f'yt-{date}-{index}', 'date': str(date)})
+        if SETTINGS['instagram'].get('daily') == 'post_story':
+            plan = SETTINGS['instagram'].get('week', {}).get(DAYS[date.weekday()], {})
+            out.append({'platform': 'instagram', 'kind': 'photo', 'id': f'ig-{date}-0', 'date': str(date),
+                        'theme': plan.get('theme', '')})
+            out.append({'platform': 'instagram', 'kind': 'story', 'id': f'ig-{date}-1', 'date': str(date),
+                        'theme': plan.get('story', '')})
         if SETTINGS['instagram'].get('daily') == 'reel':
             topics = SETTINGS['instagram']['reel_topics']
             out.append({'platform': 'instagram', 'kind': 'reel', 'id': f'ig-{date}-0', 'date': str(date),
@@ -68,6 +75,18 @@ def write_reel(slot):
     return poem
 
 
+def write_photo(slot):
+    from instagram import make
+    return make.plan_photo(slot)
+
+
+def write_story(slot):
+    from instagram import make
+    text = make.plan_story(slot)
+    make.remember_used(f'story: {text["lines"][0]}')
+    return text
+
+
 def fill(days, log=log):
     ready, made, missing, stopped = [], [], [], ''
     for slot in slots(days):
@@ -79,7 +98,7 @@ def fill(days, log=log):
             continue
         log(f'Writing {slot["id"]} ({slot["kind"]})')
         try:
-            pack = write_reel(slot) if slot['kind'] == 'reel' else write_youtube(slot)
+            pack = {'reel': write_reel, 'photo': write_photo, 'story': write_story}.get(slot['kind'], write_youtube)(slot)
             worker_api.memory_put(f'pack:{slot["id"]}', pack, days=14)
             made.append(slot)
             log(f'Banked {slot["id"]}: {pack.get("title") or (pack.get("packed") or {}).get("title", "")}')

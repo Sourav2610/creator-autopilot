@@ -2,9 +2,8 @@ name: Stage wardrobe
 run-name: 'Stage wardrobe ${{ github.event_name }}'
 # One wardrobe step a day on free Hugging Face GPUs, after the daily ZeroGPU quota refills: a tested
 # light-movement clip for a calm look (or, when all have one, a new everyday outfit). Committed to assets/looks.
+# Paused while the daily post and story come first: its GPU quota is kept for the feed photo. Run by hand.
 on:
-  schedule:
-    - cron: '15 11 * * *'  # 16:45 IST
   workflow_dispatch:
 permissions:
   contents: write

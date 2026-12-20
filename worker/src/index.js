@@ -488,6 +488,13 @@ async function publishJob(env, job) {
     await putJob(env, job);
     return say(env, `🧪 ${job.id} sirf test hai, isliye kabhi post nahi hoga.`);
   }
+  if (job.platform === 'instagram' && !(await cfg(env)).instagram.live) {
+    // Until the owner says "live karo" (settings instagram.live), approved Instagram items wait here unposted.
+    job.status = 'waiting_live';
+    await putJob(env, job);
+    return say(env, `⏸️ ${job.id} approve ho gaya, par Instagram abhi live nahi hai, isliye post nahi kiya. `
+      + '"live karo" bolne ke baad hi Instagram par jayega.');
+  }
   if (!['youtube', 'instagram'].includes(job.platform)) {
     job.status = 'failed';
     await putJob(env, job);
@@ -777,7 +784,7 @@ export async function tick(env, now = new Date()) {
   // Catch-up: a slot for today that was never produced (autopilot switched on late, Worker down) is made
   // now if there is still time to make it; its preview card comes as soon as it is ready.
   const today = localParts(now, offset).date;
-  const LEAD_HOURS = {short: 2, long: 4, documentary: 5, photo: 1.5};
+  const LEAD_HOURS = {short: 2, long: 4, documentary: 5, photo: 1.5, story: 1.5};
   for (const slot of [...youtubeSlots(today, settings), ...instagramSlots(today, settings)]) {
     const hoursLeft = (new Date(slot.publish_at) - now) / 3600_000;
     if (hoursLeft < (LEAD_HOURS[slot.kind] || 3) || await getJob(env, slot.id)) continue;

@@ -20,9 +20,22 @@ test('weekly YouTube plan matches the agreed cadence', () => {
   assert.equal(wedShort.publish_at, '2026-12-23T12:30:00.000Z'); // 18:00 IST
 });
 
+test('Instagram: a weekday-themed post at 09:00 IST and a story at 19:00 IST', () => {
+  const [post, story] = instagramSlots('2026-12-21', settings);  // a Monday
+  assert.equal(post.kind, 'photo');
+  assert.equal(post.id, 'ig-2026-12-21-0');
+  assert.equal(post.theme, settings.instagram.week.mon.theme);
+  assert.equal(post.publish_at, '2026-12-21T03:30:00.000Z');
+  assert.equal(story.kind, 'story');
+  assert.equal(story.id, 'ig-2026-12-21-1');
+  assert.equal(story.publish_at, '2026-12-21T13:30:00.000Z');
+  assert.notEqual(instagramSlots('2026-12-22', settings)[0].theme, post.theme);
+});
+
 test('Instagram: one stage reel a day at 20:00 IST, topic rotating daily', () => {
-  const a = instagramSlots('2026-12-21', settings)[0];
-  const b = instagramSlots('2026-12-22', settings)[0];
+  const reels = {...settings, instagram: {...settings.instagram, daily: 'reel'}};
+  const a = instagramSlots('2026-12-21', reels)[0];
+  const b = instagramSlots('2026-12-22', reels)[0];
   assert.equal(a.kind, 'reel');
   assert.notEqual(a.topic, b.topic);
   assert.equal(a.publish_at, '2026-12-21T14:30:00.000Z');
@@ -131,6 +144,7 @@ test('late approval publishes immediately; tick publishes due YouTube unless sto
   const env = fakeEnv();
   const calls = capture();
   const past = new Date(Date.now() - 3600_000).toISOString();
+  await env.STATE.put('memory:overrides', JSON.stringify({instagram: {live: true}}));  // after "live karo"
   await env.STATE.put('job:ig-2', JSON.stringify({id: 'ig-2', platform: 'instagram', status: 'ready', publish_at: past}));
   await tgUpdate(env, {callback_query: {id: 'c', data: 'ok:ig-2', from: {id: 42}}});
   assert.equal(calls.filter(c => c.url.includes('publish.yml')).length, 1);
@@ -153,8 +167,8 @@ test('afternoon tick produces tomorrow once; media expires', async () => {
   await tick(env, t);
   await tick(env, t);
   const jobs = calls.filter(c => c.url.includes('/dispatches')).map(c => c.body.inputs.job);
-  // Tomorrow's three items, plus the catch-up of today's 19:00 Short and 20:00 reel that nobody had produced yet; each once.
-  assert.deepEqual(jobs, ['yt-2026-12-23-0', 'yt-2026-12-23-1', 'ig-2026-12-23-0', 'yt-2026-12-22-0', 'ig-2026-12-22-0']);
+  // Tomorrow's four items, plus the catch-up of today's 19:00 Short and 19:00 story that nobody had produced yet; each once.
+  assert.deepEqual(jobs, ['yt-2026-12-23-0', 'yt-2026-12-23-1', 'ig-2026-12-23-0', 'ig-2026-12-23-1', 'yt-2026-12-22-0', 'ig-2026-12-22-1']);
 
   const up = await worker.fetch(new Request('https://w.dev/media?hours=24', {method: 'POST',
     headers: {Authorization: `Bearer ${env.WORKER_SECRET}`, 'Content-Type': 'image/jpeg'}, body: new Uint8Array([1, 2, 3])}), env);
@@ -232,4 +246,17 @@ test('/banao keeps source links apart from the topic', async () => {
   const payload = JSON.parse(dispatch.body.inputs.payload);
   assert.equal(payload.topic.includes('http'), false);
   assert.deepEqual(payload.sources, ['https://example.org/a', 'https://example.org/b']);
+});
+
+test('approved Instagram items wait unposted until Instagram is live', async () => {
+  const env = fakeEnv();
+  const calls = capture();
+  await env.STATE.put('runtime', JSON.stringify({autopilot: true}));
+  const due = '2026-12-19T08:00:00Z';
+  await env.STATE.put('job:ig-2026-12-19-0', JSON.stringify({id: 'ig-2026-12-19-0', platform: 'instagram',
+    status: 'ready', approved: true, publish_at: due}));
+  await tick(env, new Date('2026-12-19T09:20:00Z'));
+  await tick(env, new Date('2026-12-19T09:35:00Z'));
+  assert.equal(calls.filter(c => c.url.includes('publish.yml')).length, 0);
+  assert.equal(JSON.parse(await env.STATE.get('job:ig-2026-12-19-0')).status, 'waiting_live');
 });
