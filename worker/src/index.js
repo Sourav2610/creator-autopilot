@@ -11,6 +11,7 @@ const WORKFLOWS = {
   publish: 'publish.yml',
   audit: 'audit.yml',
   doctor: 'doctor.yml',
+  cleanup: 'cleanup.yml',
 };
 const DAY = 86_400;
 const QUOTA = /429|quota|RESOURCE_EXHAUSTED|rate.?limit|Every AI provider failed|daily free allocation|neurons/i;
@@ -330,7 +331,8 @@ async function decide(env, job, action) {
   if (action === 'stop') {
     job.status = 'stopped';
     await putJob(env, job);
-    return say(env, `⏹️ ${job.id} roka gaya. Post nahi hoga.`);
+    await cleanSoon(env);
+    return say(env, `⏹️ ${job.id} roka gaya. Post nahi hoga, aur uski cloud copy delete ho rahi hai.`);
   }
   job.approved = true;
   if (action === 'go') job.publish_at = new Date().toISOString();
@@ -726,6 +728,24 @@ async function image(request, env) {
 }
 
 // ---------- small notes for cloud jobs (story plans, learnings) ----------
+// The list of items, for the hourly cloud cleanup (which copies are still needed).
+async function jobsList(request, env) {
+  if (!same(request.headers.get('Authorization'), `Bearer ${env.WORKER_SECRET}`)) return new Response(null, {status: 403});
+  const list = await env.STATE.list({prefix: 'job:', limit: 1000});
+  const jobs = (await Promise.all(list.keys.map(key => env.STATE.get(key.name, 'json')))).filter(Boolean)
+    .map(({id, status, publish_at, run_id, updated}) => ({id, status, publish_at, run_id, updated}));
+  return json({jobs});
+}
+
+// Delete a rejected item's cloud copy now instead of at the next hourly cleanup (best effort).
+async function cleanSoon(env) {
+  try {
+    await dispatch(env, WORKFLOWS.cleanup, {id: 'cleanup'});
+  } catch (error) {
+    console.log(`cleanup dispatch failed: ${error.message || error}`);
+  }
+}
+
 async function memory(request, env, url) {
   if (!same(request.headers.get('Authorization'), `Bearer ${env.WORKER_SECRET}`)) return new Response(null, {status: 403});
   const key = decodeURIComponent(url.pathname.slice('/memory/'.length));
@@ -823,6 +843,7 @@ export default {
     if (url.pathname === '/job' && request.method === 'POST') return jobReport(request, env);
     if (url.pathname.startsWith('/media')) return media(request, env, url);
     if (url.pathname.startsWith('/memory/')) return memory(request, env, url);
+    if (url.pathname === '/jobs' && request.method === 'GET') return jobsList(request, env);
     if (url.pathname === '/image' && request.method === 'POST') return image(request, env);
     if (url.pathname === '/oauth/google' && request.method === 'GET') return googleCallback(env, url);
     if (url.pathname === '/oauth/meta' && request.method === 'GET') return metaCallback(env, url);

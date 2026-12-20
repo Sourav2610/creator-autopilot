@@ -1,0 +1,29 @@
+name: Cloud cleanup
+run-name: 'Cloud cleanup ${{ github.event_name }}'
+# Keeps the cloud nearly empty: rejected, held, published, old and test copies are deleted (core/cleanup.py).
+on:
+  schedule:
+    - cron: '41 * * * *'  # every hour
+  workflow_dispatch:
+    inputs:
+      job: {description: Unused (sent by the Worker), required: false, type: string, default: ''}
+      payload: {description: Unused, required: false, type: string, default: '{}'}
+permissions:
+  actions: write
+concurrency:
+  group: cloud-cleanup
+  cancel-in-progress: false
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Delete copies that are not needed
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+        run: python -m core.cleanup
