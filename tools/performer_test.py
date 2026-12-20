@@ -111,12 +111,12 @@ WanFunInpaintAudioPipeline._get_t5_prompt_embeds = _saved_embeds
 
 def main():"""
 src = open(f'{W}/code/infer_flash.py').read().replace('\ndef main():', STUB, 1)
-# T4: memory-efficient attention has no bfloat16 kernel there, so PyTorch fell back to the plain one (126 GB). Half it.
+# T4: PyTorch picks the plain attention there (126 GB, then 33 GB in half precision): do it 2048 queries at a time.
 wt = open(f'{W}/code/src/wan_transformer3d_audio_2512.py').read()
 wt = wt.replace("out = torch.nn.functional.scaled_dot_product_attention(\n            q, k, v, attn_mask",
-                "_dt = q.dtype\n        out = torch.nn.functional.scaled_dot_product_attention(\n            q.half(), k.half(), v.half(), attn_mask")
+                "_dt = q.dtype\n        out = torch.cat([torch.nn.functional.scaled_dot_product_attention(\n            q[:, :, _i:_i + 2048].half(), k.half(), v.half(), attn_mask")
 wt = wt.replace("is_causal=causal, dropout_p=dropout_p)\n\n        out = out.transpose(1, 2).contiguous()",
-                "is_causal=causal, dropout_p=dropout_p).to(_dt)\n\n        out = out.transpose(1, 2).contiguous()")
+                "is_causal=causal, dropout_p=dropout_p) for _i in range(0, q.shape[2], 2048)], dim=2).to(_dt)\n\n        out = out.transpose(1, 2).contiguous()")
 open(f'{W}/code/src/wan_transformer3d_audio_2512.py', 'w').write(wt)
 print('half attention patch', 'q.half()' in wt, flush=True)
 open(f'{W}/code/infer_flash.py', 'w').write(src)
