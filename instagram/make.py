@@ -338,7 +338,12 @@ def pad(seconds, mood):
 
 def reel(job):
     topic = job.get('topic') or 'adhoori mohabbat'
-    poem = write_shayari(topic, ' '.join(filter(None, [job.get('brief', ''), worker_api.guidance()])), job.get('id', ''))
+    if job.get('lines'):  # given lines (tests, or a poem the owner sent): no writing step, no AI quota needed
+        poem = {'title': job.get('title') or topic, 'lines': job['lines'], 'poet': job.get('poet', ''),
+                'mood': job.get('mood', 'sad'), 'visual': job.get('visual', ''), 'caption': '', 'hashtags': []}
+    else:
+        poem = write_shayari(topic, ' '.join(filter(None, [job.get('brief', ''), worker_api.guidance()])),
+                             job.get('id', ''))
     if public_domain_poet(poem.get('poet')):
         poem['poet'] = public_domain_poet(poem['poet'])
     else:
