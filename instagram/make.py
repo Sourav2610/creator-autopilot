@@ -546,10 +546,11 @@ def revoice(job):
     if short is None:
         raise RuntimeError('no voice notes from the owner')
     results = []
-    try:
-        results.append(('A', seedvc.convert(source, long, OUT / 'seedvc', log=log)))
-    except Exception as error:
-        log(f'Seed-VC failed: {str(error)[:200]}')
+    if job.get('engines', SHAYARI.get('revoice_engines', ['chatterbox'])).count('seedvc'):
+        try:  # optional; the owner picked Chatterbox (version B) on 2026-12-20 as sounding most like him
+            results.append(('A', seedvc.convert(source, long, OUT / 'seedvc', log=log)))
+        except Exception as error:
+            log(f'Seed-VC failed: {str(error)[:200]}')
     try:
         owner_voice._run({'mode': 'convert', 'ref': str(short), 'sources': [str(source)]}, OUT, 0, log)
         results.append(('B', OUT / 'cloned' / 'line_00.wav'))  # raw model output: no edge trimming, tails intact
