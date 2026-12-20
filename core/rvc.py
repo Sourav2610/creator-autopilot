@@ -27,7 +27,7 @@ sh('pip install -q uv && uv python install 3.11 && uv venv -p 3.11 /kaggle/tmp/r
 py = '/kaggle/tmp/rvc/bin/python'
 sh('git clone -q --depth 1 APPLIO /kaggle/tmp/applio')
 os.chdir('/kaggle/tmp/applio')
-sh(f'uv pip install -q --python {py} -r requirements-engine.txt click --extra-index-url https://download.pytorch.org/whl/cu126')
+sh(f'uv pip install -q --python {py} -r requirements-engine.txt click --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu126')
 sh(f'{py} core.py prerequisites --models --pretraineds-hifigan --no-exe')
 sh(f'{py} core.py preprocess --model-name owner --dataset-path {inp} --sample-rate 40000')
 sh(f'{py} core.py extract --model-name owner --f0-method rmvpe --gpu 0 --sample-rate 40000')
