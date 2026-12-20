@@ -19,13 +19,15 @@ LINES = ('मोहब्बत में ऐसा भी मक़ाम आ�
          'वो पूछते हैं कि दर्द कितना है, हम मुस्कुरा के कहते हैं, बस इतना कि आँख भर आया।')
 
 SCRIPT = r'''
-import glob, json, os, subprocess, sys, time
+import glob, json, os, re, subprocess, sys, time
 t0 = time.time()
 times = {}
 def sh(cmd):
     print('$', cmd, flush=True)
     r = subprocess.run(cmd, shell=True, capture_output=True, text=True)
-    print((r.stdout + r.stderr)[-3000:], flush=True)
+    out = r.stdout + r.stderr
+    keep = [l for l in out.splitlines() if re.search('Error|Traceback|Killed|Maximum resident|EMB OK|it/s|s/it|line [0-9]', l)]
+    print('\n'.join(keep[-40:])[-6000:], '\n----\n', out[-2500:], flush=True)
     return r.returncode
 inp = os.path.dirname(glob.glob('/kaggle/input/**/stage.jpg', recursive=True)[0])
 W = '/kaggle/tmp/em'
@@ -64,11 +66,56 @@ trans = glob.glob(f'{W}/em3/**/diffusion_pytorch_model.safetensors', recursive=T
 print('transformer files', trans, flush=True)
 sh(f'ffmpeg -y -loglevel error -i {inp}/voice.wav -ar 16000 -ac 1 {W}/voice.wav')
 sh(f'ffmpeg -y -loglevel error -i {inp}/stage.jpg -vf scale=432:768 {W}/stage.jpg')
+PROMPT = ('A man with a moustache sits on a wooden stool on a stage and recites Urdu poetry into a vintage '
+          'microphone with feeling, natural hand gestures, head and shoulders move naturally, warm stage lights')
+# Step 1 alone: the 11 GB text encoder turns the prompts into numbers, saved to disk, then its process ends.
+# Step 2 never loads it: together with the video model it does not fit in Kaggle's 30 GB of RAM (killed 3 times).
+NEG = re.search(r'--negative_prompt", type=str, default="([^"]*)"', open(f'{W}/code/infer_flash.py').read()).group(1)
+EMB = r"""
+import sys, torch
+sys.path.insert(0, '.')
+from transformers import AutoTokenizer
+from omegaconf import OmegaConf
+from src.wan_text_encoder import WanT5EncoderModel
+cfg = OmegaConf.load('config/config.yaml')['text_encoder_kwargs']
+base, pos, neg = sys.argv[1], sys.argv[2], sys.argv[3]
+tok = AutoTokenizer.from_pretrained(base + '/' + cfg.get('tokenizer_subpath', 'tokenizer'))
+enc = WanT5EncoderModel.from_pretrained(base + '/' + cfg.get('text_encoder_subpath'),
+    additional_kwargs=OmegaConf.to_container(cfg), low_cpu_mem_usage=True, torch_dtype=torch.bfloat16).eval().to('cuda')
+out = {'neg_text': neg}
+for key, text in (('pos', pos), ('neg', neg)):
+    t = tok([text], padding='max_length', max_length=512, truncation=True, add_special_tokens=True, return_tensors='pt')
+    n = int(t.attention_mask.gt(0).sum())
+    with torch.no_grad():
+        e = enc(t.input_ids.cuda(), attention_mask=t.attention_mask.cuda())[0]
+    out[key] = e[0, :n].float().cpu()
+torch.save(out, '/kaggle/tmp/em/embeds.pt')
+print('EMB OK', tuple(out['pos'].shape), tuple(out['neg'].shape), flush=True)
+"""
+open(f'{W}/code/emb.py', 'w').write(EMB)
+t = time.time()
+import shlex
+sh(f'cd {W}/code && python emb.py {base} {shlex.quote(PROMPT)} {shlex.quote(NEG)} 2>&1 | grep -E "EMB OK|Error|Maximum resident|Killed|Traceback" ')
+times['prompt_embeds'] = round(time.time() - t)
+STUB = """
+import torch as _t
+_E = _t.load('/kaggle/tmp/em/embeds.pt')
+class _NoEncoder(_t.nn.Module):
+    dtype = _t.bfloat16
+WanT5EncoderModel.from_pretrained = classmethod(lambda cls, *a, **k: _NoEncoder())
+def _saved_embeds(self, prompt=None, num_videos_per_prompt=1, max_sequence_length=512, device=None, dtype=None):
+    p = prompt[0] if isinstance(prompt, list) else prompt
+    x = _E['neg'] if p == _E['neg_text'] else _E['pos']
+    return [x.to(device=device or 'cuda', dtype=dtype or _t.float16)]
+WanFunInpaintAudioPipeline._get_t5_prompt_embeds = _saved_embeds
+
+def main():"""
+src = open(f'{W}/code/infer_flash.py').read().replace('\ndef main():', STUB, 1)
+open(f'{W}/code/infer_flash.py', 'w').write(src)
 for dtype in ('float16', 'bfloat16'):
     t = time.time()
     code = sh(f'cd {W}/code && python infer_flash.py --image_path {W}/stage.jpg --audio_path {W}/voice.wav '
-              f'--prompt "A man with a moustache sits on a wooden stool on a stage and recites Urdu poetry into a vintage '
-              f'microphone with feeling, natural hand gestures, head and shoulders move naturally, warm stage lights" '
+              f'--prompt "{PROMPT}" '
               f'--num_inference_steps 8 --config_path config/config.yaml --model_name {base} '
               f'--transformer_path {trans[0]} --save_path /kaggle/working/out_{dtype} --wav2vec_model_dir {wav2vec} '
               f'--sampler_name Flow_Unipc --video_length 161 --guidance_scale 6.0 --audio_guidance_scale 3.0 '
