@@ -75,6 +75,7 @@ jobs:
             out/post.jpg
             out/story.jpg
             out/reel.mp4
+            out/recite.mp3
           if-no-files-found: error
           retention-days: 3
           compression-level: 0

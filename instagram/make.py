@@ -471,9 +471,32 @@ def reel(job):
     return meta
 
 
+def recite(job):
+    """Only the given lines, in the owner's cloned voice, as an MP3 for him (never posted)."""
+    from core import owner_voice
+    OUT.mkdir(exist_ok=True)
+    lines = [line.strip() for line in job.get('lines', []) if line.strip()]
+    emotion, pace = SHAYARI.get('emotion', 0.7), SHAYARI.get('pace', 0.3)
+    cloned = owner_voice.speak_lines(lines, OUT, pace=pace, emotion=emotion, speed=SHAYARI.get('speed', 0.82),
+                                     mode='clone', log=log)
+    if not cloned:
+        raise RuntimeError('the owner voice could not be made')
+    parts = [np.zeros(int(media.RATE * 0.6), np.float32)]
+    for n, audio in enumerate(cloned):
+        parts += [audio, np.zeros(int(media.RATE * (1.6 if n == len(cloned) - 2 else 0.9)), np.float32)]
+    media.write_wav(np.concatenate(parts), OUT / 'recite.wav')
+    media.run('-i', 'recite.wav', '-af', 'loudnorm=I=-16:TP=-1.5', '-c:a', 'libmp3lame', '-b:a', '192k',
+              'recite.mp3', cwd=OUT)
+    telegram.audio(OUT / 'recite.mp3', 'Aapki awaaz mein shayari')
+    (OUT / 'meta.json').write_text(json.dumps({'type': 'recite', 'lines': lines}, ensure_ascii=False), encoding='utf-8')
+    log(f'Recited {len(lines)} lines')
+
+
 def main():
     job = json.loads(os.environ.get('PAYLOAD') or '{}')
     job['id'] = os.environ.get('JOB') or job.get('id') or f'ig-local-{int(time.time())}'
+    if job.get('kind') == 'recite':
+        return recite(job)
     try:
         meta = reel(job) if job.get('kind') == 'reel' else photo(job)
         (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
