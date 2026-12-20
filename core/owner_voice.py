@@ -201,16 +201,28 @@ def heard(audio, folder):
     return ' '.join(segment.text for segment in segments)
 
 
+def _has_word(word, words):
+    import difflib
+    target = _skeleton(word)
+    return not target or any(difflib.SequenceMatcher(None, _skeleton(w), target).ratio() >= 0.6 for w in words)
+
+
 def score(audio, line, folder):
     import difflib
-    said, meant = _skeleton(heard(audio, folder)), _skeleton(line)
+    text = heard(audio, folder)
+    said, meant = _skeleton(text), _skeleton(line)
     value = difflib.SequenceMatcher(None, said, meant).ratio()
     if meant and len(said) > 1.3 * len(meant):  # extra invented words before or after the real line
         value *= len(meant) / len(said)
+    # The model sometimes swallows the first or last word (e.g. "बरसों" dropped, the line starting at "पहले"):
+    # a line whose opening or closing word is not heard where it belongs is not good enough, however close the rest.
+    words, spoken = [w for w in line.split() if _skeleton(w)], [w for w in text.split() if _skeleton(w)]
+    if words and spoken and (not _has_word(words[0], spoken[:2]) or not _has_word(words[-1], spoken[-2:])):
+        value *= 0.5
     return value
 
 
-def _verified(audio, lines, redo, folder, log, tries=2, good=0.6):
+def _verified(audio, lines, redo, folder, log, tries=3, good=0.65):
     """Every line checked by ear: a line the model garbled (invented words, skipped half) is made again, the best
     take kept. Never blocks: if checking itself fails, the takes are returned as they are."""
     try:
