@@ -554,7 +554,7 @@ def _gemini_lines(wav):
            '"friend" for the other; keep the friend\'s short words too, as their own lines. '
            'Return JSON {"lines": [{"text": "...", "start": 0.0, "end": 0.0, "icon": "...", "speaker": "main"}], '
            '"mood": one of sad, romantic, hopeful, spiritual}')
-    for model in ('gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'):
+    for model in ('gemini-flash-latest', 'gemini-pro-latest', 'gemini-flash-lite-latest'):
         try:
             body = json.dumps({'contents': [{'parts': [{'inline_data': {'mime_type': 'audio/mp3', 'data': audio}},
                                                        {'text': ask}]}],
