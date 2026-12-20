@@ -336,6 +336,10 @@ def pad(seconds, mood):
     return (0.06 * chord * swell).astype(np.float32)  # louder in the pauses; ducked under the voice
 
 
+class Held(Exception):
+    """The reel failed the automatic quality check: it is kept back and never offered for approval."""
+
+
 def banked_poem(job):
     """The bank's shayari for this reel, unless the owner asked for a new version."""
     if job.get('brief') or int(job.get('attempt', 1)) > 1 or not job.get('id'):
@@ -439,7 +443,9 @@ def reel(job):
     moving, synced_note = None, ''
     if stage:  # the fixed stage avatar speaks the poem (lip-synced); every reel looks the same, only the poem changes
         try:
-            picture, base = lipsync.look(job.get('look') or time.strftime('%j'))
+            picture, base = lipsync.look(job.get('look') or time.strftime('%j'), poem.get('mood', 'sad'),
+                                         SHAYARI.get('motion', 'still'), log=log)
+            media.write_wav(voice, OUT / 'voice_only.wav')
             log(f'Stage look: {picture.name}')
             moving, synced, speaking = lipsync.stage_video(voice, OUT / 'bg.mp4', OUT, log=log, master=picture,
                                                            base=base)
@@ -515,6 +521,18 @@ def reel(job):
         log(f'post memory skipped: {error}')
     meta = {'type': 'reel', 'title': poem['title'], 'caption': caption[:2200], 'seconds': round(total, 1),
             'lines': lines, 'owner_voice': owner_voice_used, 'owner_face': owner_face}
+    if stage:  # the automatic check: nothing reaches the owner unless face, lips, rest, motion and mood all pass
+        from core import quality
+        try:
+            verdict = quality.check(OUT / 'reel.mp4', picture, OUT / 'voice_only.wav', log=log,
+                                    mood=poem.get('mood', 'sad'))
+        except Exception as error:
+            verdict = {'passed': False, 'problems': [f'jaanch nahi ho paayi: {str(error)[:120]}'], 'scores': {}}
+        meta['quality'] = verdict
+        (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
+        if not verdict['passed']:
+            raise Held('; '.join(verdict['problems']))
+        synced_note += '\n✅ Jaanch paas: ' + ', '.join(f'{k} {v}' for k, v in verdict['scores'].items())
     lock = '' if owner_voice_used else ('🔒 TEST ONLY: ye aawaz aapki nahi hai, isliye ye reel kabhi post nahi hogi.\n\n')
     try:
         telegram.video(OUT / 'reel.mp4', f'{lock}🎙️ Shayari reel preview: {poem["title"]}\n{synced_note}\n\n'
@@ -669,6 +687,14 @@ def main():
                 log(f'Wardrobe step: {[p.name for p in wardrobe.daily(log=log)]}')
             except Exception as error:
                 log(f'wardrobe step skipped: {str(error)[:160]}')
+    except Held as held:  # kept back by the quality check: the owner only gets a short note, never the reel
+        log(f'HELD by the quality check: {held}')
+        worker_api.report(job['id'], 'held', f'Quality check: {held}'[:500])
+        try:
+            telegram.message(f'🚫 {job["id"]}: reel approval ke liye nahi bheji, apni jaanch mein fail hui.\n'
+                             f'Wajah: {held}'[:4000])
+        except Exception as error:
+            log(f'Telegram note failed: {error}')
     except Exception as error:
         import traceback
         traceback.print_exc()

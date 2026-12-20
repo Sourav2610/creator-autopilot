@@ -117,8 +117,10 @@ def dress(outfit, output, log=print, angle=ANGLES[1]):
 def daily(log=print):
     """Do one wardrobe step; returns the new files (to be committed)."""
     LOOKS.mkdir(parents=True, exist_ok=True)
+    settings = json.loads((LOOKS.parent.parent / 'config' / 'settings.json').read_text(encoding='utf-8'))
+    still = settings['instagram']['shayari'].get('motion', 'still') == 'still'  # still looks need no moving clip
     missing = [p for p in sorted(LOOKS.glob('look_*.jpg')) if not p.with_suffix('.mp4').exists()]
-    if missing:
+    if missing and not still:
         made = clip(missing[0], missing[0].with_suffix('.mp4'), log)
         return [made] if made else []
     used = json.loads(USED.read_text(encoding='utf-8')) if USED.exists() else []
@@ -133,5 +135,5 @@ def daily(log=print):
         return []
     USED.write_text(json.dumps(used + [{'look': picture.name, 'outfit': outfit, 'angle': angle}],
                                ensure_ascii=False, indent=1), encoding='utf-8')
-    made = clip(picture, picture.with_suffix('.mp4'), log)
+    made = None if still else clip(picture, picture.with_suffix('.mp4'), log)
     return [p for p in (picture, USED, made) if p]

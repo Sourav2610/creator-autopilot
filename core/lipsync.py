@@ -22,13 +22,33 @@ BASE = MASTER.with_name('stage_base.mp4')
 LOOKS = MASTER.parent / 'looks'
 
 
-def look(day):
-    """(picture, moving clip) for reel number `day`: a different outfit every day, the original stage look last."""
-    ready = sorted(p for p in LOOKS.glob('look_*.jpg') if p.with_suffix('.mp4').exists())
-    if not ready:
-        return MASTER, BASE
-    chosen = ready[int(day) % len(ready)]
-    return chosen, chosen.with_suffix('.mp4')
+def look(day, mood='sad', motion='still', log=print):
+    """(picture, moving clip or None) for reel number `day`: a different outfit every day.
+
+    'still': the look's own picture is the whole video (only the lips are re-drawn), so the face never drifts and
+    nothing moves without a reason; for sad poems a look with a smile on the face is never chosen."""
+    if motion != 'still':
+        ready = sorted(p for p in LOOKS.glob('look_*.jpg') if p.with_suffix('.mp4').exists())
+        if not ready:
+            return MASTER, BASE
+        chosen = ready[int(day) % len(ready)]
+        return chosen, chosen.with_suffix('.mp4')
+    pictures = sorted(LOOKS.glob('look_*.jpg')) or [MASTER]
+    order = pictures[int(day) % len(pictures):] + pictures[:int(day) % len(pictures)]
+    if str(mood).lower() in ('sad', 'spiritual'):
+        from core import quality
+        for picture in order:
+            try:
+                smile, _ = quality.expression(picture)
+            except Exception as error:
+                log(f'look expression unreadable ({picture.name}): {str(error)[:80]}')
+                continue
+            if smile < 0.15:
+                return picture, None
+            log(f'{picture.name} skipped: smiling ({smile:.2f}) for a {mood} poem')
+    return order[0], None
+
+
 SIZE = (720, 1280)
 LIMIT = 7.6  # seconds per piece; the Space trims audio at 8 s
 
