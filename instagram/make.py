@@ -291,6 +291,8 @@ def write_shayari(topic, brief='', job_id=''):
         '"mood": one of sad, romantic, hopeful, spiritual, '
         '"visual": English description of one cinematic scene the poet himself is in, matching the poem '
         '(place, time of day, light, weather, what he is doing; e.g. alone on a rainy railway platform at night), '
+        '"action": in English, the one slow movement he makes in that scene (e.g. walks along the wet platform and '
+        'looks back), '
         '"caption": two-line Hinglish caption, "hashtags": 12 to 16 hashtags, "from": reference number or 0}',
         'You are a modern Hindi-Urdu poet and performer who knows how Instagram shayari is recited.',
         json_mode=True, check=check)
@@ -332,33 +334,6 @@ def pad(seconds, mood):
     chord = sum(np.sin(2 * np.pi * f * t) * (0.5 + 0.5 * np.sin(2 * np.pi * t / (7 + i))) for i, f in enumerate(roots))
     swell = np.minimum(1, t / 2.5) * np.minimum(1, (seconds - t) / 2.5)
     return (0.06 * chord * swell).astype(np.float32)  # louder in the pauses; ducked under the voice
-
-
-def owner_background(target, seed=''):
-    """One of the owner's own photos, cropped 9:16 with his face in the upper part so the words sit below it."""
-    try:
-        from PIL import Image
-        from core import host
-        photos = host.host_photos(OUT / 'faces', limit=12, log=log)
-        if not photos:
-            return False
-        index = (int(time.strftime('%j')) + len(seed)) % len(photos)
-        path, (x, y, w, h) = photos[index]
-        with Image.open(path) as picture:
-            picture = picture.convert('RGB')
-            width, height = picture.size
-            crop_h = height
-            crop_w = round(crop_h * 9 / 16)
-            if crop_w > width:
-                crop_w, crop_h = width, round(width * 16 / 9)
-            left = min(max(0, x + w // 2 - crop_w // 2), width - crop_w)
-            top = min(max(0, y + h // 2 - round(crop_h * 0.24)), height - crop_h)
-            picture.crop((left, top, left + crop_w, top + crop_h)).save(target, quality=95)
-        log(f'Background: owner photo {index + 1} of {len(photos)}')
-        return True
-    except Exception as error:
-        log(f'owner photo background skipped: {str(error)[:150]}')
-        return False
 
 
 def reel(job):
@@ -425,10 +400,28 @@ def reel(job):
     media.write_wav(mix, OUT / 'mix.wav')
 
     font = media._local(OUT, media.FONT)
+    # A living background: depth parallax and weather; a still picture with a camera move if that fails.
+    source = ['-loop', 1, '-i', background.resolve()]
     filters = ['scale=1350:2400:force_original_aspect_ratio=increase,crop=1350:2400',
                # Gentle moves only (push in, dolly in, crane up), so the owner's face stays in the frame.
-               media.camera(round(total * media.FPS), '1080x1920', int(time.strftime('%j')), moves=[0, 5, 6]),
-               'eq=contrast=1.08:saturation=0.75:brightness=-0.08', 'vignette=PI/3.8', 'noise=alls=4:allf=t']
+               media.camera(round(total * media.FPS), '1080x1920', int(time.strftime('%j')), moves=[0, 5, 6])]
+    moving = None
+    if owner_face:  # first choice: a real moving clip of his avatar (free HF GPU, a few a day)
+        try:
+            from core import animate
+            raw = animate.clip(background, poem.get('action') or 'slowly looks up and breathes', OUT / 'raw.mp4', log=log)
+            moving = raw and animate.cover(raw, total + 0.5, OUT / 'bg.mp4')
+        except Exception as error:
+            log(f'moving clip failed: {str(error)[:160]}')
+    if not moving:  # second choice: depth parallax with weather, always free
+        try:
+            from core import motion
+            moving = motion.living(background, total + 0.5, OUT / 'bg.mp4', mood=poem.get('mood', 'sad'), log=log)
+        except Exception as error:
+            log(f'living background failed, still picture used: {str(error)[:160]}')
+    if moving:
+        source, filters = ['-i', Path(moving).resolve()], []
+    filters += ['eq=contrast=1.06:saturation=0.9:brightness=-0.05', 'vignette=PI/4.2']
     rows = len(lines)
     # One size for every line, the largest at which the longest line still fits inside the frame.
     size = min(media.fit_text(line, OUT / font, 1080 * 0.84, 66, 30, max_lines=1)[1] for line in lines)
@@ -456,7 +449,7 @@ def reel(job):
     filters.append(f'drawtext=fontfile={latin}:textfile=handle.txt:expansion=none:fontcolor=white@0.7:fontsize=34:'
                    'x=(w-tw)/2:y=h*0.9')
     filters.append('fade=in:0:20')
-    media.run('-loop', 1, '-i', background.resolve(), '-i', 'mix.wav', '-vf', ','.join(filters),
+    media.run(*source, '-i', 'mix.wav', '-vf', ','.join(filters),
               '-t', f'{total:.2f}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', 23, '-pix_fmt', 'yuv420p',
               '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-af', 'loudnorm=I=-14:TP=-1.5',
               '-movflags', '+faststart', '-shortest', 'reel.mp4', cwd=OUT)
