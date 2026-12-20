@@ -101,3 +101,14 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
+      - name: Keep the voice files of a failed test (for checking by ear; deleted after a day)
+        if: failure() && contains(inputs.job, 'test')
+        uses: actions/upload-artifact@v4
+        with:
+          name: voicecheck-${{ inputs.job }}
+          path: |
+            out/poem_vocals.wav
+            out/rvc.wav
+            out/voice_c.wav
+          retention-days: 1
+          if-no-files-found: ignore
