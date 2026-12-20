@@ -53,6 +53,11 @@ export function instagramSlots(date, settings) {
         theme: festival ? festival.name : plan.story || plan.theme || 'zindagi',
         publish_at: at(settings.instagram.story_time || '19:00')});
     }
+    if (settings.instagram.reel_daily) {  // owner, 2026-12-20: a reel every day too, its look alternating by day
+      const looks = settings.instagram.reel_looks || ['doodle', 'stage'];
+      slots.push({platform: 'instagram', kind: 'reel', id: `ig-${date}-2`, date,
+        look_style: looks[day % looks.length], publish_at: at(settings.instagram.reel_time || '20:00')});
+    }
     return slots;
   }
   if (settings.instagram.daily === 'reel') {  // the daily stage shayari reel (its shayari is written ahead)

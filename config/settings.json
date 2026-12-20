@@ -245,7 +245,12 @@
         "place": "a peaceful ashram courtyard with a charkha",
         "greeting": "Gandhi Jayanti"
       }
-    }
+    },
+    "reel_daily": true,
+    "reel_looks": [
+      "doodle",
+      "stage"
+    ]
   },
   "ai": {
     "text_chain": [

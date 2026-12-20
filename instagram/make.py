@@ -804,7 +804,8 @@ def reel(job):
     # The owner appears as his own illustrated avatar inside the poem's scene, never as a plain snapshot.
     from core import avatar, lipsync
     doodled = (job.get('look_style') or SHAYARI.get('look')) == 'doodle'  # hand-written text and doodles, no person
-    stage = not doodled and SHAYARI.get('look') == 'stage' and lipsync.MASTER.exists() and not job.get('scene_look')
+    stage = not doodled and (job.get('look_style') or SHAYARI.get('look')) == 'stage' and lipsync.MASTER.exists() \
+        and not job.get('scene_look')
     owner_face = stage
     if doodled:
         pass
