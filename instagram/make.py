@@ -536,7 +536,7 @@ def revoice(job):
     for label, wav in results:
         name = f'revoice_{label.lower()}.mp3'
         # dynaudnorm lifts any stretch the separator left quiet, so the voice never dips mid-poem
-        media.run('-i', wav, '-af', 'dynaudnorm=f=300:g=15:p=0.9:m=8,loudnorm=I=-16:TP=-1.5', '-ac', 1, '-c:a', 'libmp3lame', '-b:a', '192k', name,
+        media.run('-i', Path(wav).resolve(), '-af', 'dynaudnorm=f=300:g=15:p=0.9:m=8,loudnorm=I=-16:TP=-1.5', '-ac', 1, '-c:a', 'libmp3lame', '-b:a', '192k', name,
                   cwd=OUT)
         telegram.audio(OUT / name, f'Version {label}: usi reel ki shayari, usi timing mein, aapki awaaz mein')
     (OUT / 'meta.json').write_text(json.dumps({'type': 'revoice', 'versions': [l for l, _ in results]}),

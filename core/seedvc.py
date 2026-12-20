@@ -21,16 +21,17 @@ def _python():
 def setup(log=print):
     if not CODE.exists():
         subprocess.run(['git', 'clone', '--depth', '1', 'https://github.com/Plachtaa/seed-vc', str(CODE)], check=True)
-    if _python().exists() and subprocess.run([str(_python()), '-c', 'import torch, librosa, munch'],
+    if _python().exists() and subprocess.run([str(_python()), '-c', 'import torch, librosa, munch; torch.jit.script'],
                                              capture_output=True).returncode == 0:
         return
     log('Setting up Seed-VC (first time only)')
     subprocess.run([sys.executable, '-m', 'venv', str(VENV)], check=True)
     pip = [str(_python()), '-m', 'pip', 'install', '--quiet']
     subprocess.run(pip + ['--upgrade', 'pip'], check=True)
-    subprocess.run(pip + ['torch==2.4.0', 'torchaudio==2.4.0', '--index-url', 'https://download.pytorch.org/whl/cpu'],
-                   check=True)
-    subprocess.run(pip + PACKAGES, check=True)
+    pins = ['torch==2.4.0', 'torchaudio==2.4.0']
+    subprocess.run(pip + pins + ['--index-url', 'https://download.pytorch.org/whl/cpu'], check=True)
+    # Pinned again here so no package upgrades torch (newer torch dropped torch.jit.script, which Seed-VC uses)
+    subprocess.run(pip + PACKAGES + pins + ['--extra-index-url', 'https://download.pytorch.org/whl/cpu'], check=True)
 
 
 def convert(source, reference, output_dir, steps=30, log=print):
