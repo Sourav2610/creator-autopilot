@@ -248,8 +248,8 @@ def write_shayari(topic, brief='', job_id=''):
             if not source or any(_plain(line) not in _plain(source) for line in lines):
                 problems.append('Copy the lines exactly from one numbered reference post and give its number in "from".')
             return problems
-        if not (2 if classic else 4) <= len(lines) <= 6:
-            problems.append('Write four to six lines.' if not classic else 'Give two to six lines.')
+        if not 4 <= len(lines) <= 6:
+            problems.append('Give four to six lines (at least two full shers): a lone couplet feels unfinished.')
         for n, line in enumerate(lines, 1):
             if not media_devanagari(line) or not 3 <= len(line.split()) <= 11:
                 problems.append(f'Line {n} must be Devanagari with three to eleven words.')
@@ -260,6 +260,8 @@ def write_shayari(topic, brief='', job_id=''):
         if classic and not public_domain_poet(answer.get('poet')):
             problems.append('Only a poet who died before 1960 (Ghalib, Mir, Momin, Zauq, Daagh, Iqbal, Kabir, Akbar '
                             'Allahabadi, Hasrat Mohani, Fani, Jigar, Majaz, Zafar, Nazeer): name him in "poet".')
+        if not problems:
+            problems += judge(lines, answer.get('poet', '') if classic else '')
         return problems
 
     style = ''
@@ -287,10 +289,36 @@ def write_shayari(topic, brief='', job_id=''):
         'Only the poem itself: no "irshad", "wah", applause or stage talk. '
         'Return JSON {"title": short Hinglish title, "lines": the lines, "poet": poet name or "", '
         '"mood": one of sad, romantic, hopeful, spiritual, '
-        '"visual": English description of a moody cinematic background scene without people\'s faces, '
+        '"visual": English description of one cinematic scene the poet himself is in, matching the poem '
+        '(place, time of day, light, weather, what he is doing; e.g. alone on a rainy railway platform at night), '
         '"caption": two-line Hinglish caption, "hashtags": 12 to 16 hashtags, "from": reference number or 0}',
         'You are a modern Hindi-Urdu poet and performer who knows how Instagram shayari is recited.',
         json_mode=True, check=check)
+
+
+def judge(lines, poet=''):
+    """A strict second reader: weak or flat shayari, and classics that are not the poet's real words, go back."""
+    try:
+        verdict = ai.ask(
+            'Judge this Hindi-Urdu shayari for an Instagram reel:\n' + '\n'.join(lines)
+            + (f'\nCredited to: {poet}' if poet else '')
+            + '\nReturn JSON {"score": 1 to 10 for emotional depth, fresh imagery, rhythm and a last line that hits '
+              'the heart (8 or more only if people would save and share it), "why": one short English sentence, '
+              '"genuine": true only if these are word for word the real, well-known lines of the credited poet '
+              '(true when no poet is credited)}',
+            'You are a strict editor of Urdu and Hindi poetry who has read every great shayar.',
+            json_mode=True, check=lambda a: [] if isinstance(a.get('score'), (int, float)) else ['Give "score" as a number.'])
+    except Exception as error:  # the judge is a bonus; never lose the reel over it
+        log(f'shayari judge unavailable: {str(error)[:80]}')
+        return []
+    log(f'Shayari judge: {verdict.get("score")}/10 {verdict.get("why", "")}')
+    problems = []
+    if verdict['score'] < 8:
+        problems.append(f'Too weak ({verdict["score"]}/10: {verdict.get("why", "")}). Write a deeper, more moving '
+                        'shayari with vivid imagery and a last line that lands.')
+    if poet and verdict.get('genuine') is False:
+        problems.append('These are not that poet\'s real words. Choose a famous sher you know word for word.')
+    return problems
 
 
 def media_devanagari(text):
@@ -352,9 +380,15 @@ def reel(job):
     log(f'Shayari: {poem["title"]}')
     OUT.mkdir(exist_ok=True)
     background = OUT / 'bg.jpg'
-    owner_face = owner_background(background, job.get('id', ''))
+    # The owner appears as his own illustrated avatar inside the poem's scene, never as a plain snapshot.
+    from core import avatar
+    try:
+        owner_face = avatar.scene(poem['visual'], poem.get('mood', 'sad'), background, OUT, log=log)
+    except Exception as error:
+        log(f'avatar scene failed: {str(error)[:160]}')
+        owner_face = False
     if not owner_face:
-        media.image(poem['visual'], background, vertical=True,
+        media.image(poem['visual'] + ' Show the place only: no people, no person, no face.', background, vertical=True,
                     style='cinematic, moody, soft bokeh, rain or dusk light, film grain, dark tones')
     # Voice each line separately so every word gets a known on-screen time.
     speech, timings, cursor = [], [], 1.2
@@ -400,7 +434,7 @@ def reel(job):
     size = min(media.fit_text(line, OUT / font, 1080 * 0.84, 66, 30, max_lines=1)[1] for line in lines)
     for row, (line, (start, seconds)) in enumerate(zip(lines, timings)):
         words = line.split()
-        y = f'h*{0.30 + row * (0.4 / max(1, rows - 1)):.3f}'
+        y = f'h*{0.56 + row * (0.28 / max(1, rows - 1)):.3f}'  # lower half: the avatar's face stays clear
         # Each word fades in at its turn; earlier words stay; the line dims once the next begins.
         built = ''
         end = timings[row + 1][0] if row + 1 < rows else total
@@ -428,7 +462,8 @@ def reel(job):
               '-movflags', '+faststart', '-shortest', 'reel.mp4', cwd=OUT)
     hashtags = ' '.join('#' + h.lstrip('#').replace(' ', '') for h in poem.get('hashtags', [])[:16])
     credit = f'\n— {poem["poet"]}' if poem.get('poet') else ''
-    caption = f'{poem.get("caption", "")}\n\n' + '\n'.join(lines) + f'{credit}\n\n{hashtags}'
+    disclosure = '\n\n🎨 Visual: AI se bana mera avatar' if owner_face else ''
+    caption = f'{poem.get("caption", "")}\n\n' + '\n'.join(lines) + f'{credit}{disclosure}\n\n{hashtags}'
     try:
         remember_used(lines[0])
     except Exception as error:
