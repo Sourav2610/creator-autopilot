@@ -201,7 +201,14 @@ def render(lines, timings, total, audio, output, work, mood='sad', title='', han
             else (x0, top + int(size * 0.35), x1, top + block - int(size * 0.5))
         plan.append({'placed': placed, 'weights': weights, 'start': start, 'seconds': seconds, 'finish': finish,
                      'kind': kind, 'points': _shape(kind, target, rng), 'seed': seed * 100 + index})
-    title_mask = _mask(title, work, hand, 230, 'title')[0] if title and timings and timings[0][0] > 1.5 else None
+    title_mask = None
+    if title and timings and timings[0][0] > 1.5:  # the title, as large as fits inside the frame
+        title_size = 230
+        while True:
+            title_mask = _mask(title, work, hand, title_size, 'title')[0]
+            if title_mask.width <= W * 0.84 or title_size <= 90:
+                break
+            title_size = int(title_size * 0.9)
     handle_mask = _mask(handle, work, latin, 60, 'handle')[0] if handle else None
     frames = int(math.ceil(total * FPS))
     process = subprocess.Popen(

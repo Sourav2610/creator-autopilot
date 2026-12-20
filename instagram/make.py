@@ -844,7 +844,7 @@ def main():
                           title=meta.get('title') or f'{meta.get("theme")} {job.get("kind", "photo")}',
                           platform='instagram', kind=job.get('kind', 'photo'),
                           run_id=os.environ.get('GITHUB_RUN_ID', ''), artifact=f'instagram-{job["id"]}')
-        if job.get('kind') == 'reel':  # one wardrobe step a day rides along with the daily reel (never blocks it)
+        if job.get('kind') == 'reel' and SHAYARI.get('look') == 'stage' and job.get('look_style') != 'doodle':  # stage reels only
             try:
                 from core import wardrobe
                 log(f'Wardrobe step: {[p.name for p in wardrobe.daily(log=log)]}')
