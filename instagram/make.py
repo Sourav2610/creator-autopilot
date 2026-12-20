@@ -401,6 +401,11 @@ def reel(job):
         speech += [audio, pause]
         cursor += seconds + len(pause) / media.RATE
     voice = np.concatenate(speech + [np.zeros(int(media.RATE * 1.5), np.float32)])
+    if owner_voice_used:
+        try:
+            voice = owner_voice.polish(voice, OUT)
+        except Exception as error:
+            log(f'voice polish skipped: {str(error)[:120]}')
     total = len(voice) / media.RATE
     # Soft music that dips under every spoken line and rises again in the pauses (voice ducking).
     from core import sound
@@ -561,7 +566,8 @@ def revoice(job):
     for label, wav in results:
         name = f'revoice_{label.lower()}.mp3'
         # dynaudnorm lifts any stretch the separator left quiet, so the voice never dips mid-poem
-        media.run('-i', Path(wav).resolve(), '-af', 'dynaudnorm=f=300:g=15:p=0.9:m=8,loudnorm=I=-16:TP=-1.5', '-ac', 1, '-c:a', 'libmp3lame', '-b:a', '192k', name,
+        media.run('-i', Path(wav).resolve(), '-af', f'dynaudnorm=f=300:g=15:p=0.9:m=8,{owner_voice.POLISH},'
+                  'loudnorm=I=-16:TP=-1.5', '-ac', 1, '-c:a', 'libmp3lame', '-b:a', '192k', name,
                   cwd=OUT)
         telegram.audio(OUT / name, f'Version {label}: usi reel ki shayari, usi timing mein, aapki awaaz mein')
     (OUT / 'meta.json').write_text(json.dumps({'type': 'revoice', 'versions': [l for l, _ in results]}),

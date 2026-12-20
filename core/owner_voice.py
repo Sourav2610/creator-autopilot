@@ -75,7 +75,9 @@ def reference(folder, log=print, seconds=10.0, name='reference.wav'):
             log(f'voice note {n} unreadable: {str(error)[:100]}')
     if not clips:
         return None
-    length, best = max(clips)
+    # The newest long note wins (send a fresh note reciting shayari slowly and it becomes the voice), else the longest.
+    long_enough = [clip for clip in clips if clip[0] >= 12]
+    length, best = long_enough[-1] if long_enough else max(clips)
     ref = folder / name
     seconds = min(seconds, length)
     start = best_window(best, seconds)
@@ -149,3 +151,21 @@ def speak_lines(lines, folder, pace=0.4, emotion=0.5, speed=0.85, mode='convert'
     except Exception as error:
         log(f'Owner voice ({mode}) failed: {str(error)[:300]}')
         return None
+
+
+# A live-mic finish for converted speech: warmth, less digital fizz, even level, and a small stage-room reflection,
+# so it sounds recorded on a mic rather than generated dry.
+POLISH = ('highpass=f=70,equalizer=f=160:t=q:w=1.0:g=2.5,equalizer=f=3200:t=q:w=1.4:g=-2,'
+          'equalizer=f=7500:t=q:w=1.0:g=-3,acompressor=threshold=-21dB:ratio=2.5:attack=8:release=140:makeup=2,'
+          'aecho=0.85:0.6:38|71:0.10|0.06')
+
+
+def polish(audio, folder):
+    """The same audio (array at media.RATE) with the POLISH chain applied."""
+    folder = Path(folder)
+    raw, done = folder / 'polish_in.wav', folder / 'polish_out.wav'
+    media.write_wav(audio, raw)
+    media.run('-i', raw, '-af', POLISH, '-ac', 1, '-ar', media.RATE, '-c:a', 'pcm_s16le', done)
+    with wave.open(str(done)) as handle:
+        out = np.frombuffer(handle.readframes(handle.getnframes()), np.int16).astype(np.float32) / 32768
+    return out[:len(audio)] if len(out) >= len(audio) else np.pad(out, (0, len(audio) - len(out)))
