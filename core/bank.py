@@ -43,6 +43,8 @@ def slots(days):
         date = today() + dt.timedelta(days=ahead)
         for index, slot in enumerate(SETTINGS['youtube']['week'].get(DAYS[date.weekday()], [])):
             out.append({**slot, 'platform': 'youtube', 'id': f'yt-{date}-{index}', 'date': str(date)})
+        if SETTINGS['instagram'].get('paused'):  # owner, 2026-12-21: no Instagram writing while it is paused
+            continue
         if SETTINGS['instagram'].get('daily') == 'post_story':
             plan = SETTINGS['instagram'].get('week', {}).get(DAYS[date.weekday()], {})
             out.append({'platform': 'instagram', 'kind': 'photo', 'id': f'ig-{date}-0', 'date': str(date),
