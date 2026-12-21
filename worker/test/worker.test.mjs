@@ -15,14 +15,14 @@ test('weekly YouTube plan matches the agreed cadence', () => {
   // 2026-12-21 is a Monday.
   const week = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']
     .map(date => youtubeSlots(date, settings).map(slot => `${slot.kind}${slot.story}`).join('+'));
-  assert.deepEqual(week, ['shortA', 'shortA', 'shortA+longA', 'shortB', 'shortB', 'shortB+longB', 'documentaryC']);
+  assert.deepEqual(week, ['shortA', 'shortA', 'shortA+longA', 'shortB', 'shortB', 'shortB+longB', 'shortC+documentaryC']);  // Sunday teaser Short since 2026-12-21
   const [wedShort] = youtubeSlots('2026-12-23', settings);
   assert.equal(wedShort.publish_at, '2026-12-23T12:30:00.000Z'); // 18:00 IST
 });
 
 test('Instagram: a weekday-themed post at 09:00 IST and a story at 19:00 IST', () => {
   const off = {...settings, instagram: {...settings.instagram, story: false}};
-  assert.deepEqual(instagramSlots('2026-12-21', off).map(s => s.kind), ['photo', 'reel']);  // a story only when switched on
+  assert.deepEqual(instagramSlots('2026-12-21', off).map(s => s.kind), ['photo']);  // a story only when switched on
   const withStory = {...settings, instagram: {...settings.instagram, story: true}};
   const [post, story] = instagramSlots('2026-12-21', withStory);  // a Monday
   assert.equal(post.kind, 'photo');
@@ -170,9 +170,9 @@ test('afternoon tick produces tomorrow once; media expires', async () => {
   await tick(env, t);
   await tick(env, t);
   const jobs = calls.filter(c => c.url.includes('/dispatches')).map(c => c.body.inputs.job);
-  // Tomorrow's four items, plus the catch-up of today's 19:00 Short and 19:00 story nobody had produced; each once.
-  assert.deepEqual(jobs, ['yt-2026-12-23-0', 'yt-2026-12-23-1', 'ig-2026-12-23-0', 'ig-2026-12-23-1', 'ig-2026-12-23-2',
-    'yt-2026-12-22-0', 'ig-2026-12-22-1', 'ig-2026-12-22-2']);
+  // Tomorrow's four items (no reel since 2026-12-21), plus the catch-up of today's 19:00 Short and 19:00 story; each once.
+  assert.deepEqual(jobs, ['yt-2026-12-23-0', 'yt-2026-12-23-1', 'ig-2026-12-23-0', 'ig-2026-12-23-1',
+    'yt-2026-12-22-0', 'ig-2026-12-22-1']);
 
   const up = await worker.fetch(new Request('https://w.dev/media?hours=24', {method: 'POST',
     headers: {Authorization: `Bearer ${env.WORKER_SECRET}`, 'Content-Type': 'image/jpeg'}, body: new Uint8Array([1, 2, 3])}), env);
@@ -266,13 +266,16 @@ test('approved Instagram items wait unposted until Instagram is live', async () 
 });
 
 test('festival days get a festival post and story', () => {
-  const slots = instagramSlots('2026-12-25', settings);
+  // daily reels are off since 2026-12-21 (owner: one post, one story, one Short a day); the reel slot still works when on
+  assert.deepEqual(instagramSlots('2026-12-25', settings).map(s => s.kind), ['photo', 'story']);
+  const on = {...settings, instagram: {...settings.instagram, reel_daily: true}};
+  const slots = instagramSlots('2026-12-25', on);
   assert.deepEqual(slots.map(s => s.kind), ['photo', 'story', 'reel']);
   assert.equal(slots[0].theme, 'Christmas');
-  assert.equal(instagramSlots('2026-12-24', {...settings, instagram: {...settings.instagram, story: false}}).length, 2);
+  assert.equal(instagramSlots('2026-12-24', {...on, instagram: {...on.instagram, story: false}}).length, 2);
   // the daily reel takes the owner's chosen look (doodle only since 2026-12-21); with two looks it alternates
   assert.equal(slots[2].look_style, settings.instagram.reel_looks[0]);
-  const two = {...settings, instagram: {...settings.instagram, reel_looks: ['doodle', 'stage']}};
+  const two = {...on, instagram: {...on.instagram, reel_looks: ['doodle', 'stage']}};
   assert.notEqual(instagramSlots('2026-12-24', two)[2].look_style, instagramSlots('2026-12-23', two)[2].look_style);
   assert.equal(slots[2].publish_at, '2026-12-25T14:30:00.000Z');
 });

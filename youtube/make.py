@@ -184,7 +184,7 @@ def write(job):
 
     summary = ''
     if kind == 'short':
-        parts = 3 if job.get('story') else 1
+        parts = int(job.get('parts', 3)) if job.get('story') else 1  # Sunday's Short is a one-part teaser
         written = script.short(topic, found['material'], int(job.get('part', 1)), parts, previous, facts)
         beats = written['beats']
         full = full_film_slot(job)

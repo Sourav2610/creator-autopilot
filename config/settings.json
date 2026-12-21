@@ -78,6 +78,13 @@
       ],
       "sun": [
         {
+          "kind": "short",
+          "story": "C",
+          "part": 1,
+          "parts": 1,
+          "time": "09:00"
+        },
+        {
           "kind": "documentary",
           "story": "C",
           "minutes": [
@@ -246,7 +253,7 @@
         "greeting": "Gandhi Jayanti"
       }
     },
-    "reel_daily": true,
+    "reel_daily": false,
     "reel_looks": [
       "doodle"
     ]
