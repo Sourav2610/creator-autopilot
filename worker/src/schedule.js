@@ -38,6 +38,7 @@ export function youtubeSlots(date, settings) {
 export function instagramSlots(date, settings) {
   const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
   const themes = settings.instagram.themes;
+  if (settings.instagram.paused) return [];  // owner, 2026-12-21: no Instagram jobs at all while paused
   if (settings.instagram.daily === 'post_story') {  // a feed post in the morning and a story in the evening
     const name = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${date}T00:00:00Z`).getUTCDay()];
     const plan = (settings.instagram.week || {})[name] || {};

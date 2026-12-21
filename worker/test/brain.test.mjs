@@ -6,6 +6,8 @@ import {applyTime, cleanActions, merged, think} from '../src/brain.js';
 import {ownerFromInitData} from '../src/app.js';
 import worker from '../src/index.js';
 
+settings.instagram.paused = false;  // Instagram is paused live (2026-12-21); these tests check it as it works when back on
+
 crypto.subtle.timingSafeEqual ??= (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
 
 test('chat falls through to the next AI when one fails', async () => {

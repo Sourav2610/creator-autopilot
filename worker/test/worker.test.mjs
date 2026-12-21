@@ -6,10 +6,18 @@ import worker, {tick} from '../src/index.js';
 
 // The repository ships in review mode; these tests cover the live behaviour, plus one review-mode test.
 settings.review_mode = false;
+const instagramPaused = settings.instagram.paused;
+settings.instagram.paused = false;  // the tests check Instagram as it works when switched back on
 
 const IST = 330;
 // Cloudflare Workers provide crypto.subtle.timingSafeEqual; Node does not.
 crypto.subtle.timingSafeEqual ??= (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
+
+// Instagram is paused by the owner (2026-12-21); the tests below check its slots as they work once it is back on.
+test('a paused Instagram makes no jobs', () => {
+  assert.equal(instagramPaused, true);  // owner, 2026-12-21: paused for a week
+  assert.deepEqual(instagramSlots('2026-12-25', {...settings, instagram: {...settings.instagram, paused: true}}), []);
+});
 
 test('weekly YouTube plan matches the agreed cadence', () => {
   // 2026-12-21 is a Monday.

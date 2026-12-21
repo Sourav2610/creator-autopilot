@@ -236,6 +236,8 @@
       }
     },
     "reel_daily": false,
+    "paused": true,
+    "paused_note": "owner 2026-12-21: Instagram paused for a week (he posts himself); review on 2026-12-28",
     "reel_looks": [
       "doodle"
     ]
