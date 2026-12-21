@@ -7,7 +7,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,7 +24,11 @@ jobs:
           key: rvc-applio-v1
       - name: Install voice tools
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core
+          # A current static FFmpeg (Ubuntu's 6.1 crashes on Devanagari text).
+          curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz \
+            | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/ffmpeg-master-latest-linux64-gpl/bin" >> "$GITHUB_PATH"
           python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --quiet -r requirements-media.txt
       - name: His voice (Version C), then render on Kaggle
@@ -42,5 +46,7 @@ jobs:
         if: always()
         with:
           name: performer-test
-          path: performer-test/kaggle-performer-test/out
+          path: |
+            performer-test/reel.mp4
+            performer-test/kaggle-performer-test/out
           retention-days: 3
