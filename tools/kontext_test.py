@@ -85,6 +85,9 @@ sched = FlowMatchEulerDiscreteScheduler(shift=3.0, use_dynamic_shifting=True, ba
 pipe = FluxKontextPipeline(scheduler=sched, vae=vae, text_encoder=clip, tokenizer=tok, text_encoder_2=te2,
                            tokenizer_2=tok2, transformer=transformer)
 pipe.enable_model_cpu_offload()
+_enc, _dec = vae.encode, vae.decode  # the VAE stays float32 (fp16 VAE can give black pictures): feed it float32
+vae.encode = lambda x, *a, **k: _enc(x.float(), *a, **k)
+vae.decode = lambda z, *a, **k: _dec(z.float(), *a, **k)
 times['load'] = round(time.time() - t)
 for n, job in enumerate(jobs):
     t = time.time()
