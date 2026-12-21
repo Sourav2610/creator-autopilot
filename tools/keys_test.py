@@ -38,4 +38,11 @@ if openai:
     print('openai models:', status, len(names), [n for n in names if any(w in n for w in ('gpt-5', 'gpt-4o', 'image', 'sora', 'tts', 'whisper', 'realtime'))][:40] if names else str(models)[:400])
 else:
     print('openai: no key')
-print('videogen key present:', bool(os.environ.get('VIDEOGEN', '').strip()))  # never print any part of a key: run logs are public
+videogen = os.environ.get('VIDEOGEN', '').strip()
+if videogen:
+    # Read-only: who the key belongs to. Only the status and field names are printed (the reply has the email,
+    # and run logs are public).
+    status, me = get('https://api.videogen.io/v1/me', {'Authorization': f'Bearer {videogen}'})
+    print('videogen /v1/me:', status, sorted(me) if isinstance(me, dict) else str(me)[:300])
+else:
+    print('videogen: no key')
