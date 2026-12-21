@@ -37,18 +37,22 @@ function parseJson(text) {
 }
 
 async function gemini(env, system, messages) {
-  if (!env.GEMINI_API_KEY) throw new Error('no key');
-  for (const model of ['gemini-flash-latest', 'gemini-flash-lite-latest']) {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY},
-      body: JSON.stringify({systemInstruction: {parts: [{text: system}]},
-        contents: messages.map(m => ({role: m.role === 'assistant' ? 'model' : 'user', parts: [{text: m.content}]})),
-        generationConfig: {responseMimeType: 'application/json', temperature: 0.4}}),
-    });
-    if (!response.ok) continue;
-    const body = await response.json();
-    const text = body.candidates?.[0]?.content?.parts?.map(p => p.text).join('');
-    if (text) return text;
+  // Spare keys (GEMINI_API_KEY_2) take over when the first key's free quota is spent.
+  const keys = [env.GEMINI_API_KEY, env.GEMINI_API_KEY_2].filter(Boolean);
+  if (!keys.length) throw new Error('no key');
+  for (const key of keys) {
+    for (const model of ['gemini-flash-latest', 'gemini-flash-lite-latest']) {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
+        body: JSON.stringify({systemInstruction: {parts: [{text: system}]},
+          contents: messages.map(m => ({role: m.role === 'assistant' ? 'model' : 'user', parts: [{text: m.content}]})),
+          generationConfig: {responseMimeType: 'application/json', temperature: 0.4}}),
+      });
+      if (!response.ok) continue;
+      const body = await response.json();
+      const text = body.candidates?.[0]?.content?.parts?.map(p => p.text).join('');
+      if (text) return text;
+    }
   }
   throw new Error('gemini unavailable');
 }

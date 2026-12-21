@@ -27,6 +27,7 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GITHUB_MODELS_TOKEN: ${{ github.token }}
           OLLAMA_LOCAL: '1'
           AI_ONLY: ${{ fromJSON(inputs.payload || '{}').ai_only || '' }}
