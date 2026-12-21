@@ -270,7 +270,9 @@ test('festival days get a festival post and story', () => {
   assert.deepEqual(slots.map(s => s.kind), ['photo', 'story', 'reel']);
   assert.equal(slots[0].theme, 'Christmas');
   assert.equal(instagramSlots('2026-12-24', {...settings, instagram: {...settings.instagram, story: false}}).length, 2);
-  // the daily reel alternates its look day by day
-  assert.notEqual(instagramSlots('2026-12-24', settings)[2].look_style, slots[2].look_style);
+  // the daily reel takes the owner's chosen look (doodle only since 2026-12-21); with two looks it alternates
+  assert.equal(slots[2].look_style, settings.instagram.reel_looks[0]);
+  const two = {...settings, instagram: {...settings.instagram, reel_looks: ['doodle', 'stage']}};
+  assert.notEqual(instagramSlots('2026-12-24', two)[2].look_style, instagramSlots('2026-12-23', two)[2].look_style);
   assert.equal(slots[2].publish_at, '2026-12-25T14:30:00.000Z');
 });

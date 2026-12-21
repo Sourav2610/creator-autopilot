@@ -248,8 +248,7 @@
     },
     "reel_daily": true,
     "reel_looks": [
-      "doodle",
-      "stage"
+      "doodle"
     ]
   },
   "ai": {
