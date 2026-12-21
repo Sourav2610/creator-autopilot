@@ -17,5 +17,7 @@ jobs:
           PYTHONUNBUFFERED: '1'
           ELEVENLABS: ${{ secrets.ELEVENLABS }}
           OPEN_AI: ${{ secrets.OPEN_AI }}
+          OPEN_AI2: ${{ secrets.OPEN_AI2 }}
+          OPEN_AI_PERSONAL: ${{ secrets.OPEN_AI_PERSONAL }}
           VIDEOGEN: ${{ secrets.VIDEOGEN }}
         run: python tools/keys_test.py

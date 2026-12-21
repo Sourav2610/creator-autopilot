@@ -31,13 +31,15 @@ if eleven:
 else:
     print('elevenlabs: no key')
 
-openai = os.environ.get('OPEN_AI', '').strip()
-if openai:
+for name in ('OPEN_AI', 'OPEN_AI2', 'OPEN_AI_PERSONAL'):
+    openai = os.environ.get(name, '').strip()
+    if not openai:
+        print(f'{name}: no key')
+        continue
     status, models = get('https://api.openai.com/v1/models', {'Authorization': f'Bearer {openai}'})
     names = sorted(m['id'] for m in models.get('data', [])) if isinstance(models, dict) else []
-    print('openai models:', status, len(names), [n for n in names if any(w in n for w in ('gpt-5', 'gpt-4o', 'image', 'sora', 'tts', 'whisper', 'realtime'))][:40] if names else str(models)[:400])
-else:
-    print('openai: no key')
+    print(f'{name} models:', status, len(names),
+          [n for n in names if any(w in n for w in ('image', 'sora', 'gpt-5.5', 'tts'))][:20] if names else str(models)[:400])
 videogen = os.environ.get('VIDEOGEN', '').strip()
 if videogen:
     # Read-only: who the key belongs to. Only the status and field names are printed (the reply has the email,
