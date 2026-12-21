@@ -74,7 +74,7 @@ t = time.time()
 from diffusers import AutoencoderKL
 from transformers import CLIPTextModel, CLIPTokenizer, T5TokenizerFast
 transformer = FluxTransformer2DModel.from_single_file(gguf, quantization_config=GGUFQuantizationConfig(compute_dtype=torch.bfloat16),
-                                                      torch_dtype=torch.bfloat16,  # fp16 overflowed: black pictures config='/kaggle/tmp/cfg', subfolder='transformer')
+                                                      torch_dtype=torch.bfloat16, config='/kaggle/tmp/cfg', subfolder='transformer')  # fp16 overflowed: black pictures
 vae = AutoencoderKL.from_single_file('/kaggle/tmp/ae.safetensors', config='/kaggle/tmp/cfg', subfolder='vae', torch_dtype=torch.float32)
 clip = CLIPTextModel.from_pretrained('openai/clip-vit-large-patch14', torch_dtype=torch.bfloat16)
 tok = CLIPTokenizer.from_pretrained('openai/clip-vit-large-patch14')
