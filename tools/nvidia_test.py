@@ -41,6 +41,8 @@ def call(url, body=None):
         return status, (json.loads(raw) if raw.strip() else {})
     except HTTPError as error:
         return error.code, error.read(1500).decode('utf-8', 'replace')
+    except (TimeoutError, OSError) as error:
+        return 0, f'no answer: {error}'
 
 
 def face_in_video(video, look):
@@ -67,14 +69,7 @@ def main():
         return 1
     look = ROOT / 'assets' / 'stage_master.jpg'
     image = 'data:image/jpeg;base64,' + base64.b64encode(look.read_bytes()).decode()
-    # 1. TRELLIS: photo -> 3D model (docs say only its sample pictures are accepted; our photo is tried first)
-    for name, value in (('our photo', image), ('sample 0', 'data:image/png;example_id,0')):
-        status, reply = call('https://ai.api.nvidia.com/v1/genai/microsoft/trellis',
-                             {'mode': 'image', 'image': value, 'output_format': 'glb', 'seed': 11})
-        art = (reply.get('artifacts') or [{}])[0] if isinstance(reply, dict) else {}
-        print(f'trellis with {name}:', status, art.get('finishReason') if art else str(reply)[:500])
-        if art.get('base64'):
-            (OUT / f"trellis_{name.replace(' ', '_')}.glb").write_bytes(base64.b64decode(art['base64']))
+    # TRELLIS (photo -> 3D) dropped: its hosted API takes only NVIDIA's sample pictures and hung for 5 minutes.
     # 2. Cosmos3 Nano: our stage avatar photo -> a moving clip
     prompt = ('The man sitting on the stool recites poetry into the vintage microphone with feeling, natural hand '
               'gestures, head and shoulders move naturally, warm stage lights, steady camera, realistic.')
