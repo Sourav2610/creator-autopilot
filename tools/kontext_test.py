@@ -84,6 +84,19 @@ sched = FlowMatchEulerDiscreteScheduler(shift=3.0, use_dynamic_shifting=True, ba
                                         base_image_seq_len=256, max_image_seq_len=4096)
 pipe = FluxKontextPipeline(scheduler=sched, vae=vae, text_encoder=clip, tokenizer=tok, text_encoder_2=te2,
                            tokenizer_2=tok2, transformer=transformer)
+# Prompts first, on the GPU, then the 9.5 GB T5 is dropped so the 12B transformer has the card to itself.
+embeds = []
+pipe.text_encoder.to('cuda'); pipe.text_encoder_2.to('cuda')
+with torch.no_grad():
+    for job in jobs:
+        pe, ppe, _ = pipe.encode_prompt(prompt=job['prompt'], prompt_2=job['prompt'], device='cuda', max_sequence_length=512)
+        embeds.append((pe.to(torch.float16), ppe.to(torch.float16)))
+pipe.text_encoder = pipe.text_encoder_2 = None
+del clip, te2
+import gc; gc.collect(); torch.cuda.empty_cache()
+# Everything going into the fp16 transformer is fp16 (the float32 VAE hands over float32 latents).
+transformer.register_forward_pre_hook(lambda m, a, k: (a, {n: (v.half() if torch.is_tensor(v) and v.is_floating_point() else v)
+                                                             for n, v in k.items()}), with_kwargs=True)
 pipe.enable_model_cpu_offload()
 _enc, _dec = vae.encode, vae.decode  # the VAE stays float32 (fp16 VAE can give black pictures): feed it float32
 vae.encode = lambda x, *a, **k: _enc(x.float(), *a, **k)
@@ -92,16 +105,16 @@ times['load'] = round(time.time() - t)
 for n, job in enumerate(jobs):
     t = time.time()
     try:
-        with torch.no_grad():
-            pe, ppe, _ = pipe.encode_prompt(prompt=job['prompt'], prompt_2=job['prompt'], device='cuda', max_sequence_length=512)
+        pe, ppe = embeds[n]
         ref = Image.open(f"{inp}/{job['look']}").convert('RGB')
-        out = pipe(image=ref, prompt_embeds=pe.to(torch.float16), pooled_prompt_embeds=ppe.to(torch.float16),
+        out = pipe(image=ref, prompt_embeds=pe, pooled_prompt_embeds=ppe,
                    guidance_scale=2.5, num_inference_steps=24, width=880, height=1100,
                    generator=torch.Generator('cpu').manual_seed(11), output_type='pil').images[0]
         out.save(f'/kaggle/working/kontext_{n}.jpg', quality=93)
         times[f'image_{n}'] = round(time.time() - t)
     except Exception as e:
         import traceback; traceback.print_exc()
+        torch.cuda.empty_cache()
         times[f'image_{n}'] = 'error: ' + str(e)[:300]
     json.dump(times, open('/kaggle/working/timings.json', 'w'), indent=1)
     print(times, flush=True)
