@@ -1,0 +1,27 @@
+name: Kontext photo test
+# Test only, run by hand: the avatar put into three day-scenes by FLUX.1 Kontext on Kaggle's free GPU.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Make photos on Kaggle
+        env:
+          PYTHONUNBUFFERED: '1'
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          OUT: kontext-test
+        run: python tools/kontext_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kontext-test
+          path: kontext-test/kaggle-kontext-test/out
+          retention-days: 3
