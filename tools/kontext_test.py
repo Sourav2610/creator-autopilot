@@ -1,7 +1,7 @@
 """Test: FLUX.1 Kontext [dev] on Kaggle's free T4, so feed photos no longer wait on the Hugging Face ZeroGPU quota.
 
 The avatar looks (assets/looks) go up with three day-scenes; Kaggle puts the same man into each scene with a 4-bit
-GGUF Kontext transformer (QuantStack, not gated) and the FLUX.1 [schnell] text encoders and VAE (Apache-2.0).
+GGUF Kontext transformer (QuantStack, not gated), OpenAI CLIP-L, T5 v1.1 XXL encoder and the FLUX VAE (Apache-2.0).
 Output: kontext_<n>.jpg and timings.json. Face match is checked afterwards with core.quality. Nothing is published.
 """
 import json
@@ -32,7 +32,7 @@ t0 = time.time()
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-U', 'diffusers', 'transformers', 'accelerate',
                 'sentencepiece', 'gguf', 'protobuf'], check=True)
 import torch
-from huggingface_hub import hf_hub_download, snapshot_download
+from huggingface_hub import hf_hub_download
 from diffusers import FluxKontextPipeline, FluxTransformer2DModel, GGUFQuantizationConfig, FlowMatchEulerDiscreteScheduler
 from transformers import T5EncoderModel
 from PIL import Image
@@ -40,28 +40,50 @@ times = {'install': round(time.time() - t0)}
 jobs = json.load(open(glob.glob('/kaggle/input/**/jobs.json', recursive=True)[0]))
 inp = os.path.dirname(glob.glob('/kaggle/input/**/jobs.json', recursive=True)[0])
 t = time.time()
-S = snapshot_download('black-forest-labs/FLUX.1-schnell', allow_patterns=['*.json', '*.txt', 'tokenizer*/*', 'text_encoder/*',
-                      'text_encoder_2/*', 'vae/*', 'scheduler/*'], local_dir='/kaggle/tmp/schnell')
 from huggingface_hub import HfApi
 name = [f for f in HfApi().list_repo_files('QuantStack/FLUX.1-Kontext-dev-GGUF') if f.endswith('Q4_K_S.gguf')][0]
-print('gguf', name, flush=True)
 gguf = hf_hub_download('QuantStack/FLUX.1-Kontext-dev-GGUF', name, local_dir='/kaggle/tmp/gguf')
+# FLUX VAE (Apache-2.0): the black-forest-labs repos are gated, so read only the VAE part (first ~335 MB) of the
+# open ComfyUI schnell checkpoint with HTTP range requests and save it as its own file.
+import struct, urllib.request
+U = 'https://huggingface.co/Comfy-Org/Flux-1-Schnell/resolve/main/flux1-schnell-fp8.safetensors'
+def rng(a, b):
+    return urllib.request.urlopen(urllib.request.Request(U, headers={'Range': f'bytes={a}-{b}'})).read()
+n = struct.unpack('<Q', rng(0, 7))[0]
+head = json.loads(rng(8, 8 + n - 1))
+vae_keys = {k: v for k, v in head.items() if k.startswith('vae.')}
+lo = min(v['data_offsets'][0] for v in vae_keys.values()); hi = max(v['data_offsets'][1] for v in vae_keys.values())
+blob = rng(8 + n + lo, 8 + n + hi - 1)
+new_head = {k[4:]: {**v, 'data_offsets': [v['data_offsets'][0] - lo, v['data_offsets'][1] - lo]} for k, v in vae_keys.items()}
+hb = json.dumps(new_head).encode(); hb += b' ' * (-len(hb) % 8)
+with open('/kaggle/tmp/ae.safetensors', 'wb') as f:
+    f.write(struct.pack('<Q', len(hb))); f.write(hb); f.write(blob)
 times['download'] = round(time.time() - t)
-# Transformer config: the schnell one with the guidance input that dev/Kontext has.
-cfg = json.load(open(f'{S}/transformer/config.json')) if os.path.exists(f'{S}/transformer/config.json') else None
-if cfg is None:
-    cfg = json.load(open(hf_hub_download('black-forest-labs/FLUX.1-schnell', 'transformer/config.json', local_dir='/kaggle/tmp/schnell')))
-cfg['guidance_embeds'] = True
-os.makedirs('/kaggle/tmp/tcfg/transformer', exist_ok=True)
-json.dump(cfg, open('/kaggle/tmp/tcfg/transformer/config.json', 'w'))
+os.makedirs('/kaggle/tmp/cfg/vae', exist_ok=True); os.makedirs('/kaggle/tmp/cfg/transformer', exist_ok=True)
+json.dump({"_class_name": "AutoencoderKL", "act_fn": "silu", "block_out_channels": [128, 256, 512, 512],
+           "down_block_types": ["DownEncoderBlock2D"] * 4, "force_upcast": True, "in_channels": 3, "latent_channels": 16,
+           "layers_per_block": 2, "mid_block_add_attention": True, "norm_num_groups": 32, "out_channels": 3,
+           "sample_size": 1024, "scaling_factor": 0.3611, "shift_factor": 0.1159,
+           "up_block_types": ["UpDecoderBlock2D"] * 4, "use_post_quant_conv": False, "use_quant_conv": False},
+          open('/kaggle/tmp/cfg/vae/config.json', 'w'))
+json.dump({"_class_name": "FluxTransformer2DModel", "attention_head_dim": 128, "axes_dims_rope": [16, 56, 56],
+           "guidance_embeds": True, "in_channels": 64, "joint_attention_dim": 4096, "num_attention_heads": 24,
+           "num_layers": 19, "num_single_layers": 38, "patch_size": 1, "pooled_projection_dim": 768, "out_channels": None},
+          open('/kaggle/tmp/cfg/transformer/config.json', 'w'))
 t = time.time()
+from diffusers import AutoencoderKL
+from transformers import CLIPTextModel, CLIPTokenizer, T5TokenizerFast
 transformer = FluxTransformer2DModel.from_single_file(gguf, quantization_config=GGUFQuantizationConfig(compute_dtype=torch.float16),
-                                                      torch_dtype=torch.float16, config='/kaggle/tmp/tcfg', subfolder='transformer')
-te2 = T5EncoderModel.from_pretrained(S, subfolder='text_encoder_2', torch_dtype=torch.bfloat16)  # T5 overflows in fp16
+                                                      torch_dtype=torch.float16, config='/kaggle/tmp/cfg', subfolder='transformer')
+vae = AutoencoderKL.from_single_file('/kaggle/tmp/ae.safetensors', config='/kaggle/tmp/cfg', subfolder='vae', torch_dtype=torch.float32)
+clip = CLIPTextModel.from_pretrained('openai/clip-vit-large-patch14', torch_dtype=torch.float16)
+tok = CLIPTokenizer.from_pretrained('openai/clip-vit-large-patch14')
+te2 = T5EncoderModel.from_pretrained('city96/t5-v1_1-xxl-encoder-bf16', torch_dtype=torch.bfloat16)  # T5 overflows in fp16
+tok2 = T5TokenizerFast.from_pretrained('city96/t5-v1_1-xxl-encoder-bf16')
 sched = FlowMatchEulerDiscreteScheduler(shift=3.0, use_dynamic_shifting=True, base_shift=0.5, max_shift=1.15,
                                         base_image_seq_len=256, max_image_seq_len=4096)
-pipe = FluxKontextPipeline.from_pretrained(S, transformer=transformer, text_encoder_2=te2, scheduler=sched, torch_dtype=torch.float16)
-pipe.vae.to(torch.float32)  # fp16 VAE decode can give black pictures
+pipe = FluxKontextPipeline(scheduler=sched, vae=vae, text_encoder=clip, tokenizer=tok, text_encoder_2=te2,
+                           tokenizer_2=tok2, transformer=transformer)
 pipe.enable_model_cpu_offload()
 times['load'] = round(time.time() - t)
 for n, job in enumerate(jobs):
