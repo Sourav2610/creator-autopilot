@@ -1,0 +1,10 @@
+{
+ "look_05.jpg": {
+  "seed": 23,
+  "seconds": 0.44,
+  "identity_min": 0.823,
+  "smile": 0.053,
+  "motion": 2.62,
+  "kept": false
+ }
+}
