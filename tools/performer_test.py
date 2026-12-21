@@ -1,10 +1,10 @@
 """Test: the stage avatar performing to speech with EchoMimicV3 (flash, 1.3B, Apache-2.0) on Kaggle's free T4.
 
-The runner makes a short Hindi recitation (edge-tts narrator; the lip and body motion is what is tested here, not the
-voice), uploads it with assets/stage_master.jpg, and Kaggle renders a 9:16 clip. Output: clip.mp4 and timings.json.
+The runner speaks a short Hindi line in the owner's own voice, Version C (narrator -> Chatterbox to his voice -> his
+RVC model, the recipe he picked for reels), uploads it with assets/stage_master.jpg, and Kaggle renders a 9:16 clip at
+544x960. Output: clip.mp4 and timings.json.
 Nothing here is published.
 """
-import asyncio
 import json
 import os
 import subprocess
@@ -15,8 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import kaggle  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-LINES = ('मोहब्बत में ऐसा भी मक़ाम आया, हमने तुमसे कुछ नहीं माँगा, फिर भी सब कुछ दे आया। '
-         'वो पूछते हैं कि दर्द कितना है, हम मुस्कुरा के कहते हैं, बस इतना कि आँख भर आया।')
+LINES = ['मोहब्बत में ऐसा भी मक़ाम आया,', 'हमने तुमसे कुछ नहीं माँगा।']
+SECONDS = 3.9  # 97 frames at 25 fps
 
 SCRIPT = r'''
 import glob, json, os, re, subprocess, sys, time
@@ -65,7 +65,7 @@ times['download'] = round(time.time() - t)
 trans = glob.glob(f'{W}/em3/**/diffusion_pytorch_model.safetensors', recursive=True)
 print('transformer files', trans, flush=True)
 sh(f'ffmpeg -y -loglevel error -i {inp}/voice.wav -ar 16000 -ac 1 {W}/voice.wav')
-sh(f'ffmpeg -y -loglevel error -i {inp}/stage.jpg -vf scale=432:768 {W}/stage.jpg')
+sh(f'ffmpeg -y -loglevel error -i {inp}/stage.jpg -vf scale=544:960 {W}/stage.jpg')
 PROMPT = ('A man with a moustache sits on a wooden stool on a stage and recites Urdu poetry into a vintage '
           'microphone with feeling, natural hand gestures, head and shoulders move naturally, warm stage lights')
 # Step 1 alone: the 11 GB text encoder turns the prompts into numbers, saved to disk, then its process ends.
@@ -126,8 +126,8 @@ for dtype in ('float16', 'bfloat16'):
               f'--prompt "{PROMPT}" '
               f'--num_inference_steps 8 --config_path config/config.yaml --model_name {base} '
               f'--transformer_path {trans[0]} --save_path /kaggle/working/out_{dtype} --wav2vec_model_dir {wav2vec} '
-              f'--sampler_name Flow_Unipc --video_length 81 --guidance_scale 6.0 --audio_guidance_scale 3.0 '
-              f'--num_skip_start_steps 5 --weight_dtype {dtype} --sample_size 768 432 --fps 25 --shift 5.0')
+              f'--sampler_name Flow_Unipc --video_length 97 --guidance_scale 6.0 --audio_guidance_scale 3.0 '
+              f'--num_skip_start_steps 5 --weight_dtype {dtype} --sample_size 960 544 --fps 25 --shift 5.0')
     times['render_' + dtype] = round(time.time() - t)
     made = glob.glob(f'/kaggle/working/out_{dtype}/*.mp4')
     times['made_' + dtype] = made
@@ -143,11 +143,21 @@ json.dump(times, open('/kaggle/working/timings.json', 'w'), indent=1)
 def main():
     folder = Path(os.environ.get('OUT', 'performer-test'))
     folder.mkdir(parents=True, exist_ok=True)
-    import edge_tts
-    mp3 = folder / 'voice.mp3'
-    asyncio.run(edge_tts.Communicate(LINES, 'hi-IN-MadhurNeural', rate='-12%', pitch='-6Hz').save(str(mp3)))
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(mp3), '-t', '8', '-ac', '1', '-ar', '16000',
-                    str(folder / 'voice.wav')], check=True)
+    import numpy as np
+    from core import media, owner_voice, rvc
+    spoken = owner_voice.speak_lines(LINES, folder)
+    if not spoken:
+        print('His voice could not be made (Version B step): stopping, a narrator voice is no use for this test.')
+        return 1
+    pause = np.zeros(int(media.RATE * 0.35), np.float32)
+    voice = np.concatenate([spoken[0], pause, spoken[1]])
+    media.write_wav(voice, folder / 'voice_b.wav')
+    own = rvc.convert(folder / 'voice_b.wav', folder / 'voice_c.wav', folder)
+    if not own:
+        print('His RVC model was not reachable (Version C step): stopping.')
+        return 1
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(own), '-af', owner_voice.POLISH + ',apad',
+                    '-t', str(SECONDS), '-ac', '1', '-ar', '16000', str(folder / 'voice.wav')], check=True)
     (folder / 'stage.jpg').write_bytes((ROOT / 'assets' / 'stage_master.jpg').read_bytes())
     result = kaggle.run('performer-test', [folder / 'voice.wav', folder / 'stage.jpg'], SCRIPT, folder, wait=4 * 3600)
     print('Result folder:', result)

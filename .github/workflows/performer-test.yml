@@ -1,5 +1,5 @@
 name: Stage performer test
-# Test only, run by hand: the stage avatar reciting with EchoMimicV3 on Kaggle's free GPU, with timings.
+# Test only, run by hand: the stage avatar reciting in his own voice with EchoMimicV3 on Kaggle's free GPU, with timings.
 on:
   workflow_dispatch:
 permissions:
@@ -11,13 +11,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: '3.12'}
-      - run: |
+        with: {python-version: '3.12', cache: pip, cache-dependency-path: requirements-media.txt}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.voice-venv
+          key: voice-venv-chatterbox-0.1.7-v1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.rvc-venv
+            ~/.rvc-code
+          key: rvc-applio-v1
+      - name: Install voice tools
+        run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          python -m pip install --quiet edge-tts
-      - name: Render on Kaggle
+          python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet -r requirements-media.txt
+      - name: His voice (Version C), then render on Kaggle
         env:
           PYTHONUNBUFFERED: '1'
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
           OUT: performer-test
