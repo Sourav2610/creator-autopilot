@@ -1,0 +1,21 @@
+name: New keys test
+# Test only, run by hand: read-only checks of newly added keys (no generation, nothing spent).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Check the keys
+        env:
+          PYTHONUNBUFFERED: '1'
+          ELEVENLABS: ${{ secrets.ELEVENLABS }}
+          OPEN_AI: ${{ secrets.OPEN_AI }}
+          VIDEOGEN: ${{ secrets.VIDEOGEN }}
+        run: python tools/keys_test.py
