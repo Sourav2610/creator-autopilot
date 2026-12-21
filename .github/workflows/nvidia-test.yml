@@ -1,0 +1,27 @@
+name: NVIDIA key test
+# Test only, run by hand: which NVIDIA models the owner's key opens, and whether FLUX Kontext keeps the avatar's face.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --quiet opencv-python-headless numpy
+      - name: Try the key
+        env:
+          PYTHONUNBUFFERED: '1'
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          OUT: nvidia-test
+        run: python tools/nvidia_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nvidia-test
+          path: nvidia-test
+          retention-days: 3
