@@ -1,0 +1,32 @@
+name: HyperFrames test
+# Test only, run by hand: render a 15 s Hindi chapter card / timeline / counter with HyperFrames (HeyGen, Apache-2.0).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core > /dev/null
+      - name: Render
+        working-directory: tools/hyperframes_test
+        env: {CI: '1'}
+        run: |
+          mkdir -p ../../hyperframes-test
+          npx -y hyperframes@latest --version || true
+          npx -y hyperframes@latest render --help | tee ../../hyperframes-test/help.txt || true
+          start=$(date +%s)
+          npx -y hyperframes@latest render --output ../../hyperframes-test/hyperframes.mp4 || npx -y hyperframes@latest doctor
+          echo "render took $(( $(date +%s) - start )) s"
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,duration -of compact ../../hyperframes-test/hyperframes.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hyperframes-test
+          path: hyperframes-test
+          retention-days: 3

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="hi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      body { margin: 0; background: #0b0b0d; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden;
+              font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif; color: #f3ece0;
+              background: radial-gradient(ellipse at 50% 40%, #2a2016 0%, #0b0b0d 70%); }
+      .clip { position: absolute; inset: 0; }
+      #chapter { display: grid; place-items: center; text-align: center; }
+      #num { font-size: 40px; letter-spacing: 18px; color: #c9a45c; }
+      #title { font-size: 120px; font-weight: 800; margin: 18px 0 10px; }
+      #rule { width: 0; height: 4px; background: #c9a45c; margin: 0 auto; }
+      #sub { font-size: 44px; opacity: .8; margin-top: 22px; }
+      #line { position: absolute; left: 200px; right: 200px; top: 560px; height: 4px; background: #5a4a30; transform-origin: left; }
+      .dot { position: absolute; top: 540px; width: 44px; height: 44px; border-radius: 50%; background: #c9a45c; }
+      .year { position: absolute; top: 450px; width: 400px; margin-left: -178px; text-align: center; font-size: 64px; font-weight: 800; }
+      .what { position: absolute; top: 620px; width: 400px; margin-left: -178px; text-align: center; font-size: 38px; opacity: .85; }
+      #stat { display: grid; place-items: center; text-align: center; }
+      #count { font-size: 220px; font-weight: 900; color: #c9a45c; }
+      #statlabel { font-size: 52px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="15" data-width="1920" data-height="1080">
+      <section id="chapter" class="clip" data-start="0" data-duration="5">
+        <div><div id="num">अध्याय 1</div><div id="title">पत्थर का रथ</div><div id="rule"></div>
+          <div id="sub">कोणार्क सूर्य मंदिर की कहानी</div></div>
+      </section>
+      <section id="timeline" class="clip" data-start="5" data-duration="5">
+        <div id="line"></div>
+        <div class="dot" style="left:400px"></div><div class="year" style="left:422px">1250</div><div class="what" style="left:422px">मंदिर बना</div>
+        <div class="dot" style="left:938px"></div><div class="year" style="left:960px">1837</div><div class="what" style="left:960px">मुख्य शिखर गिरा</div>
+        <div class="dot" style="left:1476px"></div><div class="year" style="left:1498px">1984</div><div class="what" style="left:1498px">यूनेस्को धरोहर</div>
+      </section>
+      <section id="stat" class="clip" data-start="10" data-duration="5">
+        <div><div id="count">0</div><div id="statlabel">पत्थर के पहिए</div></div>
+      </section>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo('#num', {opacity: 0, y: -30}, {opacity: 1, y: 0, duration: .6, ease: 'power2.out'}, .2)
+        .fromTo('#title', {opacity: 0, scale: .85}, {opacity: 1, scale: 1, duration: .9, ease: 'power3.out'}, .5)
+        .to('#rule', {width: 520, duration: .8, ease: 'power2.inOut'}, 1.1)
+        .fromTo('#sub', {opacity: 0, y: 30}, {opacity: 1, y: 0, duration: .7}, 1.5)
+        .to('#chapter > div', {opacity: 0, duration: .5}, 4.4)
+        .fromTo('#line', {scaleX: 0}, {scaleX: 1, duration: 1.4, ease: 'power2.inOut'}, 5.2)
+        .fromTo('#timeline .dot', {scale: 0}, {scale: 1, duration: .4, stagger: .45, ease: 'back.out(2)'}, 5.6)
+        .fromTo('#timeline .year', {opacity: 0, y: 20}, {opacity: 1, y: 0, duration: .5, stagger: .45}, 5.8)
+        .fromTo('#timeline .what', {opacity: 0}, {opacity: 1, duration: .5, stagger: .45}, 6.0)
+        .to('#timeline', {opacity: 0, duration: .5}, 9.4)
+        .fromTo('#stat > div', {opacity: 0, scale: .9}, {opacity: 1, scale: 1, duration: .6}, 10.1)
+        .to({n: 0}, {n: 24, duration: 1.8, ease: 'power1.out', onUpdate() { document.querySelector('#count').textContent = Math.round(this.targets()[0].n); }}, 10.3);
+      window.__timelines.main = tl;
+    </script>
+  </body>
+</html>
