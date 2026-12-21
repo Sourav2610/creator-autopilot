@@ -1,0 +1,29 @@
+name: OpenAI photo test
+# Test only, run by hand: one avatar feed photo with gpt-image-2 and the face check (paid per picture, one picture).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --quiet opencv-python-headless numpy
+      - name: Make one photo
+        env:
+          PYTHONUNBUFFERED: '1'
+          OPEN_AI_PERSONAL: ${{ secrets.OPEN_AI_PERSONAL }}
+          OPEN_AI2: ${{ secrets.OPEN_AI2 }}
+          OPEN_AI: ${{ secrets.OPEN_AI }}
+          OUT: openai-photo-test
+        run: python tools/openai_photo_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: openai-photo-test
+          path: openai-photo-test
+          retention-days: 3
