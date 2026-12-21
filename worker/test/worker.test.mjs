@@ -15,9 +15,9 @@ test('weekly YouTube plan matches the agreed cadence', () => {
   // 2026-12-21 is a Monday.
   const week = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']
     .map(date => youtubeSlots(date, settings).map(slot => `${slot.kind}${slot.story}`).join('+'));
-  assert.deepEqual(week, ['shortA', 'shortA', 'shortA+longA', 'shortB', 'shortB', 'shortB+longB', 'shortC+documentaryC']);  // Sunday teaser Short since 2026-12-21
+  assert.deepEqual(week, ['shortA', 'shortA', 'shortA', 'shortB', 'shortB', 'shortB', 'shortC+documentaryC']);  // owner, 2026-12-22: the Sunday film is the only long one
   const [wedShort] = youtubeSlots('2026-12-23', settings);
-  assert.equal(wedShort.publish_at, '2026-12-23T12:30:00.000Z'); // 18:00 IST
+  assert.equal(wedShort.publish_at, '2026-12-23T13:30:00.000Z'); // 19:00 IST
 });
 
 test('Instagram: a weekday-themed post at 09:00 IST and a story at 19:00 IST', () => {
@@ -170,8 +170,8 @@ test('afternoon tick produces tomorrow once; media expires', async () => {
   await tick(env, t);
   await tick(env, t);
   const jobs = calls.filter(c => c.url.includes('/dispatches')).map(c => c.body.inputs.job);
-  // Tomorrow's four items (no reel since 2026-12-21), plus the catch-up of today's 19:00 Short and 19:00 story; each once.
-  assert.deepEqual(jobs, ['yt-2026-12-23-0', 'yt-2026-12-23-1', 'ig-2026-12-23-0', 'ig-2026-12-23-1',
+  // Tomorrow's three items (Short, post, story), plus the catch-up of today's 19:00 Short and 19:00 story; each once.
+  assert.deepEqual(jobs, ['yt-2026-12-23-0', 'ig-2026-12-23-0', 'ig-2026-12-23-1',
     'yt-2026-12-22-0', 'ig-2026-12-22-1']);
 
   const up = await worker.fetch(new Request('https://w.dev/media?hours=24', {method: 'POST',
