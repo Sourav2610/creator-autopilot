@@ -73,10 +73,10 @@ json.dump({"_class_name": "FluxTransformer2DModel", "attention_head_dim": 128, "
 t = time.time()
 from diffusers import AutoencoderKL
 from transformers import CLIPTextModel, CLIPTokenizer, T5TokenizerFast
-transformer = FluxTransformer2DModel.from_single_file(gguf, quantization_config=GGUFQuantizationConfig(compute_dtype=torch.float16),
-                                                      torch_dtype=torch.float16, config='/kaggle/tmp/cfg', subfolder='transformer')
+transformer = FluxTransformer2DModel.from_single_file(gguf, quantization_config=GGUFQuantizationConfig(compute_dtype=torch.bfloat16),
+                                                      torch_dtype=torch.bfloat16,  # fp16 overflowed: black pictures config='/kaggle/tmp/cfg', subfolder='transformer')
 vae = AutoencoderKL.from_single_file('/kaggle/tmp/ae.safetensors', config='/kaggle/tmp/cfg', subfolder='vae', torch_dtype=torch.float32)
-clip = CLIPTextModel.from_pretrained('openai/clip-vit-large-patch14', torch_dtype=torch.float16)
+clip = CLIPTextModel.from_pretrained('openai/clip-vit-large-patch14', torch_dtype=torch.bfloat16)
 tok = CLIPTokenizer.from_pretrained('openai/clip-vit-large-patch14')
 te2 = T5EncoderModel.from_pretrained('city96/t5-v1_1-xxl-encoder-bf16', torch_dtype=torch.bfloat16)  # T5 overflows in fp16
 tok2 = T5TokenizerFast.from_pretrained('city96/t5-v1_1-xxl-encoder-bf16')
@@ -90,12 +90,12 @@ pipe.text_encoder.to('cuda'); pipe.text_encoder_2.to('cuda')
 with torch.no_grad():
     for job in jobs:
         pe, ppe, _ = pipe.encode_prompt(prompt=job['prompt'], prompt_2=job['prompt'], device='cuda', max_sequence_length=512)
-        embeds.append((pe.to(torch.float16), ppe.to(torch.float16)))
+        embeds.append((pe.to(torch.bfloat16), ppe.to(torch.bfloat16)))
 pipe.text_encoder = pipe.text_encoder_2 = None
 del clip, te2
 import gc; gc.collect(); torch.cuda.empty_cache()
-# Everything going into the fp16 transformer is fp16 (the float32 VAE hands over float32 latents).
-transformer.register_forward_pre_hook(lambda m, a, k: (a, {n: (v.half() if torch.is_tensor(v) and v.is_floating_point() else v)
+# Everything going into the bf16 transformer is bf16 (the float32 VAE hands over float32 latents).
+transformer.register_forward_pre_hook(lambda m, a, k: (a, {n: (v.to(torch.bfloat16) if torch.is_tensor(v) and v.is_floating_point() else v)
                                                              for n, v in k.items()}), with_kwargs=True)
 pipe.enable_model_cpu_offload()
 _enc, _dec = vae.encode, vae.decode  # the VAE stays float32 (fp16 VAE can give black pictures): feed it float32
