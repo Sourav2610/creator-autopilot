@@ -82,7 +82,7 @@ def pictures(beats, folder, vertical, both=True):
     folder.mkdir(parents=True, exist_ok=True)
     used, count = {}, 0
     for index, beat in enumerate(beats):
-        if beat.get('source_card'):
+        if beat.get('source_card') or beat.get('graphic'):  # cards drawn over nothing need no picture of their own
             continue
         prompts = [beat['visual']] + ([beat['visual2']] if beat.get('visual2') and (both or index % 3 == 1) else [])
         beat['pictures'] = []
@@ -94,7 +94,7 @@ def pictures(beats, folder, vertical, both=True):
             beat['pictures'].append(path)
         beat['picture'] = beat['pictures'][0]
     for index, beat in enumerate(beats):  # a source card sits on a blurred copy of the next picture
-        if beat.get('source_card'):
+        if beat.get('source_card') or beat.get('graphic'):
             following = next((b for b in beats[index + 1:] if b.get('pictures')), None) or \
                 next(b for b in reversed(beats[:index]) if b.get('pictures'))
             beat['pictures'] = following['pictures'][:1]
@@ -201,12 +201,26 @@ def write(job):
     else:
         film = script.long_film(topic, found['material'], kind, previous, facts)
         beats = []
+        timeline, numbers = film.get('timeline') or [], film.get('numbers') or {}
         for number, chapter in enumerate(film['chapters'], 1):
             first = (chapter['beats'][0].get('narration') or '').split('।')[0]
-            beats.append({'narration': '', 'big_word': chapter['heading'][:40], 'line': f'अध्याय {number}',
-                          'sub': first[:70] + ('…' if len(first) > 70 else ''),
-                          'card': True, 'visual': chapter['beats'][0]['visual'], 'sfx': 'impact'})
+            sub = first[:70] + ('…' if len(first) > 70 else '')
+            # motion graphics by HyperFrames (core/graphics.py); the fields above them are the plain-card fallback
+            beats.append({'narration': '', 'big_word': chapter['heading'][:40], 'line': f'अध्याय {number}', 'sub': sub,
+                          'card': True, 'seconds': 3.2, 'visual': chapter['beats'][0]['visual'], 'sfx': 'impact',
+                          'graphic': {'kind': 'chapter', 'label': f'अध्याय {number}', 'title': chapter['heading'][:60],
+                                      'sub': sub}})
+            count = numbers.get(str(number - 1))
+            if count and len(chapter['beats']) > 2:  # the figure lands right after the beat that sets it up
+                chapter['beats'].insert(2, {
+                    'narration': '', 'big_word': f"{count['value']:,}", 'line': count['label'], 'card': True,
+                    'seconds': 3.4, 'visual': chapter['beats'][1]['visual'], 'mood': chapter['beats'][1].get('mood'),
+                    'graphic': {'kind': 'number', 'value': count['value'], 'label': count['label']}})
             beats.extend(chapter['beats'])
+            if number == 1 and timeline:  # after the opening chapter: the whole story's dates at a glance
+                beats.append({'narration': '', 'big_word': ' → '.join(p['year'] for p in timeline), 'line': 'समयरेखा',
+                              'card': True, 'seconds': 2.2 + 0.9 * len(timeline), 'visual': chapter['beats'][-1]['visual'],
+                              'graphic': {'kind': 'timeline', 'heading': 'समयरेखा', 'points': timeline}})
         title, description, tags = film['title'], film['description'], film.get('tags', [])
     packed = seo.package(topic, title, description, tags, facts, vertical, plan.get('keys') or [], log=log)
     if SETTINGS['youtube'].get('style', 'cinematic') == 'cinematic':

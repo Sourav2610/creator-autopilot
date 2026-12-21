@@ -245,6 +245,34 @@ def local_chapter(header, facts, log=print):
     return run
 
 
+def graphics_facts(outline, material, facts=None):
+    """The timeline and counting numbers for the film's motion graphics, kept only when every year or number is
+    written in the research itself (a graphic never shows a figure the material does not support)."""
+    source = material + ' ' + json.dumps(facts or [], ensure_ascii=False)
+    digits = lambda value: re.sub(r'[^0-9]', '', str(value))
+    timeline = []
+    for point in outline.get('timeline') or []:
+        if not isinstance(point, dict):
+            continue
+        year, event = str(point.get('year', '')).strip(), str(point.get('event', '')).strip()
+        if year and event and len(digits(year)) >= 3 and digits(year) in re.sub(r'[,\s]', '', source) and len(year) <= 14:
+            timeline.append({'year': year, 'event': ' '.join(event.split()[:6])})
+    timeline = timeline[:5] if len(timeline) >= 3 else []
+    numbers = {}
+    for index, chapter in enumerate(outline.get('chapters') or []):
+        number = chapter.get('number') if isinstance(chapter, dict) else None
+        if not isinstance(number, dict):
+            continue
+        try:
+            value = int(str(number.get('value', '')).replace(',', '').strip())
+        except ValueError:
+            continue
+        label = ' '.join(str(number.get('label', '')).split()[:6])
+        if label and value >= 10 and str(value) in re.sub(r'[,\s]', '', source):
+            numbers[str(index)] = {'value': value, 'label': label}
+    return timeline, dict(list(numbers.items())[:3])  # a few, so they keep their weight
+
+
 def long_film(topic, material, kind='long', previous='', facts=None):
     chapters = LONG_CHAPTERS[kind]
     minutes = '10 to 15' if kind == 'long' else '20 to 25'
@@ -253,7 +281,11 @@ def long_film(topic, material, kind='long', previous='', facts=None):
         f'Short teasers already published: {previous or "none"}.\n{STYLE}\n'
         f'Return JSON: {{"title": Hindi or Hinglish title under 90 characters, "description": four Hindi lines, '
         f'"tags": up to 15 tags, "chapters": exactly {chapters} objects with "heading" (Hindi) and "covers" '
-        f'(English, what facts this chapter tells)}}. Chapter one opens on the most dramatic moment; '
+        f'(English, what facts this chapter tells) and, only when the material states one, "number": '
+        f'{{"value": a whole number exactly as in the material, "label": Hindi, at most 5 words, what it counts}}, '
+        f'"timeline": 3 to 5 key dates in order, each {{"year": the year exactly as in the material, '
+        f'"event": Hindi, at most 5 words}} (an empty list if the material has no clear dates)}}. '
+        f'Chapter one opens on the most dramatic moment; '
         f'the last chapter resolves the story and closes the open questions.\n\n'
         f'{fact_block(facts) if facts else ""}\n\n<material>\n{material[:16000]}\n</material>',
         SYSTEM, json_mode=True,
@@ -264,6 +296,7 @@ def long_film(topic, material, kind='long', previous='', facts=None):
             value = chapter.get(key, '')
             chapter[key] = '; '.join(map(str, value)) if isinstance(value, list) else str(value)
     film = {key: outline[key] for key in ('title', 'description', 'tags')}
+    film['timeline'], film['numbers'] = graphics_facts(outline, material, facts)
     film['chapters'] = []
     told = []
     for number, chapter in enumerate(outline['chapters'], 1):

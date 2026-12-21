@@ -357,7 +357,7 @@ def assemble(work, beats, output, vertical=True, brand='', speed=1.05, log=print
         if not moods or moods[-1][1] != mood:
             moods.append((cursor, mood))
         if beat.get('card') or beat.get('source_card'):
-            speech = np.zeros(int(media.RATE * (2.6 if beat.get('source_card') else 2.2)), np.float32)
+            speech = np.zeros(int(media.RATE * (beat.get('seconds') or (2.6 if beat.get('source_card') else 2.2))), np.float32)
         else:
             speech = np.concatenate([np.zeros(int(media.RATE * 0.15), np.float32), media.speak(beat['narration'], speed),
                                      np.zeros(int(media.RATE * 0.25), np.float32)])
@@ -372,9 +372,14 @@ def assemble(work, beats, output, vertical=True, brand='', speed=1.05, log=print
             cues.append((cursor, rng.choice(SFX_FOR_BEAT[beat['sfx']])))
             break
         if film and beat.get('card'):
-            rgb = film_card(work, b, beat.get('line', ''), beat.get('big_word', ''), beat.get('sub', ''))
-            shots.append(shot(work, len(shots), rgb, frames / FPS, False, 'none', 'wide', 'drift', 'dip',
-                              depth=np.full(rgb.shape[:2], 0.5, np.float32), seed=int(rng.integers(1 << 30)), film=True))
+            from core import graphics  # HyperFrames motion graphic; the plain ffmpeg card when it cannot be made
+            moving = graphics.render(work, b, beat['graphic'], frames / FPS, log) if beat.get('graphic') else None
+            if moving:
+                shots.append(moving)
+            else:
+                rgb = film_card(work, b, beat.get('line', ''), beat.get('big_word', ''), beat.get('sub', ''))
+                shots.append(shot(work, len(shots), rgb, frames / FPS, False, 'none', 'wide', 'drift', 'dip',
+                                  depth=np.full(rgb.shape[:2], 0.5, np.float32), seed=int(rng.integers(1 << 30)), film=True))
             cues.append((cursor, 'swell'))
         elif beat.get('source_card'):
             card = beat['source_card']
