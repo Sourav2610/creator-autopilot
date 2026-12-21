@@ -45,7 +45,7 @@ src = src.replace('m, u = transformer.load_state_dict(state_dict, strict=False)'
                   'm, u = transformer.load_state_dict(state_dict, strict=False); del state_dict; import gc; gc.collect()')
 src = src.replace('    pipeline.to(device=device)\n',
                   '    from mmgp import offload, profile_type\n'
-                  '    offload.profile(pipeline, profile_type.LowRAM_LowVRAM, budgets={"*": 9000})\n', 1)
+                  '    offload.profile(pipeline, profile_type.LowRAM_LowVRAM, budgets={"*": 6000})\n', 1)
 src = src.replace('    pipeline.to(device=device)\n', '\n')
 open(f'{W}/code/infer_flash.py', 'w').write(src)
 # The 11 GB text encoder file was read wholly into RAM next to the model being filled: map it from disk instead.
@@ -64,7 +64,7 @@ wav2vec = snapshot_download('TencentGameMate/chinese-wav2vec2-base', local_dir=f
 times['download'] = round(time.time() - t)
 trans = glob.glob(f'{W}/em3/**/diffusion_pytorch_model.safetensors', recursive=True)
 print('transformer files', trans, flush=True)
-sh(f'ffmpeg -y -loglevel error -i {inp}/voice.wav -ar 16000 -ac 1 {W}/voice.wav')
+sh(f'ffmpeg -y -loglevel error -i {inp}/voice.wav -ar 16000 -ac 1 {W}/voice.wav && cp {W}/voice.wav /kaggle/working/voice_c.wav')
 sh(f'ffmpeg -y -loglevel error -i {inp}/stage.jpg -vf scale=544:960 {W}/stage.jpg')
 PROMPT = ('A man with a moustache sits on a wooden stool on a stage and recites Urdu poetry into a vintage '
           'microphone with feeling, natural hand gestures, head and shoulders move naturally, warm stage lights')
@@ -111,18 +111,18 @@ WanFunInpaintAudioPipeline._get_t5_prompt_embeds = _saved_embeds
 
 def main():"""
 src = open(f'{W}/code/infer_flash.py').read().replace('\ndef main():', STUB, 1)
-# T4: PyTorch picks the plain attention there (126 GB, then 33 GB in half precision): do it 2048 queries at a time.
+# T4: PyTorch picks the plain attention there (126 GB, then 33 GB in half precision): do it 512 queries at a time (544x960 ran out at 2048).
 wt = open(f'{W}/code/src/wan_transformer3d_audio_2512.py').read()
 wt = wt.replace("out = torch.nn.functional.scaled_dot_product_attention(\n            q, k, v, attn_mask=attn_mask, is_causal=causal, dropout_p=dropout_p)",
                 "_dt = q.dtype; out = torch.cat([torch.nn.functional.scaled_dot_product_attention("
-                "q[:, :, _i:_i + 2048].half(), k.half(), v.half(), attn_mask=attn_mask, is_causal=causal, dropout_p=dropout_p) "
-                "for _i in range(0, q.shape[2], 2048)], dim=2).to(_dt)")
+                "q[:, :, _i:_i + 512].half(), k.half(), v.half(), attn_mask=attn_mask, is_causal=causal, dropout_p=dropout_p) "
+                "for _i in range(0, q.shape[2], 512)], dim=2).to(_dt)")
 open(f'{W}/code/src/wan_transformer3d_audio_2512.py', 'w').write(wt)
 print('half attention patch', 'q.half()' in wt, flush=True)
 open(f'{W}/code/infer_flash.py', 'w').write(src)
 for dtype in ('float16', 'bfloat16'):
     t = time.time()
-    code = sh(f'cd {W}/code && python infer_flash.py --image_path {W}/stage.jpg --audio_path {W}/voice.wav '
+    code = sh(f'cd {W}/code && PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python infer_flash.py --image_path {W}/stage.jpg --audio_path {W}/voice.wav '
               f'--prompt "{PROMPT}" '
               f'--num_inference_steps 8 --config_path config/config.yaml --model_name {base} '
               f'--transformer_path {trans[0]} --save_path /kaggle/working/out_{dtype} --wav2vec_model_dir {wav2vec} '
