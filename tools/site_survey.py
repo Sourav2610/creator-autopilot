@@ -11,6 +11,7 @@ import duckdb, requests
 requests.packages.urllib3.disable_warnings()
 
 CAPS = json.loads(os.environ.get('CAPS') or '{"US":9000,"GB":2500,"CA":1800,"AU":1300,"NZ":300,"IE":300}')
+SKIP_ROWS = int(os.environ.get('SKIP_ROWS') or 0)  # start after the sites an earlier run already took
 EMAIL_OK = {'US', 'GB'}
 BOX = {'US': (-125, -66, 24, 49.5), 'GB': (-8.7, 2, 49.8, 61), 'CA': (-141, -52, 41.6, 62),
        'AU': (112, 154, -44, -10), 'NZ': (166, 179, -48, -34), 'IE': (-10.8, -5.9, 51.3, 55.5)}
@@ -42,7 +43,7 @@ def places():
           k AS (SELECT * FROM p WHERE regexp_matches(kind, '{KINDS}')),
           d AS (SELECT *, regexp_extract(lower(site), '^(?:https?://)?(?:www\\.)?([^/:?#]+)', 1) AS domain FROM k),
           u AS (SELECT *, count(*) OVER (PARTITION BY domain) AS n, row_number() OVER (PARTITION BY domain ORDER BY confidence DESC) AS r FROM d)
-          SELECT id, name, kind, domain, phone, email, city, region FROM u WHERE r = 1 AND n <= 2 ORDER BY md5(id) LIMIT {cap}""").fetchall()
+          SELECT id, name, kind, domain, phone, email, city, region FROM u WHERE r = 1 AND n <= 2 ORDER BY md5(id) LIMIT {cap} OFFSET {SKIP_ROWS}""").fetchall()
         print(country, len(got), flush=True)
         rows += [dict(zip(('id', 'name', 'kind', 'domain', 'phone', 'email', 'city', 'region'), g), country=country) for g in got]
     return [r for r in rows if r['domain'] and not SKIP.search(r['domain'])]

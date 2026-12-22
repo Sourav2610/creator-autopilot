@@ -67,8 +67,8 @@ def full_film_slot(job):
     monday = date - dt.timedelta(days=date.weekday())
     for index, day in enumerate(DAYS):
         for slot in SETTINGS['youtube']['week'].get(day, []):
-            if slot['kind'] != 'short' and slot.get('story') == job['story']:
-                when = monday + dt.timedelta(days=index)
+            when = monday + dt.timedelta(days=index)
+            if slot['kind'] != 'short' and slot.get('story') == job['story'] and slot.get('from', '') <= when.isoformat():
                 hour, minute = map(int, slot['time'].split(':'))
                 part = 'सुबह' if hour < 12 else 'दोपहर' if hour < 16 else 'शाम' if hour < 19 else 'रात'
                 clock = f'{hour % 12 or 12}' + (f':{minute:02d}' if minute else '')
@@ -164,10 +164,16 @@ def write(job):
     except Exception as error:
         log(f'Topic memory skipped: {error}')
     progress(job, f'Research: {topic}', topic=topic)
-    plan = script.search_plan(topic)
-    found = research.collect(topic, plan, plan.get('keys'), extra_urls=job.get('sources'))
-    log(f'Sources found: {len(found["sources"])}')
-    facts = script.fact_sheet(topic, found['material']) if found['sources'] else {'enough': False}
+    # A film's script is written over several runs: its research and finished chapters wait in Worker memory.
+    part = (worker_api.memory_get(f'film:{job["id"]}') or {}) if job.get('banking') and not vertical else {}
+    if part.get('found'):
+        plan, found, facts = part['plan'], part['found'], part['facts']
+        log(f'Going on with the film script: {len((part.get("film") or {}).get("chapters", []))} chapters done')
+    else:
+        plan = script.search_plan(topic)
+        found = research.collect(topic, plan, plan.get('keys'), extra_urls=job.get('sources'))
+        log(f'Sources found: {len(found["sources"])}')
+        facts = script.fact_sheet(topic, found['material']) if found['sources'] else {'enough': False}
     if not facts.get('enough') or len(found['sources']) < 2:
         raise RuntimeError(f'Not enough reliable sources for "{topic}" ({len(found["sources"])} found). '
                            'Nothing was invented; send source links with /banao or pick another topic.')
@@ -175,6 +181,9 @@ def write(job):
     log(f'Fact sheet: {len(facts.get("facts", []))} facts; people: {names}')
     progress(job, f'{len(found["sources"])} sources, {len(facts["facts"])} facts. '
                       f'Log: {names}', topic=topic)
+    if job.get('banking') and not vertical and not part:
+        part = {'plan': plan, 'facts': facts, 'found': {**found, 'material': found['material'][:16000]}}
+        worker_api.memory_put(f'film:{job["id"]}', part, days=21)
     rules = worker_api.guidance()
     if rules:
         found['material'] = rules + '\n\n' + found['material']
@@ -199,7 +208,9 @@ def write(job):
         title, description, tags = written['title'], written['description'], written.get('tags', [])
         summary = written.get('summary', '')
     else:
-        film = script.long_film(topic, found['material'], kind, previous, facts)
+        film = script.long_film(topic, found['material'], kind, previous, facts, done=part.get('film'),
+                                save=(lambda f: worker_api.memory_put(f'film:{job["id"]}', {**part, 'film': f}, days=21))
+                                if job.get('banking') else None, limit=2 if job.get('banking') else 99)
         beats = []
         timeline, numbers = film.get('timeline') or [], film.get('numbers') or {}
         for number, chapter in enumerate(film['chapters'], 1):
@@ -259,6 +270,8 @@ def make(job):
         except Exception as error:
             log(f'Pack not banked: {error}')
     topic, beats, packed, facts = pack['topic'], pack['beats'], pack['packed'], pack['facts']
+    if vertical and beats and beats[-1].get('big_word') == 'पूरी कहानी' and not full_film_slot(job):
+        beats = beats[:-1]  # written when a full film was still planned; never promise one that is not coming
     job['topic'] = topic
     found = {'sources': pack['sources']}
     title, description, tags = packed['title'], packed['description'], packed['tags']

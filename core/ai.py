@@ -275,7 +275,7 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                             log(f'AI {provider}: using current models {extra}')
                             models += extra
                         break
-                    if 'quota' in message.lower() or 'exceeded' in message.lower() or 'within' in message:
+                    if 'quota' in message.lower() or message.startswith('not JSON') or 'exceeded' in message.lower() or 'within' in message:
                         _RESTING[(provider, model)] = time.time() + REST_SECONDS  # spare the next calls the wait
                         break  # daily quota gone or too slow: retrying this model is pointless
                     if re.search(r'HTTP (429|5\d\d)', message) and attempt == 0:

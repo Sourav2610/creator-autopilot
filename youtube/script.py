@@ -20,7 +20,11 @@ SHAPES = {
     'short': {'beats': (6, 9), 'words': (6, 24), 'total': (75, 140)},
     'chapter': {'beats': (6, 11), 'words': (12, 48), 'total': (150, 350)},
 }
-LONG_CHAPTERS = {'long': 7, 'documentary': 12}
+LONG_CHAPTERS = {'long': 5, 'documentary': 12}  # owner, 2026-12-23: the weekly film is 8 to 10 minutes
+
+
+class Unfinished(Exception):
+    """A film's script is only partly written; what is done is saved and the next run goes on from there."""
 
 
 def devanagari(text):
@@ -273,10 +277,12 @@ def graphics_facts(outline, material, facts=None):
     return timeline, dict(list(numbers.items())[:3])  # a few, so they keep their weight
 
 
-def long_film(topic, material, kind='long', previous='', facts=None):
+def long_film(topic, material, kind='long', previous='', facts=None, done=None, save=None, limit=99):
+    """`done` is an earlier run's saved part, `save(part)` keeps each new chapter, `limit` is chapters per run."""
+    done = done or {}
     chapters = LONG_CHAPTERS[kind]
-    minutes = '10 to 15' if kind == 'long' else '20 to 25'
-    outline = ai.ask(
+    minutes = '8 to 10' if kind == 'long' else '20 to 25'
+    outline = done.get('outline') or ai.ask(
         f'Plan a {minutes} minute Hindi documentary film about: {topic}\n'
         f'Short teasers already published: {previous or "none"}.\n{STYLE}\n'
         f'Return JSON: {{"title": Hindi or Hinglish title under 90 characters, "description": four Hindi lines, '
@@ -297,9 +303,17 @@ def long_film(topic, material, kind='long', previous='', facts=None):
             chapter[key] = '; '.join(map(str, value)) if isinstance(value, list) else str(value)
     film = {key: outline[key] for key in ('title', 'description', 'tags')}
     film['timeline'], film['numbers'] = graphics_facts(outline, material, facts)
-    film['chapters'] = []
-    told = []
+    film['chapters'] = list(done.get('chapters') or [])
+    told = [c['covers'] for c in outline['chapters'][:len(film['chapters'])]]
+    if save and not done.get('outline'):
+        save({'outline': outline, 'chapters': []})
+    written_now = 0
     for number, chapter in enumerate(outline['chapters'], 1):
+        if number <= len(film['chapters']):
+            continue
+        if written_now >= limit:
+            raise Unfinished(f'{len(film["chapters"])}/{chapters} hisse likhe, baaki agli baari mein')
+        written_now += 1
         written = ai.ask(
             f'Film: {outline["title"]} (about {topic}). Write chapter {number} of {chapters}: '
             f'"{chapter["heading"]}". It covers: {chapter["covers"]}\n'
@@ -314,4 +328,6 @@ def long_film(topic, material, kind='long', previous='', facts=None):
                 f'Already told (do not repeat): {" | ".join(told[-4:]) or "nothing yet"}', facts))
         film['chapters'].append({'heading': chapter['heading'], 'beats': written['beats']})
         told.append(chapter['covers'])
+        if save:
+            save({'outline': outline, 'chapters': film['chapters']})
     return film

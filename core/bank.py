@@ -42,6 +42,8 @@ def slots(days):
     for ahead in range(first, days + 1):
         date = today() + dt.timedelta(days=ahead)
         for index, slot in enumerate(SETTINGS['youtube']['week'].get(DAYS[date.weekday()], [])):
+            if slot.get('from', '') > str(date):
+                continue
             out.append({**slot, 'platform': 'youtube', 'id': f'yt-{date}-{index}', 'date': str(date)})
         if SETTINGS['instagram'].get('paused'):  # owner, 2026-12-21: no Instagram writing while it is paused
             continue
@@ -56,7 +58,7 @@ def slots(days):
             topics = SETTINGS['instagram']['reel_topics']
             out.append({'platform': 'instagram', 'kind': 'reel', 'id': f'ig-{date}-0', 'date': str(date),
                         'topic': topics[date.toordinal() % len(topics)]})
-    return out
+    return sorted(out, key=lambda s: s['kind'] in ('long', 'documentary'))  # daily items first, films with what is left
 
 
 def has_pack(slot):

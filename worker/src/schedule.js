@@ -26,13 +26,14 @@ export function addDays(date, days) {
 // YouTube slots planned for one local date, from settings.youtube.week.
 export function youtubeSlots(date, settings) {
   const weekday = DAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
+  // A slot with `from` starts on that date; its index (and so every id) stays the same before and after.
   return (settings.youtube.week[weekday] || []).map((slot, index) => ({
     ...slot,
     platform: 'youtube',
     id: `yt-${date}-${index}`,
     date,
     publish_at: localToUtc(date, slot.time, settings.timezone_offset_minutes).toISOString(),
-  }));
+  })).filter(slot => !slot.from || slot.from <= date);
 }
 
 export function instagramSlots(date, settings) {

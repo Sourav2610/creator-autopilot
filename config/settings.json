@@ -64,16 +64,13 @@
           "story": "C",
           "part": 1,
           "parts": 1,
-          "time": "09:00"
+          "time": "19:00"
         },
         {
-          "kind": "documentary",
+          "kind": "long",
           "story": "C",
-          "minutes": [
-            20,
-            25
-          ],
-          "time": "11:00"
+          "time": "11:00",
+          "from": "2027-01-17"
         }
       ]
     },
@@ -101,7 +98,14 @@
       "masjid",
       "doval"
     ],
-    "style": "film"
+    "style": "film",
+    "auto_post": true,
+    "stock_days": 7,
+    "stock_hours": [
+      6,
+      16
+    ],
+    "stock_per_run": 1
   },
   "instagram": {
     "handle": "sourav_mahadev",
@@ -266,8 +270,8 @@
         "llama-3.1-8b-instant"
       ],
       "openrouter": [
-        "deepseek/deepseek-chat-v3-0324:free",
-        "meta-llama/llama-3.3-70b-instruct:free"
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "google/gemma-4-31b-it:free"
       ],
       "cloudflare": [
         "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
@@ -308,6 +312,6 @@
   },
   "copyright_policy": "Copyright-free always on YouTube and Instagram: only our own generated visuals, synthesised music, public-domain or original text. Anything else is never created.",
   "bank": {
-    "days": 7
+    "days": 10
   }
 }

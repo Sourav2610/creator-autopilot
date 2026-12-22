@@ -41,8 +41,8 @@ test('time changes land in overrides and merge over settings', () => {
   const conf = merged(settings, overrides);
   assert.equal(conf.instagram.post_time, '10:00');
   assert.ok(Object.values(conf.youtube.week).flat().filter(s => s.kind === 'short').every(s => s.time === '17:30'));
-  const documentary = week => week.sun.find(s => s.kind === 'documentary');
-  assert.equal(documentary(conf.youtube.week).time, documentary(settings.youtube.week).time);
+  const film = week => week.sun.find(s => s.kind === 'long');
+  assert.equal(film(conf.youtube.week).time, film(settings.youtube.week).time);
   assert.equal(settings.youtube.week.mon[0].time, '19:00', 'settings itself untouched');
 });
 

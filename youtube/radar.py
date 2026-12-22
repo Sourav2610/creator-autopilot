@@ -13,6 +13,7 @@ filtered out before the AI ranks the rest for curiosity, search demand, watch ti
 import datetime as dt
 import html
 import json
+from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 from urllib.parse import quote
@@ -25,6 +26,8 @@ LANES = {  # what each weekly story slot looks for
     'B': 'a big recent India or world news story explained like a thriller, with what happened, why and what next',
     'C': 'a big, timeless historical or mystery documentary with a strong date hook',
 }
+SENSITIVE = json.loads((Path(__file__).resolve().parent.parent / 'config' / 'settings.json')
+                       .read_text(encoding='utf-8'))['youtube']['sensitive_keywords']
 BLOCK = re.compile(
     r'\b(gold|silver|sona|chandi|सोना|चांदी|petrol|diesel|sensex|nifty|share price|stock|rate today|bhav|भाव|'
     r'ipl|score|match|lineups|vs|live updates|box office|trailer|horoscope|rashifal|राशिफल|weather|mausam|lottery|election rally|chunav prachar)\b', re.I)
@@ -68,6 +71,11 @@ def candidates(today=None):
     except Exception:
         pass
     return [{'title': title, 'lane': lane} for title, lane in found.items()]
+
+
+def sensitive(topic):
+    """Topics that wait for the owner's approval; the unattended schedule never picks one itself."""
+    return any(word in topic.lower() for word in SENSITIVE)
 
 
 def _words(text):
@@ -117,10 +125,10 @@ def choose(story='A', fallback=(), log=print):
         log(f'Topic from owner queue: {queued}')
         return queued
     used = used_topics()
-    pool = [c for c in candidates() if not is_repeat(c['title'], used)]
+    pool = [c for c in candidates() if not is_repeat(c['title'], used) and not sensitive(c['title'])]
     lane = LANES.get(story, LANES['A'])
     preferred = [c for c in pool if c['lane'] == story] + [c for c in pool if c['lane'] != story]
-    evergreen = [t for t in fallback if not is_repeat(t, used)]
+    evergreen = [t for t in fallback if not is_repeat(t, used) and not sensitive(t)]
     if not preferred and evergreen:
         return evergreen[0]
     listing = '\n'.join(f'- {c["title"]}' for c in preferred[:45])
@@ -135,7 +143,8 @@ def choose(story='A', fallback=(), log=print):
         'with a mystery or a question that keeps people watching to the end.\n'
         'Return JSON {"topic": short Hinglish topic as a viewer would search it, "why": one line, '
         '"search_terms": 3 terms people type on YouTube}',
-        json_mode=True, check=lambda a: [] if len(str(a.get('topic', ''))) > 5 else ['Give a topic.'])
+        json_mode=True, check=lambda a: ['Give a topic.'] if len(str(a.get('topic', ''))) <= 5 else
+        ['This topic is too sensitive for an unattended post; pick another one.'] if sensitive(str(a['topic'])) else [])
     topic = answer['topic'].strip()
     if is_repeat(topic, used) and evergreen:
         topic = evergreen[0]

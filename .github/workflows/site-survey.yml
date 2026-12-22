@@ -5,6 +5,7 @@ on:
     inputs:
       cert: {description: Base64 PEM certificate, required: true, type: string}
       caps: {description: JSON of country caps, required: false, type: string}
+      skip: {description: Sites to skip, required: false, type: string}
 permissions:
   contents: read
 jobs:
@@ -17,6 +18,7 @@ jobs:
       - env:
           CERT: ${{ inputs.cert }}
           CAPS: ${{ inputs.caps }}
+          SKIP_ROWS: ${{ inputs.skip }}
         run: python3 -u tools/site_survey.py
       - uses: actions/upload-artifact@v4
         with: {name: survey, path: survey.der, retention-days: 3}

@@ -1,6 +1,7 @@
 // Creator Autopilot brain: Telegram bot, job state, calendar and GitHub job dispatch.
 import settings from '../../config/settings.json' with {type: 'json'};
 import {addDays, instagramSlots, isSensitive, isTickHour, localParts, localToUtc, parseMake, youtubeSlots} from './schedule.js';
+import {privacyOf, setPrivacy, youtubeWorks} from './youtube.js';
 import {applyTime, cleanActions, merged, systemPrompt, think} from './brain.js';
 import {appApi, APP_HTML} from './app.js';
 
@@ -237,7 +238,7 @@ async function context(env) {
   const wishes = (await listOf(env, 'memory:preferences')).map((w, i) => `${i + 1}. ${w.note}`);
   const queue = (await listOf(env, 'memory:topic_queue')).map(q => q.topic);
   const learned = (await env.STATE.get('memory:learnings', 'json')) || {};
-  return [`Autopilot: ${state.autopilot ? 'ON' : 'OFF'}; review mode ${settings.review_mode ? 'ON (every post waits for approval)' : 'off'}`,
+  return [`Autopilot: ${state.autopilot ? 'ON' : 'OFF'}; review mode ${settings.review_mode ? 'ON (Instagram waits for approval)' : 'off'}; YouTube ${settings.youtube.auto_post ? 'posts by itself unless stopped' : 'waits for approval'}`,
     `Plan: ${plan.join(' | ')}`, `Recent jobs: ${jobs.join(' | ') || 'none'}`,
     `Remembered wishes: ${wishes.join(' | ') || 'none'}`, `Topic queue: ${queue.join(' | ') || 'empty'}`,
     `Last weekly learnings: ${(learned.rules || []).join('; ') || 'none yet'}`,
@@ -327,18 +328,47 @@ export async function suggestions(env) {
     : 'Sujhav har Sunday raat ke audit ke baad aate hain; channel jud jaane ke baad asli data se banenge.';
 }
 
+// Take a video back that YouTube already holds with a publish time; returns '' or what went wrong.
+async function unschedule(env, job) {
+  if (!job.video_id) return '';
+  try {
+    await setPrivacy(env, job.video_id, 'private');
+    return '';
+  } catch (error) {
+    return String(error.message || error);
+  }
+}
+
 async function decide(env, job, action) {
   if (action === 'stop') {
+    const held = job.status === 'scheduled';
     job.status = 'stopped';
+    job.stopped = true;
     await putJob(env, job);
+    if (held) {
+      const wrong = await unschedule(env, job);
+      return say(env, wrong ? `⚠️ ${job.id} YouTube par NAHI ruka: ${wrong}. YouTube Studio mein is video ko Private kar do: ${job.url}`
+        : `⏹️ ${job.id} ruk gaya. YouTube par video private hai, public nahi hogi.`);
+    }
     await cleanSoon(env);
     return say(env, `⏹️ ${job.id} roka gaya. Post nahi hoga, aur uski cloud copy delete ho rahi hai.`);
   }
   job.approved = true;
   if (action === 'go') job.publish_at = new Date().toISOString();
   await putJob(env, job);
+  if (job.status === 'scheduled') {
+    if (action !== 'go') return say(env, `✅ ${job.id} pehle se YouTube par schedule hai, apne time par public hoga.`);
+    try {
+      await setPrivacy(env, job.video_id, 'public');
+      job.status = 'published';
+      await putJob(env, job);
+      return say(env, `🎉 Post ho gaya: ${job.title || job.id}\n${job.url || ''}`);
+    } catch (error) {
+      return say(env, `⚠️ ${job.id} abhi public nahi hua: ${error.message || error}`);
+    }
+  }
   const due = new Date(job.publish_at || 0) <= new Date();
-  if (job.status === 'ready' && due) await publishJob(env, job);
+  if (job.status === 'ready' && (due || job.platform === 'youtube')) await publishJob(env, job);
   return say(env, `✅ ${job.id} approve. ${job.status !== 'ready' && job.status !== 'publishing'
     ? 'Banne ke baad post hoga.' : due ? 'Ab post ho raha hai.' : 'Time pe post hoga.'}`);
 }
@@ -394,6 +424,9 @@ async function onButton(env, callback) {
 
 export async function redo(env, job) {
   {
+    if (job.status === 'scheduled') await unschedule(env, job);  // the old version must not go public
+    delete job.stopped;
+    job.publishing = false;
     job.attempt = (job.attempt || 1) + 1;
     const limit = settings.instagram.max_regenerations;
     if (job.attempt > limit) {
@@ -468,7 +501,9 @@ async function saveReference(env, message) {
 
 // ---------- jobs reporting from GitHub ----------
 // While settings.review_mode is on (the testing phase) every item waits for an explicit approval.
+// Owner, 2026-12-23: YouTube posts by itself unless stopped (youtube.auto_post); sensitive topics still wait for him.
 function needsApproval(job) {
+  if (job.platform === 'youtube' && settings.youtube.auto_post) return Boolean(job.sensitive);
   return Boolean(settings.review_mode) || job.platform === 'instagram' || Boolean(job.sensitive);
 }
 
@@ -476,7 +511,7 @@ async function previewCard(env, job) {
   const at = job.publish_at ? new Date(job.publish_at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'}) : 'abhi';
   const approval = needsApproval(job);
   const head = `${job.platform === 'youtube' ? '▶️ YouTube' : '📸 Instagram'} ${job.kind}: ${job.title || job.topic || ''}`;
-  const body = `${head}\n${job.preview_url ? `Preview: ${job.preview_url}\n` : 'Preview upar bheja hai.\n'}Post time: ${at}\n` +
+  const body = `${head}\n${job.status === 'scheduled' ? `YouTube par schedule hai (abhi sirf aapko dikhega): ${job.url}\n` : job.preview_url ? `Preview: ${job.preview_url}\n` : 'Preview upar bheja hai.\n'}Post time: ${at}\n` +
     (approval ? 'Approve karoge tabhi post hoga.' : 'Kuch na karo to apne time pe post ho jayega.');
   const buttons = approval
     ? [[{text: '✅ Approve', callback_data: `ok:${job.id}`}, {text: '🔁 Dobara banao', callback_data: `redo:${job.id}`}]]
@@ -516,14 +551,26 @@ async function jobReport(request, env) {
   const job = (await getJob(env, report.job)) || {id: report.job, created: new Date().toISOString()};
   const {job: _id, status, message, ...extra} = report;
   Object.assign(job, extra, {status});
+  if (job.stopped && ['ready', 'scheduled', 'published'].includes(status)) {  // stopped while it was being made or uploaded
+    job.status = 'stopped';
+    await putJob(env, job);
+    const wrong = await unschedule(env, job);
+    if (wrong) await say(env, `⚠️ ${job.id} roka gaya tha par YouTube par chadh gaya: ${wrong}. Studio mein Private kar do: ${job.url}`);
+    return json({ok: true, job});
+  }
+  if (status === 'ready' && job.platform === 'youtube' && !job.sensitive) {
+    job.sensitive = isSensitive(`${job.topic || ''} ${job.title || ''}`, settings);
+  }
   if (message) job.message = message;
   await putJob(env, job);
   if (status === 'ready') {
     const due = !job.publish_at || new Date(job.publish_at) <= new Date();
     if (job.platform === 'test') await say(env, `🧪 Test pass: ${message}`);
     else if (due && (!needsApproval(job) || job.approved)) await publishJob(env, job);
+    // Finished YouTube videos go up at once as private with their publish time: YouTube then posts them by itself.
+    else if (job.platform === 'youtube' && !/test/i.test(job.id) && (!needsApproval(job) || job.approved)) await publishJob(env, job);
     // Scheduled items get their card from the 21:00 tick (or now, if that already passed).
-    else if (job.source === 'telegram' || job.source === 'catchup' || due || job.attempt > 1 || await env.STATE.get(`previewed:${job.date}`)) {
+    else if (job.source === 'telegram' || job.source === 'catchup' || job.sensitive || due || job.attempt > 1 || await env.STATE.get(`previewed:${job.date}`)) {
       await previewCard(env, job);
     }
   } else if (status === 'failed' && QUOTA.test(message || '') && (job.quota_retries || 0) < 6) {
@@ -552,6 +599,8 @@ async function jobReport(request, env) {
   } else if (status === 'fix_ready') {
     await confirmCard(env, {do: 'merge_fix', pr: report.pr, target: report.target},
       `🩺 ${report.target} ka fix taiyaar, saare tests pass:\n${message}\n${report.pr_url || ''}\nLagaun aur job dobara chalaun?`);
+  } else if (status === 'scheduled') {
+    if (job.source === 'telegram' || job.source === 'catchup' || await env.STATE.get(`previewed:${job.date}`)) await previewCard(env, job);
   } else if (status === 'published') {
     await say(env, `🎉 Post ho gaya: ${job.title || job.topic || job.id}\n${job.url || ''}`);
   }
@@ -701,6 +750,14 @@ async function metaCallback(env, url) {
 const IMAGE_MODELS = ['@cf/black-forest-labs/flux-1-schnell', '@cf/bytedance/stable-diffusion-xl-lightning',
   '@cf/lykon/dreamshaper-8-lcm'];
 
+// How many pictures the free daily allowance gave and refused today (it resets at 05:30 IST, 00:00 UTC).
+async function countImage(env, kind) {
+  const key = `meter:image:${new Date().toISOString().slice(0, 10)}`;
+  const meter = (await env.STATE.get(key, 'json')) || {ok: 0, failed: 0};
+  meter[kind] += 1;
+  await env.STATE.put(key, JSON.stringify(meter), {expirationTtl: 8 * DAY});
+}
+
 async function image(request, env) {
   if (!same(request.headers.get('Authorization'), `Bearer ${env.WORKER_SECRET}`)) return new Response(null, {status: 403});
   if (!env.AI) return json({error: 'Workers AI binding missing'}, 501);
@@ -714,9 +771,11 @@ async function image(request, env) {
         : await env.AI.run(model, {prompt: String(prompt).slice(0, 1000), width: 768, height: 1344});
       if (result?.image) {
         const bytes = Uint8Array.from(atob(result.image), char => char.charCodeAt(0));
+        await countImage(env, 'ok');
         return new Response(bytes, {headers: {'Content-Type': 'image/jpeg', 'X-Model': model}});
       }
       if (result instanceof ReadableStream || result instanceof Uint8Array || result instanceof ArrayBuffer) {
+        await countImage(env, 'ok');
         return new Response(result, {headers: {'Content-Type': 'image/png', 'X-Model': model}});
       }
       errors.push(`${model}: no image`);
@@ -724,6 +783,7 @@ async function image(request, env) {
       errors.push(`${model}: ${String(error.message || error).slice(0, 200)}`);
     }
   }
+  await countImage(env, 'failed');
   return json({error: errors.join(' | ')}, 502);
 }
 
@@ -753,7 +813,7 @@ async function memory(request, env, url) {
   if (request.method === 'GET') return json({value: await env.STATE.get(`memory:${key}`, 'json')});
   if (request.method === 'PUT') {
     const text = await request.text();
-    if (text.length > 100_000) return json({error: 'too large'}, 413);
+    if (text.length > 400_000) return json({error: 'too large'}, 413);
     JSON.parse(text);
     const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 60));
     await env.STATE.put(`memory:${key}`, text, {expirationTtl: days * DAY});
@@ -778,6 +838,78 @@ async function renewInstagram(env, now) {
   }
 }
 
+const hasPack = async (env, id) => Boolean(await env.STATE.get(`memory:pack:${id}`));
+
+// Keep finished videos ahead: a few times a day the nearest empty slots of the coming days are made. A film is
+// only made once its script is completely written, so it can never hold up the daily Shorts.
+async function fillStock(env, now, conf) {
+  const {stock_days: days = 7, stock_hours: hours = [], stock_per_run: most = 1} = conf.youtube;
+  const local = localParts(now, conf.timezone_offset_minutes);
+  if (!hours.some(hour => isTickHour(now, hour, conf.timezone_offset_minutes))) return;
+  const mark = `stock:${local.date}:${local.hour}`;
+  if (await env.STATE.get(mark)) return;
+  await env.STATE.put(mark, '1', {expirationTtl: 2 * DAY});
+  let started = 0;
+  for (let ahead = 1; ahead <= days && started < most; ahead += 1) {
+    for (const slot of youtubeSlots(addDays(local.date, ahead), conf)) {
+      if (started >= most) break;
+      const job = await getJob(env, slot.id);
+      const again = job?.status === 'failed' && job.stock_try !== local.date;
+      if (job && !again) continue;
+      if (slot.kind !== 'short' && !(await hasPack(env, slot.id))) continue;
+      await startJob(env, {...(job || {}), ...slot, source: 'schedule', attempt: 1, retries: 0, quota_retries: 0,
+        publishing: false, stock_try: local.date}, WORKFLOWS.youtube);
+      started += 1;
+    }
+  }
+}
+
+// One evening message: how many days of Shorts are safe on YouTube, and what needs the owner.
+async function stockReport(env, now, conf) {
+  const today = localParts(now, conf.timezone_offset_minutes).date;
+  let safe = 0;
+  const gaps = [];
+  for (let ahead = 1; ahead <= (conf.youtube.stock_days || 7); ahead += 1) {
+    const date = addDays(today, ahead);
+    const shorts = youtubeSlots(date, conf).filter(slot => slot.kind === 'short');
+    const jobs = await Promise.all(shorts.map(slot => getJob(env, slot.id)));
+    if (shorts.length && jobs.every(job => ['scheduled', 'published'].includes(job?.status))) safe += 1;
+    else gaps.push(date.slice(5));
+  }
+  const meter = (await env.STATE.get(`meter:image:${now.toISOString().slice(0, 10)}`, 'json')) || {ok: 0, failed: 0};
+  const login = await youtubeWorks(env);
+  return say(env, [`📦 Stock: agle ${conf.youtube.stock_days || 7} din mein se ${safe} din ke Shorts YouTube par schedule hain.`,
+    gaps.length ? `Baaki: ${gaps.join(', ')}` : 'Koi din khaali nahi.',
+    `Aaj ki photos: ${meter.ok} bani, ${meter.failed} limit ya error se ruki.`,
+    ...(safe < 3 ? ['⚠️ Stock 3 din se kam hai.'] : []), ...(login ? [`⚠️ ${login}`] : [])].join('\n'));
+}
+
+// A scheduled video whose time has come: confirm YouTube made it public, or release it if YouTube did not.
+async function confirmScheduled(env, job, now) {
+  const late = (now - new Date(job.publish_at)) / 60_000;
+  if (late < 5) return;
+  try {
+    const privacy = await privacyOf(env, job.video_id);
+    if (privacy === 'missing') {
+      job.status = 'stopped';
+      await putJob(env, job);
+      return void await say(env, `⚠️ ${job.id} YouTube par nahi mila (shayad delete kiya gaya).`);
+    }
+    if (privacy !== 'public') {
+      if (late < 30) return;
+      await setPrivacy(env, job.video_id, 'public');
+    }
+    job.status = 'published';
+    await putJob(env, job);
+    await say(env, `🎉 Post ho gaya: ${job.title || job.id}\n${job.url || ''}`);
+  } catch (error) {
+    if (job.warned) return;
+    job.warned = true;
+    await putJob(env, job);
+    await say(env, `⚠️ ${job.id}: post hua ya nahi, pata nahi chala (${error.message || error}).`);
+  }
+}
+
 export async function tick(env, now = new Date()) {
   // Jobs waiting for an AI quota to refill run again when their time comes (autopilot or not).
   const waiting = await env.STATE.list({prefix: 'job:'});
@@ -793,11 +925,16 @@ export async function tick(env, now = new Date()) {
   const settings = await cfg(env);  // eslint-disable-line no-shadow
   const offset = settings.timezone_offset_minutes;
   const tomorrow = addDays(localParts(now, offset).date, 1);
+  await fillStock(env, now, settings);
   // Produce tomorrow's items in the afternoon so the 21:00 preview has them ready.
   if (isTickHour(now, settings.youtube.produce_hour, offset) && !(await env.STATE.get(`produced:${tomorrow}`))) {
     await env.STATE.put(`produced:${tomorrow}`, '1', {expirationTtl: 3 * DAY});
     for (const slot of [...youtubeSlots(tomorrow, settings), ...instagramSlots(tomorrow, settings)]) {
       if (await getJob(env, slot.id)) continue;
+      if (['long', 'documentary'].includes(slot.kind) && !(await hasPack(env, slot.id))) {
+        await say(env, `ℹ️ ${slot.date} ki lambi film ki script poori nahi hui, isliye us din film nahi jayegi. Short apne time par jayega.`);
+        continue;
+      }
       await startJob(env, {...slot, source: 'schedule', attempt: 1}, WORKFLOWS[slot.platform]);
     }
   }
@@ -808,6 +945,7 @@ export async function tick(env, now = new Date()) {
   for (const slot of [...youtubeSlots(today, settings), ...instagramSlots(today, settings)]) {
     const hoursLeft = (new Date(slot.publish_at) - now) / 3600_000;
     if (hoursLeft < (LEAD_HOURS[slot.kind] || 3) || await getJob(env, slot.id)) continue;
+    if (['long', 'documentary'].includes(slot.kind) && !(await hasPack(env, slot.id))) continue;
     if (await env.STATE.get(`catchup:${slot.id}`)) continue;
     await env.STATE.put(`catchup:${slot.id}`, '1', {expirationTtl: 2 * DAY});
     await startJob(env, {...slot, source: 'catchup', attempt: 1}, WORKFLOWS[slot.platform]);
@@ -817,15 +955,18 @@ export async function tick(env, now = new Date()) {
     await env.STATE.put(`previewed:${tomorrow}`, '1', {expirationTtl: 3 * DAY});
     for (const slot of [...youtubeSlots(tomorrow, settings), ...instagramSlots(tomorrow, settings)]) {
       const job = await getJob(env, slot.id);
-      if (job?.status === 'ready') await previewCard(env, job);
+      if (['ready', 'scheduled'].includes(job?.status)) await previewCard(env, job);
       else if (job) await say(env, `⏳ ${slot.id} abhi ${job.status} hai.`);
     }
+    await stockReport(env, now, settings);
   }
   // Publish whatever is due: YouTube unless stopped, Instagram only when approved.
   const list = await env.STATE.list({prefix: 'job:'});
   for (const key of list.keys) {
     const job = await env.STATE.get(key.name, 'json');
-    if (!job || job.status !== 'ready' || !job.publish_at || new Date(job.publish_at) > now) continue;
+    if (!job?.publish_at || new Date(job.publish_at) > now) continue;
+    if (job.status === 'scheduled') await confirmScheduled(env, job, now);
+    if (job.status !== 'ready') continue;
     if (!needsApproval(job) || job.approved) await publishJob(env, job);
   }
   // Weekly audit, Sunday 23:00 local.

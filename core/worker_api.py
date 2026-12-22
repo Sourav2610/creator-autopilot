@@ -49,7 +49,7 @@ def memory_get(key):
 
 def memory_put(key, value, days=60):
     url, headers = _base()
-    request = Request(f'{url}/memory/{key}?days={int(days)}', data=json.dumps(value).encode(), method='PUT',
+    request = Request(f'{url}/memory/{key}?days={int(days)}', data=json.dumps(value, ensure_ascii=False).encode(), method='PUT',
                       headers={**headers, 'Content-Type': 'application/json'})
     with urlopen(request, timeout=30) as response:
         return json.load(response)

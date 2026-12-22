@@ -23,7 +23,9 @@ test('weekly YouTube plan matches the agreed cadence', () => {
   // 2026-12-21 is a Monday.
   const week = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']
     .map(date => youtubeSlots(date, settings).map(slot => `${slot.kind}${slot.story}`).join('+'));
-  assert.deepEqual(week, ['shortA', 'shortA', 'shortA', 'shortB', 'shortB', 'shortB', 'shortC+documentaryC']);  // owner, 2026-12-22: the Sunday film is the only long one
+  assert.deepEqual(week, ['shortA', 'shortA', 'shortA', 'shortB', 'shortB', 'shortB', 'shortC']);  // owner, 2026-12-23: Shorts only until the weekly film starts
+  assert.deepEqual(youtubeSlots('2027-01-10', settings).map(s => s.kind), ['short']);
+  assert.deepEqual(youtubeSlots('2027-01-17', settings).map(s => [s.id, s.kind]), [['yt-2027-01-17-0', 'short'], ['yt-2027-01-17-1', 'long']]);
   const [wedShort] = youtubeSlots('2026-12-23', settings);
   assert.equal(wedShort.publish_at, '2026-12-23T13:30:00.000Z'); // 19:00 IST
 });
@@ -89,7 +91,7 @@ function fakeEnv() {
 function capture() {
   const calls = [];
   globalThis.fetch = async (url, init = {}) => {
-    calls.push({url: String(url), body: init.body ? JSON.parse(init.body) : null});
+    calls.push({url: String(url), body: typeof init.body === 'string' ? JSON.parse(init.body) : null});
     if (String(url).includes('api.telegram.org')) return new Response(JSON.stringify({ok: true, result: {}}));
     return new Response(null, {status: 204});
   };
@@ -192,6 +194,7 @@ test('afternoon tick produces tomorrow once; media expires', async () => {
 
 test('review mode: ready items only get a card, nothing publishes without approval', async () => {
   settings.review_mode = true;
+  settings.youtube.auto_post = false;
   try {
     const env = fakeEnv();
     const calls = capture();
@@ -202,6 +205,7 @@ test('review mode: ready items only get a card, nothing publishes without approv
     assert.equal(JSON.parse(await env.STATE.get('job:yt-r')).status, 'ready');
     assert.equal(calls.filter(c => c.url.includes('publish.yml')).length, 0);
   } finally {
+    settings.youtube.auto_post = true;
     settings.review_mode = false;
   }
 });
@@ -286,4 +290,104 @@ test('festival days get a festival post and story', () => {
   const two = {...on, instagram: {...on.instagram, reel_looks: ['doodle', 'stage']}};
   assert.notEqual(instagramSlots('2026-12-24', two)[2].look_style, instagramSlots('2026-12-23', two)[2].look_style);
   assert.equal(slots[2].publish_at, '2026-12-25T14:30:00.000Z');
+});
+
+// ---------- YouTube stock: finished videos wait on YouTube itself ----------
+function withYouTube(env, privacy = 'private') {
+  Object.assign(env, {YT_CLIENT_ID: 'i', YT_CLIENT_SECRET: 's'});
+  env.store.set('memory:google', {value: JSON.stringify({refresh_token: 'r'})});
+  const calls = capture();
+  const base = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url).includes('oauth2.googleapis.com')) return new Response(JSON.stringify({access_token: 'a'}));
+    const reply = await base(url, init);
+    return String(url).includes('youtube/v3/videos?part=status&id=')
+      ? new Response(JSON.stringify({items: [{status: {privacyStatus: privacy}}]})) : reply;
+  };
+  return calls;
+}
+const jobOf = (env, id) => JSON.parse(env.store.get(`job:${id}`).value);
+const updates = calls => calls.filter(c => c.url.endsWith('videos?part=status')).map(c => c.body.status);
+
+test('a finished future Short goes to YouTube at once and is confirmed when its time comes', async () => {
+  settings.review_mode = true;  // YouTube posts by itself even while Instagram is in review
+  try {
+    const env = fakeEnv();
+    const calls = withYouTube(env, 'public');
+    await env.STATE.put('runtime', JSON.stringify({autopilot: true}));
+    const at = '2027-03-02T13:30:00.000Z';
+    await env.STATE.put('job:yt-2027-03-02-0', JSON.stringify({id: 'yt-2027-03-02-0', platform: 'youtube', kind: 'short',
+      date: '2027-03-02', source: 'schedule', publish_at: at, topic: 'Purana rahasya'}));
+    await jobReportCall(env, {job: 'yt-2027-03-02-0', status: 'ready', title: 'T'});
+    assert.equal(calls.filter(c => c.url.includes('publish.yml')).length, 1);
+    await jobReportCall(env, {job: 'yt-2027-03-02-0', status: 'scheduled', video_id: 'v1', url: 'u'});
+    await tick(env, new Date('2027-03-02T12:45:00Z'));
+    assert.equal(jobOf(env, 'yt-2027-03-02-0').status, 'scheduled');
+    await tick(env, new Date('2027-03-02T13:45:00Z'));
+    assert.equal(jobOf(env, 'yt-2027-03-02-0').status, 'published');
+  } finally {
+    settings.review_mode = false;
+  }
+});
+
+test('stop works on a scheduled video, and while its upload is still running', async () => {
+  const env = fakeEnv();
+  const calls = withYouTube(env);
+  const press = data => tgUpdate(env, {callback_query: {id: 'c', data, from: {id: 42}}});
+  const job = {platform: 'youtube', kind: 'short', publish_at: '2099-01-01T13:30:00Z', video_id: 'v2', url: 'u'};
+  await env.STATE.put('job:yt-s', JSON.stringify({...job, id: 'yt-s', status: 'scheduled'}));
+  await press('stop:yt-s');
+  assert.equal(updates(calls)[0].privacyStatus, 'private');
+  assert.equal(jobOf(env, 'yt-s').status, 'stopped');
+  await env.STATE.put('job:yt-u', JSON.stringify({...job, id: 'yt-u', status: 'publishing'}));
+  await press('stop:yt-u');
+  await jobReportCall(env, {job: 'yt-u', status: 'scheduled', video_id: 'v3', url: 'u'});
+  assert.equal(jobOf(env, 'yt-u').status, 'stopped');
+  assert.equal(updates(calls).length, 2);
+});
+
+test('a scheduled video that YouTube left private is released after half an hour', async () => {
+  const env = fakeEnv();
+  const calls = withYouTube(env, 'private');
+  await env.STATE.put('runtime', JSON.stringify({autopilot: true}));
+  await env.STATE.put('job:yt-l', JSON.stringify({id: 'yt-l', platform: 'youtube', status: 'scheduled', video_id: 'v',
+    publish_at: '2027-03-02T13:30:00Z'}));
+  await tick(env, new Date('2027-03-02T13:45:00Z'));
+  assert.equal(updates(calls).length, 0);
+  await tick(env, new Date('2027-03-02T14:15:00Z'));
+  assert.equal(updates(calls)[0].privacyStatus, 'public');
+});
+
+test('a sensitive topic found by the schedule waits for approval, then is scheduled', async () => {
+  const env = fakeEnv();
+  const calls = withYouTube(env);
+  await env.STATE.put('job:yt-x', JSON.stringify({id: 'yt-x', platform: 'youtube', kind: 'short', source: 'schedule',
+    publish_at: '2099-01-01T13:30:00Z', topic: 'Kandahar hijack'}));
+  await jobReportCall(env, {job: 'yt-x', status: 'ready'});
+  assert.equal(calls.filter(c => c.url.includes('publish.yml')).length, 0);
+  await tgUpdate(env, {callback_query: {id: 'c', data: 'ok:yt-x', from: {id: 42}}});
+  assert.equal(calls.filter(c => c.url.includes('publish.yml')).length, 1);
+});
+
+test('stock: one more day per run, failed days again the next day, films only with a finished script', async () => {
+  const env = fakeEnv();
+  const calls = withYouTube(env);
+  await env.STATE.put('runtime', JSON.stringify({autopilot: true}));
+  const made = () => calls.filter(c => c.url.includes('youtube.yml')).map(c => c.body.inputs.job);
+  for (const date of ['2027-01-13', '2027-01-14', '2027-01-15', '2027-01-16']) {
+    await env.STATE.put(`job:yt-${date}-0`, JSON.stringify({id: `yt-${date}-0`, status: date.endsWith('15') ? 'failed' : 'scheduled',
+      platform: 'youtube', publish_at: `${date}T13:30:00Z`, publishing: true}));
+  }
+  const morning = new Date('2027-01-13T00:31:00Z');  // 06:01 IST
+  await tick(env, morning);
+  await tick(env, morning);
+  assert.deepEqual(made(), ['yt-2027-01-15-0']);
+  assert.equal(jobOf(env, 'yt-2027-01-15-0').publishing, false);
+  await env.STATE.put('job:yt-2027-01-15-0', JSON.stringify({...jobOf(env, 'yt-2027-01-15-0'), status: 'failed'}));
+  await tick(env, new Date('2027-01-13T10:31:00Z'));  // same day: next empty slot, not the failed one again
+  assert.deepEqual(made().slice(1), ['yt-2027-01-17-0']);
+  await env.STATE.put('job:yt-2027-01-15-0', JSON.stringify({...jobOf(env, 'yt-2027-01-15-0'), status: 'scheduled'}));
+  await env.STATE.put('memory:pack:yt-2027-01-17-1', '{}');
+  await tick(env, new Date('2027-01-14T00:31:00Z'));
+  assert.deepEqual(made().slice(2), ['yt-2027-01-17-1']);
 });

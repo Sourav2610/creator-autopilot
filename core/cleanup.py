@@ -17,7 +17,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 API = 'https://api.github.com/repos/' + os.environ.get('GITHUB_REPOSITORY', 'Sourav2610/creator-autopilot')
-DONE = {'stopped', 'held', 'failed', 'published'}
+DONE = {'stopped', 'held', 'failed', 'published', 'scheduled'}
 TEST_HOURS, KEEP_HOURS, LOG_HOURS, CACHE_HOURS = 3, 24, 24, 72
 
 

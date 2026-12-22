@@ -4,6 +4,7 @@ The refresh token comes from the Worker (saved by /connect youtube) or, as a fal
 from the YT_REFRESH_TOKEN secret. Google refreshes access tokens on every run, so there is
 nothing to renew by hand while the OAuth app is in production status.
 """
+import datetime as dt
 import json
 import os
 from pathlib import Path
@@ -33,12 +34,23 @@ def access_token():
         return json.load(response)['access_token']
 
 
-def upload(video, meta, token, privacy='public'):
+def publish_time(job, now=None):
+    """The job's future post time for YouTube's own scheduler, or None to go public at once."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    text = job.get('publish_at')
+    if not text:
+        return None
+    due = dt.datetime.fromisoformat(text.replace('Z', '+00:00'))
+    return due.strftime('%Y-%m-%dT%H:%M:%SZ') if due > now + dt.timedelta(minutes=15) else None
+
+
+def upload(video, meta, token, publish_at=None):
+    status = {'privacyStatus': 'private', 'publishAt': publish_at} if publish_at else {'privacyStatus': 'public'}
     body = json.dumps({
         'snippet': {'title': meta['title'][:100], 'description': meta['description'][:4900],
                     'tags': meta.get('tags', [])[:15], 'categoryId': '27', 'defaultLanguage': 'hi',
                     'defaultAudioLanguage': 'hi'},
-        'status': {'privacyStatus': privacy, 'selfDeclaredMadeForKids': False, 'containsSyntheticMedia': True},
+        'status': {**status, 'selfDeclaredMadeForKids': False, 'containsSyntheticMedia': True},
     }).encode()
     size = video.stat().st_size
     request = Request('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
@@ -105,14 +117,15 @@ def main():
     try:
         meta = json.loads((IN / 'meta.json').read_text(encoding='utf-8'))
         token = access_token()
-        video_id = upload(IN / 'video.mp4', meta, token)
+        publish_at = publish_time(json.loads(os.environ.get('PAYLOAD') or '{}'))
+        video_id = upload(IN / 'video.mp4', meta, token, publish_at)
         if (IN / 'thumbnail.jpg').exists():
             set_thumbnail(video_id, IN / 'thumbnail.jpg', token)
         settings = json.loads((Path(__file__).resolve().parent.parent / 'config' / 'settings.json').read_text(encoding='utf-8'))
         add_to_playlist(video_id, settings['youtube']['series_name'] + (' | Shorts' if meta.get('vertical') else ''), token)
         url = f'https://youtu.be/{video_id}' if not meta.get('vertical') else f'https://youtube.com/shorts/{video_id}'
-        print(url)
-        worker_api.report(job, 'published', url, url=url, video_id=video_id)
+        print(url, f'scheduled for {publish_at}' if publish_at else 'public')
+        worker_api.report(job, 'scheduled' if publish_at else 'published', url, url=url, video_id=video_id)
     except BaseException as error:
         worker_api.report(job, 'failed', f'Upload: {type(error).__name__}: {error}'[:500])
         sys.exit(1)

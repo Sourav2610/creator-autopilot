@@ -28,6 +28,7 @@ jobs:
       - name: Upload to YouTube
         env:
           JOB: ${{ inputs.job }}
+          PAYLOAD: ${{ inputs.payload }}
           WORKER_URL: ${{ vars.WORKER_URL }}
           WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
