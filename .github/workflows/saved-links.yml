@@ -1,0 +1,19 @@
+name: Saved links
+# Run by hand: prints the links saved by the Telegram bot, encrypted to the given certificate (logs are public).
+on:
+  workflow_dispatch:
+    inputs:
+      cert: {description: Base64 PEM certificate, required: true, type: string}
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          CERT: ${{ inputs.cert }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+        run: python3 tools/saved_links.py
