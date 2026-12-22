@@ -102,6 +102,7 @@
     "auto_post": true,
     "stock_days": 7,
     "stock_hours": [
+      1,
       6,
       16
     ],
