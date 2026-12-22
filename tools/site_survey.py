@@ -109,16 +109,17 @@ def mail_ok(domain):
     return bool(re.search(r'\d+ \S+\.', out))
 
 
-rows = places()
-print('checking', len(rows), flush=True)
-t = time.time()
-with ThreadPoolExecutor(90) as pool:
-    rows = list(pool.map(safe_check, rows))
-    domains = sorted({r['email'].split('@')[1] for r in rows if r['email'] and '@' in r['email']})
-    good = dict(zip(domains, pool.map(mail_ok, domains)))
-for r in rows:
-    r['mx'] = good.get(r['email'].split('@')[1]) if r['email'] and '@' in r['email'] else None
-print('done', round(time.time() - t), 's', Counter((r['country'], bool(r['audit'].get('status'))) for r in rows), 'emails', sum(bool(r['mx']) for r in rows))
-open('cert.pem', 'wb').write(base64.b64decode(os.environ['CERT']))
-gzip.open('survey.gz', 'wt', encoding='utf-8').write(json.dumps(rows))
-subprocess.run('openssl smime -encrypt -binary -aes256 -outform DER -in survey.gz -out survey.der cert.pem', shell=True, check=True)
+if __name__ == '__main__':
+    rows = places()
+    print('checking', len(rows), flush=True)
+    t = time.time()
+    with ThreadPoolExecutor(90) as pool:
+        rows = list(pool.map(safe_check, rows))
+        domains = sorted({r['email'].split('@')[1] for r in rows if r['email'] and '@' in r['email']})
+        good = dict(zip(domains, pool.map(mail_ok, domains)))
+    for r in rows:
+        r['mx'] = good.get(r['email'].split('@')[1]) if r['email'] and '@' in r['email'] else None
+    print('done', round(time.time() - t), 's', Counter((r['country'], bool(r['audit'].get('status'))) for r in rows), 'emails', sum(bool(r['mx']) for r in rows))
+    open('cert.pem', 'wb').write(base64.b64decode(os.environ['CERT']))
+    gzip.open('survey.gz', 'wt', encoding='utf-8').write(json.dumps(rows))
+    subprocess.run('openssl smime -encrypt -binary -aes256 -outform DER -in survey.gz -out survey.der cert.pem', shell=True, check=True)

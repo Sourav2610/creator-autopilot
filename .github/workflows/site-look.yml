@@ -1,0 +1,22 @@
+name: Site look
+# Run by hand: opens chosen public homepages once at phone size; the result is encrypted to the given certificate.
+on:
+  workflow_dispatch:
+    inputs:
+      cert: {description: Base64 PEM certificate, required: true, type: string}
+      pick: {description: Site hashes, required: true, type: string}
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q duckdb requests playwright
+      - env:
+          CERT: ${{ inputs.cert }}
+          PICK: ${{ inputs.pick }}
+        run: python3 -u tools/site_look.py
+      - uses: actions/upload-artifact@v4
+        with: {name: survey, path: survey.der, retention-days: 3}
