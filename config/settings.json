@@ -101,11 +101,7 @@
     "style": "film",
     "auto_post": true,
     "stock_days": 7,
-    "stock_hours": [
-      1,
-      6,
-      16
-    ],
+    "stock_hours": [1, 2, 3, 4, 6, 16],
     "stock_per_run": 1
   },
   "instagram": {
