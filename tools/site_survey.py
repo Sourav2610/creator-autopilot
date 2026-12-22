@@ -69,7 +69,11 @@ def check(r):
     if resp is None:
         return r
     o.pop('error', None)
-    h = body.decode(resp.encoding or 'utf-8', 'replace'); low = h.lower()
+    try:
+        h = body.decode(resp.encoding or 'utf-8', 'replace')
+    except LookupError:
+        h = body.decode('utf-8', 'replace')
+    low = h.lower()
     imgs = re.findall(r'<img\b[^>]*>', h, re.I)
     title = re.search(r'<title[^>]*>(.*?)</title>', h, re.I | re.S)
     years = [int(y) for y in re.findall(r'(?:©|&copy;|copyright)[^<]{0,40}?(20[0-2]\d)', h, re.I)]
@@ -89,8 +93,19 @@ def check(r):
     return r
 
 
+def safe_check(r):
+    try:
+        return check(r)
+    except Exception as e:  # one odd site must not stop the survey
+        r['audit'] = {'error': type(e).__name__}
+        return r
+
+
 def mail_ok(domain):
-    out = subprocess.run(['dig', '+short', '+time=3', '+tries=1', 'MX', domain], capture_output=True, text=True).stdout
+    try:
+        out = subprocess.run(['dig', '+short', '+time=3', '+tries=1', 'MX', domain], capture_output=True, text=True, errors='replace').stdout
+    except Exception:
+        return False
     return bool(re.search(r'\d+ \S+\.', out))
 
 
@@ -98,7 +113,7 @@ rows = places()
 print('checking', len(rows), flush=True)
 t = time.time()
 with ThreadPoolExecutor(90) as pool:
-    rows = list(pool.map(check, rows))
+    rows = list(pool.map(safe_check, rows))
     domains = sorted({r['email'].split('@')[1] for r in rows if r['email'] and '@' in r['email']})
     good = dict(zip(domains, pool.map(mail_ok, domains)))
 for r in rows:
