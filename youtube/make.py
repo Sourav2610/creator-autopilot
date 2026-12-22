@@ -296,7 +296,7 @@ def make(job):
     video = OUT / 'video.mp4'
     if film:
         seconds = cinema.assemble(OUT / 'work', beats, video, vertical=vertical, brand=SETTINGS['youtube']['channel_name'],
-                                  log=log, film=True, title=title[:40] if vertical else '')
+                                  log=log, film=True, title=title[:100] if vertical else '')
     else:
         render = cinema.assemble if cinematic else media.assemble
         seconds = render(OUT / 'work', beats, video, vertical=vertical, brand=SETTINGS['youtube']['channel_name'], log=log)

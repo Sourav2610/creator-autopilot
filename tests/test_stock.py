@@ -2,7 +2,7 @@ import datetime as dt
 import unittest
 from unittest import mock
 
-from core import bank
+from core import bank, cinema
 from youtube import make, publish, radar, script
 
 NOW = dt.datetime(2026, 12, 23, 10, 0, tzinfo=dt.timezone.utc)
@@ -38,6 +38,11 @@ class Stock(unittest.TestCase):
     def test_shorts_promise_a_film_only_when_one_is_planned(self):
         self.assertIsNone(make.full_film_slot({'story': 'C', 'date': '2026-12-27'}))
         self.assertIn('17 Jan', make.full_film_slot({'story': 'C', 'date': '2027-01-17'})['en'])
+
+    def test_short_title_is_whole_and_cannot_break_the_subtitle_file(self):
+        text = cinema.title_script('Epstein Files: {Court}\\N Records का सच क्या है?').splitlines()[-1]
+        self.assertTrue(text.endswith('Epstein Files: CourtN Records का सच क्या है?'), text)
+        self.assertEqual(text.count('{'), 1)
 
     def test_schedule_never_picks_a_sensitive_topic(self):
         self.assertTrue(radar.sensitive('Mumbai terror attack'))

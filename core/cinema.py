@@ -10,6 +10,7 @@ What the reference documentaries do, rebuilt with free tools on the runner:
 Text (big word, caption, channel name) is drawn by FFmpeg so Hindi letters are shaped correctly.
 """
 import os
+import re
 from pathlib import Path
 import subprocess
 import textwrap
@@ -459,13 +460,26 @@ def film_card(work, index, label, title, sub=''):
     return cv2.cvtColor(cv2.imread(str(out)), cv2.COLOR_BGR2RGB)
 
 
+def title_script(title, top=480, font='Noto Sans Devanagari'):
+    """The Short's title as a subtitle file: it wraps inside the frame and, unlike drawtext, takes Latin letters
+    from another installed font when the Hindi one lacks them (titles mix both scripts)."""
+    text = ' '.join(re.sub(r'[{}\\]', '', title or '').split())
+    size = 64 if len(text) <= 45 else 56 if len(text) <= 75 else 48
+    return ('[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n\n[V4+ Styles]\n'
+            'Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, '
+            'Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n'
+            f'Style: T,{font},{size},&H00FFFFFF,&H64000000,&H64000000,-1,1,3,0,5,80,80,0,1\n\n[Events]\n'
+            'Format: Layer, Start, End, Style, Text\n'
+            f'Dialogue: 0,0:00:00.00,9:00:00.00,T,{{\\pos(540,{top})}}{text}\n')
+
+
 def film_finish(work, video, output, vertical, title='', tag='नाट्य रूपांतरण'):
     """Letterbox bars and the dramatisation tag (16:9); for a Short, the 16:9 film in the middle of a blurred copy
     of itself with the title above, the way his reference Shorts look."""
     work = Path(work)
     font = media._local(work, media.FONT)
     (work / 'film_tag.txt').write_text(tag, encoding='utf-8')
-    (work / 'film_title.txt').write_text(title or ' ', encoding='utf-8')
+    (work / 'film_title.ass').write_text(title_script(title), encoding='utf-8')
     bars = 'drawbox=x=0:y=0:w=iw:h=ih*0.115:color=black:t=fill,drawbox=x=0:y=ih*0.885:w=iw:h=ih*0.115:color=black:t=fill'
     tag_text = (f"drawtext=fontfile={font}:textfile=film_tag.txt:expansion=none:fontcolor=white@0.85:fontsize=26:"
                 "x=w-tw-40:y=h*0.115+24:box=1:boxcolor=black@0.45:boxborderw=8")
@@ -474,8 +488,7 @@ def film_finish(work, video, output, vertical, title='', tag='नाट्य �
     else:
         vf = (f'split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:2,'
               f'eq=brightness=-0.18[bg];[b]scale=1080:-2,{bars},{tag_text}[fg];[bg][fg]overlay=0:(H-h)/2,'
-              f"drawtext=fontfile={font}:textfile=film_title.txt:expansion=none:fontcolor=white:fontsize=58:"
-              "x=(w-tw)/2:y=h*0.17:borderw=2:bordercolor=black@0.6")
+              'ass=film_title.ass')
     media.run('-i', Path(video).resolve(), '-filter_complex', vf + '[v]', '-map', '[v]', '-map', '0:a',
               '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-c:a', 'copy',
               '-movflags', '+faststart', Path(output).resolve(), cwd=work)
