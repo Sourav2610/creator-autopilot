@@ -1,0 +1,22 @@
+name: Site survey
+# Run by hand: checks public business homepages; the result is encrypted to the given certificate.
+on:
+  workflow_dispatch:
+    inputs:
+      cert: {description: Base64 PEM certificate, required: true, type: string}
+      caps: {description: JSON of country caps, required: false, type: string}
+permissions:
+  contents: read
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q duckdb requests
+      - env:
+          CERT: ${{ inputs.cert }}
+          CAPS: ${{ inputs.caps }}
+        run: python3 -u tools/site_survey.py
+      - uses: actions/upload-artifact@v4
+        with: {name: survey, path: survey.der, retention-days: 3}
