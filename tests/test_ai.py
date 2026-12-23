@@ -78,14 +78,15 @@ class FallbackChain(unittest.TestCase):
             calls.append(model)
             if len(calls) <= 5:
                 raise ai.ProviderError('HTTP 429: {"error":{"message":"Rate limit reached on tokens per minute (TPM): Limit '
-                                       '8000, Used 7993. Please try again in 17.06s. Need more? Limits are met within a tier"}}')
+                                       '8000, Used 7993. Please try again in ' + ('240ms' if len(calls) == 2 else '1m2.5s' if len(calls) == 3 else '17.06s')
+                                       + '. Need more? Limits are met within a tier"}}')
             return 'ok'
         with mock.patch.dict(os.environ, {'GROQ_API_KEY': 'q'}, clear=True), \
                 mock.patch.dict(ai._RESTING, {}, clear=True), mock.patch.object(ai, '_call', fake), \
                 mock.patch.object(ai.time, 'sleep', slept.append):
             self.assertEqual(ai.ask('t', log=lambda _: None), 'ok')
         self.assertEqual((len(calls), len(set(calls))), (6, 1))
-        self.assertGreater(slept[0], 17)
+        self.assertEqual([round(s, 2) for s in slept[:3]], [19.06, 2.24, 64.5])
 
     def test_no_keys(self):
         with mock.patch.dict(os.environ, {}, clear=True):

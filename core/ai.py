@@ -310,10 +310,11 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                         break
                     if 'Request too large' in message:
                         break  # this prompt only: the model stays free for smaller ones
-                    wait = re.search(r'HTTP 429.*try again in ([\d.]+)s', message, re.S)
-                    if wait and float(wait[1]) <= 65 and waits < 6:  # Groq counts tokens per minute
+                    wait = re.search(r'HTTP 429.*try again in (?:(\d+)m(?!s))?([\d.]+)(m?)s', message, re.S)
+                    pause = (int(wait[1] or 0) * 60 + float(wait[2]) / (1000 if wait[3] else 1)) if wait else 999
+                    if pause <= 65 and waits < 6:  # Groq counts tokens per minute
                         waits, attempt = waits + 1, attempt - 1  # waiting is not a failed try
-                        time.sleep(float(wait[1]) + 2)
+                        time.sleep(pause + 2)
                         continue
                     if provider == 'openrouter' and 'HTTP 429' in message and DAY_LIMIT.search(message):
                         _RESTING.update({(provider, m): time.time() + REST_SECONDS for m in models})
