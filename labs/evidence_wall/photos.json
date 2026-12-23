@@ -1,0 +1,6 @@
+{"grade": "bw", "photos": [
+ {"id": "P01", "what": "Mona Lisa", "kind": "color", "commons": "File:Mona Lisa.jpg"},
+ {"id": "P02", "what": "The empty place on the Louvre wall, 1911", "kind": "photo", "commons": "File:Mona Lisa stolen-1911.jpg"},
+ {"id": "P03", "what": "Vincenzo Peruggia, police photograph", "kind": "photo", "commons": "File:Vincenzo peruggia.jpg"},
+ {"id": "P04", "what": "The painting at the Uffizi, December 1913", "kind": "photo", "commons": "File:Monalisa uffizi 1913.jpg"}
+]}

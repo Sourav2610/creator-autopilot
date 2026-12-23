@@ -1,0 +1,49 @@
+name: Evidence wall sample
+# Test only, run by hand: one sample Short in the evidence-wall style. It publishes nothing and has no secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      size: {description: 'frame size', default: '1080x1920'}
+      stills: {description: 'comma-separated seconds; stills only, no film', default: ''}
+permissions: {contents: read}
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SIZE: ${{ inputs.size }}
+      STILLS: ${{ inputs.stills }}
+      P: labs/evidence_wall
+      S: engine/skills/cinematic-film/scripts
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          git clone -q https://github.com/Moh4696/cinematic-skill engine
+          git -C engine checkout -q bf435561c6203f90f971300efe952b68b5ec3417
+          (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libegl1 libgl1) >/dev/null
+          pip install -q -r engine/requirements.txt uharfbuzz edge-tts
+          mkdir -p $P/fonts
+          g=https://raw.githubusercontent.com/google/fonts/main/ofl
+          curl -sSfL $g/khand/Khand-Bold.ttf -o $P/fonts/cond.ttf
+          curl -sSfL $g/mukta/Mukta-Bold.ttf -o $P/fonts/label.ttf
+          cp $P/fonts/label.ttf $P/fonts/mono.ttf
+          curl -sSfL $g/tirodevanagarihindi/TiroDevanagariHindi-Regular.ttf -o $P/fonts/serif.ttf
+      - run: |
+          PYTHONPATH=. python $P/voice.py $P & v=$!
+          (python $S/fetch_commons.py get --project $P && python $S/prep_assets.py --project $P) & a=$!
+          python $S/make_map.py --project $P
+          wait $v; wait $a
+          python $S/build_narration.py --project $P --lead 0.3 --tail 2.2
+          python $S/fetch_commons.py credits --project $P; cat $P/credits.md
+      - if: inputs.stills != ''
+        run: python $S/render.py --project $P --probe "$STILLS" --size $SIZE
+      - if: inputs.stills == ''
+        run: |
+          python $S/build_sfx.py --project $P
+          python $S/mix_soundtrack.py --project $P --music audio/music.wav --lufs -14
+          mkdir -p $P/out
+          python $S/render.py --project $P --size $SIZE --crf 20 --out out/film.mp4 --audio audio/mix.m4a || python $S/render.py --project $P --size $SIZE --crf 20 --out $P/out/film.mp4 --audio $P/audio/mix.m4a
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: wall, path: '${{ env.P }}/out', retention-days: 1}

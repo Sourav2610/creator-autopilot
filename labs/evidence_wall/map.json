@@ -1,0 +1,5 @@
+{"maps": [{"name": "europe", "source": "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json", "object": "countries",
+ "projection": {"type": "albers", "lon0": 6.5, "lat0": 46, "p1": 42, "p2": 50}, "keep": ["France", "Italy"], "clip": [-12, 36, 26, 56],
+ "neighbors": {"source": "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json", "object": "countries", "clip": [-12, 36, 26, 56],
+  "keep": ["Spain", "Switzerland", "Germany", "Belgium", "Luxembourg", "Austria", "Slovenia", "Croatia", "United Kingdom", "Netherlands", "Czechia", "Bosnia and Herz."]},
+ "frame": [-4.5, 41.5, 17, 52], "places": {"Paris": [48.86, 2.35], "Florence": [43.77, 11.26]}}]}
