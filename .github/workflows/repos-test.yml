@@ -1,0 +1,71 @@
+name: Reference repos test
+# Test only, run by hand: does each open-source tool from the owner's references install and start? Every tool gets a
+# fresh machine with no secrets and an empty token, so third-party code can reach nothing of ours.
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  try:
+    name: ${{ matrix.r }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        include:
+          - {r: Moh4696/cinematic-skill, run: 'pip install -q -r requirements.txt && python skills/cinematic-film/scripts/check_setup.py; node tests/check.mjs'}
+          - {r: Leonxlnx/cinetic, run: 'pip install -q numpy scipy skia-python uharfbuzz opencv-python-headless && ls examples/jump && (cd examples/jump && ls -R . | head -30)'}
+          - {r: Vincentwei1021/video-shotcraft, run: 'find . -name package.json -not -path "*/node_modules/*" | head; d=$(dirname $(find . -name package.json -not -path "*/node_modules/*" | head -1)); cd $d && npm install --no-audit --no-fund 2>&1 | tail -3'}
+          - {r: mromidev/claude-animated-shorts, run: 'find . -name package.json | head; ls templates/bridge; python -m compileall -q templates'}
+          - {r: AustinZ21/cinematic-skills, run: 'find . -name SKILL.md | wc -l; python -m compileall -q .'}
+          - {r: generalizingai/claude-animated-documentary-skill, run: 'cd animated-documentary/starter && npm install --no-audit --no-fund 2>&1 | tail -3 && timeout 480 npm run demo 2>&1 | tail -5; find . -name "*.mp4" -not -path "*/node_modules/*" -size +50k'}
+          - {r: SerenaMugua/news-documentary-video-skill, run: 'find . -name SKILL.md; test -f requirements.txt && pip install -q -r requirements.txt; python -m compileall -q .'}
+          - {r: charlie947/motion-graphics-skills, run: 'find . -name SKILL.md | wc -l; python -m compileall -q .'}
+          - {r: iart-ai/map-animation-skills, run: 'find . -name SKILL.md | wc -l; test -f package.json && npm install --no-audit --no-fund 2>&1 | tail -3; true'}
+          - {r: Jakeschincariol/youtube-agent-skill, run: 'find . -name SKILL.md | wc -l; python -m compileall -q .'}
+          - {r: Joker-chichi/claude-mv-skill, run: 'find . -name SKILL.md | wc -l; python -m compileall -q .'}
+          - {r: doorlessai/stickman-video-director, run: 'find . -name SKILL.md | wc -l; python -m compileall -q .'}
+          - {r: patch-gg/pixelfx, run: 'test -f package.json && npm install --no-audit --no-fund 2>&1 | tail -3; find . -name SKILL.md -not -path "*/node_modules/*"'}
+          - {r: ZiadAbdelkarim/beat-synced-edit, run: 'test -f requirements.txt && pip install -q -r requirements.txt; test -f pyproject.toml && pip install -q .; python -m compileall -q .'}
+          - {r: JuneYaooo/rea-video, run: 'find . -name SKILL.md | head; test -f requirements.txt && pip install -q -r requirements.txt; python -m compileall -q .'}
+          - {r: heygen-com/hyperframes, run: 'mkdir /tmp/h && cd /tmp/h && npm init -y >/dev/null && npm install --no-audit --no-fund hyperframes 2>&1 | tail -2 && npx hyperframes --help | head -15'}
+          - {r: haidrrrry/claude-remotion-skill, run: 'find . -name SKILL.md | wc -l'}
+          - {r: remotion-dev/remotion, run: 'mkdir /tmp/h && cd /tmp/h && npm init -y >/dev/null && npm install --no-audit --no-fund remotion @remotion/cli react react-dom 2>&1 | tail -2 && npx remotion versions | head -12'}
+          - {r: geeklee/srt-whiteboard-animation, run: 'test -f requirements.txt && pip install -q -r requirements.txt; find . -name SKILL.md; python -m compileall -q .'}
+          - {r: ManimCommunity/manim, run: 'sudo apt-get install -qq -y libcairo2-dev libpango1.0-dev >/dev/null; pip install -q manim && cd /tmp && printf "from manim import *\nclass A(Scene):\n    def construct(self):\n        self.play(Create(Circle()))\n" > a.py && manim -ql a.py A 2>&1 | tail -3; find /tmp/media -name "A.mp4"'}
+          - {r: librosa/librosa, run: 'pip install -q librosa && python -c "import librosa,numpy as n;y=n.zeros(44100);y[::11025]=1;print(librosa.beat.beat_track(y=y,sr=22050))"'}
+          - {r: m-bain/whisperX, run: 'pip install -q whisperx 2>&1 | tail -2; whisperx --help | head -5'}
+          - {r: k2-fsa/OmniVoice, run: 'pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q . 2>&1 | tail -2; python -c "import omnivoice;print(omnivoice)"'}
+          - {r: debpalash/VoiceStudio, run: 'ls; test -f requirements.txt && pip install -q -r requirements.txt 2>&1 | tail -2; test -f pyproject.toml && pip install -q . 2>&1 | tail -2; true'}
+          - {r: harry0703/MoneyPrinterTurbo, run: 'test -f requirements.txt && pip install -q -r requirements.txt 2>&1 | tail -2 || pip install -q . 2>&1 | tail -2; cp -n config.example.toml config.toml; (timeout 25 python main.py 2>&1 | tail -5) || true'}
+          - {r: ahujasid/mcp-for-blender, run: 'pip install -q . 2>&1 | tail -2; pip list 2>/dev/null | grep -i blender'}
+          - {r: usestrix/strix, run: 'pip install -q strix-agent 2>&1 | tail -2; strix --help | head -5'}
+          - {r: D4Vinci/Scrapling, run: 'pip install -q "scrapling[fetchers]" 2>&1 | tail -2; python -c "from scrapling.fetchers import Fetcher;p=Fetcher.get(\"https://example.com\");print(p.status,p.css(\"h1::text\").get())"'}
+          - {r: duckduckdeploy/openseo, run: 'ls; test -f package.json && npm install --no-audit --no-fund 2>&1 | tail -3; true'}
+          - {r: TahaHachana/OpenSEO, run: 'ls; test -f package.json && npm install --no-audit --no-fund 2>&1 | tail -3; true'}
+          - {r: Nutlope/hallmark, run: 'find . -name SKILL.md | head'}
+          - {r: nextlevelbuilder/ui-ux-pro-max-skill, run: 'f=$(find . -name search.py | head -1); echo $f; python $f "dentist clinic website" --domain style 2>&1 | head -25'}
+          - {r: mvanhorn/last30days-skill, run: 'find . -name SKILL.md | head -3; python -m compileall -q .'}
+          - {r: DietrichGebert/ponytail, run: 'find . -name SKILL.md | head'}
+          - {r: thedotmack/claude-mem, run: 'mkdir /tmp/h && cd /tmp/h && npm init -y >/dev/null && npm install --no-audit --no-fund claude-mem 2>&1 | tail -2 && npx claude-mem --help | head -8'}
+          - {r: cheaper-inference/OmniRoute, run: 'mkdir /tmp/h && cd /tmp/h && npm init -y >/dev/null && npm install --no-audit --no-fund omniroute 2>&1 | tail -2; npx --no-install omniroute --help 2>&1 | head -8'}
+          - {r: GTAI-1/flow-mcp, run: 'test -f package.json && npm install --no-audit --no-fund 2>&1 | tail -3; test -f pyproject.toml && pip install -q . 2>&1 | tail -2; true'}
+          - {r: ethanplusai/sellbird, run: 'ls; test -f package.json && npm install --no-audit --no-fund 2>&1 | tail -3; test -f requirements.txt && pip install -q -r requirements.txt 2>&1 | tail -2; true'}
+          - {r: trypostit/trypost, run: 'ls; composer install -q --no-scripts --ignore-platform-reqs 2>&1 | tail -3; npm install --no-audit --no-fund 2>&1 | tail -2'}
+          - {r: NousResearch/hermes-agent, run: 'pip install -q . 2>&1 | tail -2; hermes --help 2>&1 | head -6'}
+          - {r: codeWithNitish01/OpenUltron, run: 'ls; test -f requirements.txt && pip install -q -r requirements.txt 2>&1 | tail -2; python -m compileall -q . | tail -2'}
+          - {r: onyx-dot-app/onyx, run: 'ls deployment/docker_compose | head; docker compose -f $(ls deployment/docker_compose/docker-compose*.yml | head -1) config -q && echo compose ok'}
+    steps:
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg espeak-ng >/dev/null
+          GIT_LFS_SKIP_SMUDGE=1 git clone -q --depth 1 "https://github.com/$R" repo && cd repo && echo "SIZE $(du -sh --exclude=.git . | cut -f1)" && echo "LICENSE $(head -3 LICENSE* 2>/dev/null | tr '\n' ' ' | cut -c1-90)"
+          printf '%s\n' "$CMD" > /tmp/cmd.sh; echo "=== START"; s=$(date +%s); set +e; timeout 600 bash -o pipefail /tmp/cmd.sh; c=$?; echo "=== END exit $c in $(( $(date +%s) - s ))s"; exit $c
+        env:
+          R: ${{ matrix.r }}
+          CMD: ${{ matrix.run }}
