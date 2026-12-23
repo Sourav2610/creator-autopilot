@@ -157,6 +157,7 @@ const HELP = [
   '/refs — saved reference links, photos, voice, videos',
   '/app — control panel (approve, plan, sujhav, settings)',
   '/yaad — jo baatein maine yaad rakhi hain',
+  '/naya — nayi baat shuru, /purana — pichli baat wapas',
   '',
   'Ya bas normal likho: "kal ek Short banao Bermuda triangle pe", "Insta post 10 baje karo", '
   + '"videos mein thumbnail pe mera chehra chahiye" — main samajh ke kar dunga.',
@@ -217,6 +218,19 @@ async function onMessage(env, message) {
     const when = request.publish_at ? new Date(request.publish_at).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'}) : 'banate hi';
     return say(env, `🎬 Kaam shuru: ${request.kind} — "${request.topic}"\nPost: ${when}. Taiyar hote hi yahan bataunga.`);
   }
+  if (/^\/naya/i.test(text)) {
+    const old = await listOf(env, 'memory:chat');
+    if (old.length) await env.STATE.put('memory:chat_old', JSON.stringify(old), {expirationTtl: 60 * DAY});
+    await env.STATE.delete('memory:chat');
+    return say(env, '🆕 Nayi baat shuru. Project ki yaaddasht waise hi hai. Pichli baat par lautna ho to /purana.');
+  }
+  if (/^\/purana/i.test(text)) {
+    const old = await listOf(env, 'memory:chat_old');
+    if (!old.length) return say(env, 'Koi purani baat save nahi hai.');
+    await env.STATE.put('memory:chat', JSON.stringify(old), {expirationTtl: 60 * DAY});
+    const last = old.filter(m => m.role === 'user').at(-1)?.content || '';
+    return say(env, `↩️ Pichli baat wapas. Aapne aakhri mein kaha tha: "${last.slice(0, 200)}"`);
+  }
   if (text.startsWith('/')) return say(env, HELP);
   return chat(env, text);
 }
@@ -238,25 +252,27 @@ async function context(env) {
   const wishes = (await listOf(env, 'memory:preferences')).map((w, i) => `${i + 1}. ${w.note}`);
   const queue = (await listOf(env, 'memory:topic_queue')).map(q => q.topic);
   const learned = (await env.STATE.get('memory:learnings', 'json')) || {};
+  const project = await env.STATE.get('memory:project', 'json');  // private notes, never in this public repository
   return [`Autopilot: ${state.autopilot ? 'ON' : 'OFF'}; review mode ${settings.review_mode ? 'ON (Instagram waits for approval)' : 'off'}; YouTube ${settings.youtube.auto_post ? 'posts by itself unless stopped' : 'waits for approval'}`,
     `Plan: ${plan.join(' | ')}`, `Recent jobs: ${jobs.join(' | ') || 'none'}`,
     `Remembered wishes: ${wishes.join(' | ') || 'none'}`, `Topic queue: ${queue.join(' | ') || 'empty'}`,
     `Last weekly learnings: ${(learned.rules || []).join('; ') || 'none yet'}`,
     `Suggested topics: ${(learned.topics || []).join('; ') || 'none yet'}`,
+    ...(project?.notes ? [`Whole project so far (updated ${project.updated}):\n${project.notes}`] : []),
     `Timezone IST. Today ${today}.`].join('\n');
 }
 
 async function chat(env, text) {
   const history = await listOf(env, 'memory:chat');
-  const messages = [...history.slice(-10), {role: 'user', content: text.slice(0, 2000)}];
+  const messages = [...history.slice(-30), {role: 'user', content: text.slice(0, 2000)}];
   await tg(env, 'sendChatAction', {chat_id: Number(env.TELEGRAM_OWNER_ID), action: 'typing'});
   const answer = await think(env, systemPrompt(await context(env)), messages);
   const actions = cleanActions(answer.actions);
   const notes = [];
   for (const action of actions) notes.push(await act(env, action));
   const reply = [answer.reply, ...notes.filter(Boolean)].join('\n\n');
-  await env.STATE.put('memory:chat', JSON.stringify([...messages, {role: 'assistant', content: answer.reply}].slice(-12)),
-    {expirationTtl: 3 * DAY});
+  await env.STATE.put('memory:chat', JSON.stringify([...history, messages.at(-1), {role: 'assistant', content: answer.reply}].slice(-80)),
+    {expirationTtl: 60 * DAY});
   return say(env, reply.slice(0, 4000));
 }
 
