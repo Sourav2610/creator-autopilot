@@ -42,15 +42,31 @@ def packs(plan):
 def withdraw(video, token):
     """Take a scheduled video back: still in Studio, no longer going public. Returns the privacy YouTube now shows."""
     api, headers = 'https://www.googleapis.com/youtube/v3/videos?part=status', {'Authorization': f'Bearer {token}'}
-    body = {'id': video, 'status': {'privacyStatus': 'private', 'selfDeclaredMadeForKids': False, 'containsSyntheticMedia': True}}
-    with urlopen(Request(api, data=json.dumps(body).encode(), method='PUT',
-                         headers={**headers, 'Content-Type': 'application/json'}), timeout=30):
-        pass
-    with urlopen(Request(f'{api}&id={video}', headers=headers), timeout=30) as response:
-        status = json.load(response)['items'][0]['status']
-    if status['privacyStatus'] != 'private' or status.get('publishAt'):
-        raise SystemExit(f'{video} is still scheduled: {status}')
-    return status['privacyStatus']
+
+    def put(privacy):
+        body = {'id': video, 'status': {'privacyStatus': privacy, 'selfDeclaredMadeForKids': False, 'containsSyntheticMedia': True}}
+        with urlopen(Request(api, data=json.dumps(body).encode(), method='PUT',
+                             headers={**headers, 'Content-Type': 'application/json'}), timeout=30) as response:
+            return json.load(response)['status']
+
+    def held(tries):
+        for _ in range(tries):  # a change can take a few seconds to show
+            with urlopen(Request(f'{api}&id={video}', headers=headers), timeout=30) as response:
+                status = json.load(response)['items'][0]['status']
+            if status['privacyStatus'] == 'private' and not status.get('publishAt'):
+                return True
+            time.sleep(4)
+        return False
+
+    print(f'{video} after private: publishAt {put("private").get("publishAt")}')
+    if held(4):
+        return 'private'
+    # A video that is already private keeps its publish time; leaving private for a moment (link only) drops it.
+    print(f'{video} after unlisted: publishAt {put("unlisted").get("publishAt")}')
+    put('private')
+    if held(5):
+        return 'private (through unlisted)'
+    raise SystemExit(f'{video} is still scheduled')
 
 
 def main():
