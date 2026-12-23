@@ -12,7 +12,7 @@ JS = """() => { const q = s => document.querySelectorAll(s).length, h = document
  return {title: document.title.slice(0, 100), desc: !!(m && m.content.trim()), viewport: q('meta[name=viewport i]') > 0, inner: innerWidth, wide: document.documentElement.scrollWidth,
   tel: q('a[href^="tel:" i]'), h1: q('h1'), schema: h.includes('ld+json') || q('[itemtype*="schema.org"]') > 0, form: q('form'), frames: q('iframe'), imgs: q('img'),
   noalt: [...document.images].filter(i => !i.alt.trim()).length, broken: [...document.images].filter(i => i.complete && !i.naturalWidth && i.currentSrc).length,
-  ga: /googletagmanager|google-analytics/.test(h), text: t.length, years: (t.match(/(?:©|copyright)[^\\n]{0,40}?20[0-2]\\d/gi) || []).map(x => +x.slice(-4)),
+  ga: /googletagmanager|google-analytics/.test(h), text: t.length, years: (t.match(/(?:©|copyright)[^\\n]{0,60}/gi) || []).flatMap(x => (x.match(/20[0-2]\\d/g) || []).map(Number)), ranges: true,
   parked: /domain (is )?for sale|buy this domain|domain not claimed|reconnect your domain|domain registered|site unavailable|domain has expired|parked free|account suspended|this domain|coming soon|under construction/i.test(document.title + ' ' + t.slice(0, 1500)),
   blocked: /just a moment|verify you are human|checking your browser|attention required|access denied|are you a robot|captcha/i.test(document.title + ' ' + t.slice(0, 600))} }"""
 
