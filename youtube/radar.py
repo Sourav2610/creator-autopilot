@@ -140,7 +140,8 @@ def choose(story='A', fallback=(), log=print):
         f'Already covered (never repeat or near-repeat): {"; ".join(u["topic"] for u in used[-60:])}\n'
         'Rules: must be well documented by public sources; no market prices, sports scores, horoscopes, election '
         'campaigning, communal hatred, or tragedies of private people; prefer stories Indians are searching now, '
-        'with a mystery or a question that keeps people watching to the end.\n'
+        'with a mystery or a question that keeps people watching to the end; between equals prefer the famous case with '
+        'real old photographs in public archives (the film shows them on an evidence wall).\n'
         'Return JSON {"topic": short Hinglish topic as a viewer would search it, "why": one line, '
         '"search_terms": 3 terms people type on YouTube}',
         json_mode=True, check=lambda a: ['Give a topic.'] if len(str(a.get('topic', ''))) <= 5 else
