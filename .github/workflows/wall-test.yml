@@ -43,7 +43,9 @@ jobs:
           python $S/build_sfx.py --project $P
           python $S/mix_soundtrack.py --project $P --music audio/music.wav --lufs -14
           mkdir -p $P/out
-          python $S/render.py --project $P --size $SIZE --crf 20 --out out/film.mp4 --audio audio/mix.m4a || python $S/render.py --project $P --size $SIZE --crf 20 --out $P/out/film.mp4 --audio $P/audio/mix.m4a
+          python $S/render.py --project $P --size $SIZE --crf 16 --out $PWD/wall.mp4 --audio $PWD/$P/audio/mix.m4a
+          python $P/captions.py $P
+          ffmpeg -v error -y -i wall.mp4 -vf "ass=$P/captions.ass:fontsdir=$P/fonts" -c:v libx264 -crf 20 -preset medium -c:a copy -movflags +faststart $P/out/film.mp4
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: wall, path: '${{ env.P }}/out', retention-days: 1}
