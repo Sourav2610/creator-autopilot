@@ -1,0 +1,532 @@
+{
+ "topic": "Mona Lisa ki chori: 1911 mein Louvre se kaise gayab hui",
+ "story": "B",
+ "week_of": "2026-12-24",
+ "parts": [
+  {
+   "id": "yt-2026-12-24-0",
+   "date": "2026-12-24",
+   "part": 1,
+   "summary": "The 1911 theft itself: closed Monday, white smock, the plumber opens the door, the empty wall; a famous young man becomes a suspect.",
+   "beats": [
+    {
+     "narration": "21 अगस्त 1911, पेरिस... लूव्र म्यूज़ियम की दीवार से एक मुस्कान चोरी हो गई।",
+     "big_word": "मुस्कान चोरी",
+     "line": "21 अगस्त 1911, पेरिस",
+     "visual": "Wide establishing shot of a grand stone palace museum in Paris in 1911 at early morning, empty courtyard, horse carriage, warm hazy sunlight, 35mm film still",
+     "visual2": "Four empty iron hooks on a dark red museum wall between two ornate gold frames, a pale rectangle where a painting hung, soft window light",
+     "mood": "past",
+     "sfx": "impact",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "उस दिन सोमवार था... म्यूज़ियम बंद था और अंदर बस गिने-चुने कर्मचारी थे।",
+     "big_word": "म्यूज़ियम बंद",
+     "line": "सोमवार, छुट्टी का दिन",
+     "visual": "Wide shot of a long empty nineteenth century museum gallery with tall gold framed paintings and polished wooden floor, one distant cleaner, bright skylight",
+     "visual2": "Close shot of a mop and a metal bucket on a polished wooden museum floor, gold frames out of focus behind, bright daylight",
+     "mood": "past",
+     "sfx": "none",
+     "source": "S2"
+    },
+    {
+     "narration": "सफ़ेद कोट पहने एक आदमी आया, मोना लिसा को दीवार से उतारा... और चल दिया।",
+     "big_word": "सफ़ेद कोट",
+     "line": "पहनावा बिल्कुल कर्मचारियों जैसा",
+     "visual": "Wide shot of a short slim man in his late twenties with dark hair and a thick dark moustache, wearing a long white workman smock, seen from behind, walking alone through a bright museum gallery with gold framed paintings, 1911",
+     "visual2": "Close shot of two hands in white sleeves lifting a small old wooden framed portrait off iron hooks on a dark red wall, warm light",
+     "mood": "tension",
+     "sfx": "riser",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "सीढ़ियों पर उसने फ्रेम और शीशा छोड़ दिया... मगर बाहर जाने का दरवाज़ा बंद निकला।",
+     "big_word": "दरवाज़ा बंद",
+     "line": "फ्रेम और शीशा सीढ़ियों पर मिला",
+     "visual": "Wide shot of a narrow stone service stairwell in an old palace, light falling from a high window, an empty gold frame leaning on the wall",
+     "visual2": "Close shot of an old wooden door with a missing brass doorknob, a hand holding a small screwdriver, light through the keyhole",
+     "mood": "tension",
+     "sfx": "heartbeat",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "तभी एक प्लंबर आ गया! उसने चोर को अपना साथी समझा... और खुद दरवाज़ा खोल दिया।",
+     "big_word": "खुद खोला",
+     "line": "प्लंबर ने चाबी से दरवाज़ा खोला",
+     "visual": "Wide shot from behind of a plumber in blue work clothes with a tool bag opening a heavy wooden door for a short slim man in his late twenties with dark hair and a thick dark moustache, wearing a long white workman smock, seen from behind, stone stairwell, daylight pouring in",
+     "visual2": "Close shot of a hand turning an old iron key in a wooden door, warm daylight streaming through the gap",
+     "mood": "tension",
+     "sfx": "impact",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "अगली सुबह दीवार खाली थी, फिर भी लगा... तस्वीर फ़ोटो खिंचवाने गई होगी।",
+     "big_word": "खाली दीवार",
+     "line": "किसी को शक तक नहीं हुआ",
+     "visual": "Wide shot of an elderly museum guard in a dark 1911 uniform and a painter with an easel, both seen from behind, facing a museum wall with one empty space",
+     "visual2": "Close shot of a painter hand holding a brush in front of a blank canvas on an easel, blurred red museum wall behind",
+     "mood": "past",
+     "sfx": "tick",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "दोपहर तक सच सामने आ गया... मोना लिसा गायब थी, और चोर का कोई नाम-पता नहीं।",
+     "big_word": "मोना लिसा गायब",
+     "line": "फ्रांस में हड़कंप",
+     "visual": "Wide shot of many French police officers in 1911 capes and caps rushing up a grand museum staircase, seen from behind, bright skylight",
+     "visual2": "Close shot of hands holding a folded 1911 newspaper with a blurred front page on a Paris street, morning light",
+     "mood": "news",
+     "sfx": "impact",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "फिर शक की सुई एक ऐसे नौजवान पर गई, जिसका नाम आज पूरी दुनिया जानती है।",
+     "big_word": "कौन था वो",
+     "line": "वो नाम आज पूरी दुनिया जानती है",
+     "visual": "Wide shot of a young man with short dark hair and a dark coat, seen from behind, standing in a messy Paris painter studio full of canvases, window light",
+     "visual2": "Close shot of paint stained hands resting on a wooden table beside brushes, a police officer shadow falling across the table",
+     "mood": "tension",
+     "sfx": "heartbeat",
+     "source": "S1, S2"
+    }
+   ],
+   "sources": [
+    {
+     "title": "The Heist that Made the 'Mona Lisa' Famous (History.com)",
+     "url": "https://www.history.com/articles/the-heist-that-made-the-mona-lisa-famous"
+    },
+    {
+     "title": "Who Stole the Mona Lisa? (Slate / Financial Times)",
+     "url": "https://slate.com/human-interest/2011/08/who-stole-the-mona-lisa-the-world-s-most-famous-art-heist-100-years-on.html"
+    },
+    {
+     "title": "Vincenzo Peruggia (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/Vincenzo_Peruggia"
+    },
+    {
+     "title": "Mona Lisa (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/Mona_Lisa"
+    }
+   ],
+   "facts": {
+    "people": [
+     {
+      "name": "Vincenzo Peruggia",
+      "name_hi": "विन्चेंज़ो पेरुजिया",
+      "role": "thief, not named in this part",
+      "source": "S1"
+     }
+    ],
+    "facts": [
+     {
+      "fact": "The Mona Lisa was taken on Monday 21 August 1911, when the Louvre was closed",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "The thief wore the white garment of museum employees",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "Frame and glass were left in a service stairwell",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "The exit was locked; a plumber took him for a co-worker and opened it",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "On Tuesday staff assumed the painting was with the photographers",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "The alarm was raised around midday on Tuesday",
+      "source": "S1, S2"
+     }
+    ],
+    "enough": true
+   },
+   "packed": {
+    "title": "Mona Lisa की चोरी: दरवाज़ा किसने खोला? | भाग 1",
+    "description": "Mona Lisa ki chori ki sachchi kahani, bhaag 1.\n\n21 अगस्त 1911 को एक आदमी सफ़ेद कोट पहनकर लूव्र म्यूज़ियम से मोना लिसा ले गया। उसे बाहर निकालने में मदद की एक प्लंबर ने, जिसे कुछ पता ही नहीं था।",
+    "tags": [
+     "mona lisa",
+     "mona lisa ki chori",
+     "mona lisa mystery",
+     "mona lisa theft 1911",
+     "mona lisa history in hindi",
+     "louvre museum",
+     "leonardo da vinci",
+     "history in hindi",
+     "rahasya",
+     "mystery in hindi"
+    ],
+    "hashtags": [
+     "MonaLisa",
+     "History",
+     "Rahasya"
+    ],
+    "keyword": "mona lisa",
+    "thumb": "चोरी"
+   }
+  },
+  {
+   "id": "yt-2026-12-25-0",
+   "date": "2026-12-25",
+   "part": 2,
+   "summary": "Picasso and Apollinaire are suspected and cleared; the real thief keeps the painting in his room for two years, then writes a letter.",
+   "beats": [
+    {
+     "narration": "मोना लिसा की चोरी में पुलिस ने जिससे पूछताछ की... वो था पाब्लो पिकासो!",
+     "big_word": "पिकासो",
+     "line": "शक के घेरे में एक मशहूर नाम",
+     "visual": "Wide shot of a young man with short dark hair and a dark coat, seen from behind, sitting at a table before two French police detectives in a 1911 office, lamp light, tall window",
+     "visual2": "Close shot of paint stained hands clasped nervously on a wooden desk under a brass lamp",
+     "mood": "tension",
+     "sfx": "impact",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "पहले पकड़ा गया उसका दोस्त, कवि अपोलिनेयर... जिसने कभी लूव्र को जला देने की बात कही थी।",
+     "big_word": "कवि गिरफ़्तार",
+     "line": "सितंबर 1911",
+     "visual": "Wide shot of a stout man in a brown suit and bowler hat, seen from behind, walking between two French policemen in capes on a cobbled Paris street, 1911, morning light",
+     "visual2": "Close shot of a handwritten poem page, a fountain pen and round spectacles on a wooden desk, warm lamp light",
+     "mood": "past",
+     "sfx": "riser",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "पिकासो के घर में लूव्र से चोरी हुई दो प्राचीन मूर्तियाँ छिपी थीं।",
+     "big_word": "दो मूर्तियाँ",
+     "line": "अलमारी में छिपा राज़",
+     "visual": "Wide shot of a cluttered 1911 Paris artist studio with canvases and an open wooden cupboard, warm evening light",
+     "visual2": "Close shot of two small ancient carved stone heads on a cupboard shelf, half covered with cloth, warm side light",
+     "mood": "tension",
+     "sfx": "none",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "डर के मारे दोनों आधी रात को उन्हें नदी में फेंकने निकले... मगर हिम्मत नहीं हुई।",
+     "big_word": "आधी रात",
+     "line": "सूटकेस में मूर्तियाँ, सामने नदी",
+     "visual": "Wide shot of a young man with short dark hair and a dark coat and a stout man in a brown suit and bowler hat, both seen from behind, carrying a heavy suitcase along a river in Paris at night, glowing street lamps, reflections, 1911",
+     "visual2": "Close shot of an old leather suitcase on a stone river embankment at night, golden lamp reflections on the water",
+     "mood": "tension",
+     "sfx": "heartbeat",
+     "source": "S2"
+    },
+    {
+     "narration": "पर मोना लिसा उनके पास थी ही नहीं... सबूत नहीं मिला, और दोनों छूट गए।",
+     "big_word": "दोनों बेकसूर",
+     "line": "मोना लिसा केस में सबूत नहीं मिला",
+     "visual": "Wide shot of a bright 1911 French courthouse corridor with tall windows, two men in coats walking away, seen from behind",
+     "visual2": "Close shot of an open iron handcuff lying on a pile of old paper files on a desk, daylight",
+     "mood": "news",
+     "sfx": "none",
+     "source": "S1"
+    },
+    {
+     "narration": "उधर लूव्र के बाहर भीड़ लग गई... लोग सिर्फ़ वो खाली दीवार देखने आ रहे थे!",
+     "big_word": "खाली दीवार",
+     "line": "हज़ारों लोग, एक खाली जगह",
+     "visual": "Wide shot of a big crowd in 1911 hats and long dresses inside a museum gallery, seen from behind, looking at an empty space on a red wall",
+     "visual2": "Close shot of four iron hooks on a dark red wall with a pale empty rectangle, blurred hats of a crowd in front",
+     "mood": "past",
+     "sfx": "whoosh",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "और असली चोर? पुलिस उसके कमरे तक गई, सवाल पूछे... और खाली हाथ लौट आई।",
+     "big_word": "इतने करीब",
+     "line": "तस्वीर उसी कमरे में थी",
+     "visual": "Wide shot of a French detective in a long coat and bowler hat, seen from behind, inside a small poor one room Paris apartment, 1911, window light",
+     "visual2": "Close shot of a detective hand writing in a notebook on a plain wooden table, soft daylight",
+     "mood": "tension",
+     "sfx": "heartbeat",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "मोना लिसा वहीं छिपी थी, पूरे दो साल... फिर एक दिन चोर ने खुद चिट्ठी लिखी।",
+     "big_word": "चोर की चिट्ठी",
+     "line": "1913, दो साल बाद",
+     "visual": "Wide shot of a small one room Paris apartment at dusk, an old wooden trunk beside the bed, oil lamp glowing on a table",
+     "visual2": "Close shot of a man hand writing a letter with a dip pen under an oil lamp, envelope beside it",
+     "mood": "tension",
+     "sfx": "riser",
+     "source": "S1, S2"
+    }
+   ],
+   "sources": [
+    {
+     "title": "The Heist that Made the 'Mona Lisa' Famous (History.com)",
+     "url": "https://www.history.com/articles/the-heist-that-made-the-mona-lisa-famous"
+    },
+    {
+     "title": "Who Stole the Mona Lisa? (Slate / Financial Times)",
+     "url": "https://slate.com/human-interest/2011/08/who-stole-the-mona-lisa-the-world-s-most-famous-art-heist-100-years-on.html"
+    },
+    {
+     "title": "Vincenzo Peruggia (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/Vincenzo_Peruggia"
+    },
+    {
+     "title": "Mona Lisa (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/Mona_Lisa"
+    }
+   ],
+   "facts": {
+    "people": [
+     {
+      "name": "Pablo Picasso",
+      "name_hi": "पाब्लो पिकासो",
+      "role": "painter, questioned and cleared",
+      "source": "S1"
+     },
+     {
+      "name": "Guillaume Apollinaire",
+      "name_hi": "अपोलिनेयर",
+      "role": "poet, arrested and cleared",
+      "source": "S1"
+     }
+    ],
+    "facts": [
+     {
+      "fact": "Apollinaire was arrested in September 1911 and had once called for the Louvre to be burned",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "Picasso was questioned",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "Picasso had two statuettes stolen from the Louvre",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "They went out at midnight to dump them in the Seine but did not dare",
+      "source": "S2"
+     },
+     {
+      "fact": "Both were cleared for lack of evidence",
+      "source": "S1"
+     },
+     {
+      "fact": "Crowds came to see the empty wall",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "Police questioned Peruggia and a detective visited his room without finding the painting",
+      "source": "S1, S2"
+     }
+    ],
+    "enough": true
+   },
+   "packed": {
+    "title": "Mona Lisa की चोरी में Picasso पर शक क्यों? | भाग 2",
+    "description": "Mona Lisa ki chori aur Pablo Picasso, bhaag 2.\n\nमोना लिसा की चोरी में पुलिस ने कवि अपोलिनेयर को गिरफ़्तार किया और पिकासो से पूछताछ की। दोनों बाद में छूट गए, और असली चोर पुलिस के सामने से निकल गया।",
+    "tags": [
+     "mona lisa",
+     "mona lisa ki chori",
+     "mona lisa mystery",
+     "mona lisa theft 1911",
+     "mona lisa history in hindi",
+     "pablo picasso",
+     "picasso mona lisa",
+     "louvre museum",
+     "history in hindi",
+     "rahasya",
+     "mystery in hindi"
+    ],
+    "hashtags": [
+     "MonaLisa",
+     "Picasso",
+     "History"
+    ],
+    "keyword": "mona lisa",
+    "thumb": "चोरी"
+   }
+  },
+  {
+   "id": "yt-2026-12-26-0",
+   "date": "2026-12-26",
+   "part": 3,
+   "summary": "The letter, the hotel room, Peruggia is caught, light sentence, and the theft makes the painting world famous.",
+   "beats": [
+    {
+     "narration": "नवंबर 1913... इटली के एक आर्ट डीलर को चिट्ठी मिली: चोरी हुई मोना लिसा मेरे पास है।",
+     "big_word": "मेरे पास है",
+     "line": "फ़्लोरेंस, नवंबर 1913",
+     "visual": "Wide shot of an old antique shop in Florence Italy in 1913, paintings and statues, warm sunlight through the window, a gentleman in a grey suit seen from behind reading a letter",
+     "visual2": "Close shot of two hands opening an old envelope with a handwritten letter on a wooden desk, warm sunlight",
+     "mood": "past",
+     "sfx": "impact",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "नीचे नाम लिखा था, लियोनार्डो... डीलर ने चिट्ठी तुरंत एक बड़े म्यूज़ियम के डायरेक्टर को दिखाई।",
+     "big_word": "नाम लियोनार्डो",
+     "line": "असली नाम किसी को पता नहीं",
+     "visual": "Wide shot of two gentlemen in 1913 suits, seen from behind, bending over a letter in a grand Italian gallery office, tall window light",
+     "visual2": "Close shot of a magnifying glass over old cursive handwriting on yellowed paper, warm light",
+     "mood": "news",
+     "sfx": "tick",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "कुछ दिन बाद, होटल के एक कमरे में... उस आदमी ने संदूक से एक पैकेट निकाला।",
+     "big_word": "होटल का कमरा",
+     "line": "फ़्लोरेंस, दिसंबर 1913",
+     "visual": "Wide shot of a short slim man with dark hair and a waxed dark moustache, wearing a worn brown suit, seen from behind, kneeling beside an open wooden trunk in a small Italian hotel room, two gentlemen waiting, window light, 1913",
+     "visual2": "Close shot of hands lifting a flat parcel wrapped in red silk cloth out of an old wooden trunk",
+     "mood": "tension",
+     "sfx": "riser",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "लाल रेशम हटा... और सामने थी असली मोना लिसा, बिल्कुल सही सलामत!",
+     "big_word": "असली निकली",
+     "line": "दो साल बाद पहली झलक",
+     "visual": "Wide shot of two amazed gentlemen in 1913 suits, seen from behind, looking at a small old painting lying on a hotel bed, golden window light",
+     "visual2": "Close shot of red silk cloth being pulled away from the corner of an old painted wooden panel, golden light",
+     "mood": "warm",
+     "sfx": "impact",
+     "source": "S1"
+    },
+    {
+     "narration": "चोर था विन्चेंज़ो पेरुजिया... वो लूव्र में काम कर चुका था, और तस्वीर का शीशा लगाने में भी शामिल था!",
+     "big_word": "अंदर का आदमी",
+     "line": "जिसने शीशा लगाया, वही ले गया",
+     "visual": "Wide shot of a short slim man in his late twenties with dark hair and a thick dark moustache, wearing a long white workman smock, seen from behind, fitting a glass pane onto a wooden frame in a bright museum workshop, tools on the wall, 1910",
+     "visual2": "Close shot of workman hands pressing a sheet of glass into a wooden frame on a workbench, wood shavings, daylight",
+     "mood": "tension",
+     "sfx": "heartbeat",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "उसने कहा, मैं तस्वीर को इटली लौटाना चाहता था... मगर बदले में 5 लाख लीरा भी माँगे थे।",
+     "big_word": "5 लाख लीरा",
+     "line": "देशभक्ति या पैसा?",
+     "visual": "Wide shot of a short slim man with dark hair and a waxed dark moustache, wearing a worn brown suit, seen from behind, standing in the dock of an Italian courtroom in 1914, crowded benches, tall windows, warm daylight",
+     "visual2": "Close shot of a stack of old Italian banknotes and coins on a dark wooden table, warm side light",
+     "mood": "news",
+     "sfx": "none",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "सज़ा मिली एक साल पंद्रह दिन की, पर वो करीब सात महीने में ही छूट गया।",
+     "big_word": "सात महीने",
+     "line": "जेल से जल्दी रिहाई",
+     "visual": "Wide shot of a short slim man with dark hair and a waxed dark moustache, wearing a worn brown suit, seen from behind, walking out through a big open prison gate into bright morning sunlight, 1914 Italy",
+     "visual2": "Close shot of an old iron key ring hanging beside an open prison door, bright sunlight",
+     "mood": "past",
+     "sfx": "none",
+     "source": "S1, S2"
+    },
+    {
+     "narration": "और सबसे बड़ा ट्विस्ट? इसी चोरी ने मोना लिसा को पूरी दुनिया में मशहूर कर दिया।",
+     "big_word": "चोरी से मशहूर",
+     "line": "1914 में लूव्र वापसी",
+     "visual": "Wide shot of a huge happy crowd in 1914 hats and coats, seen from behind, filling a grand museum gallery around a small framed painting, bright skylight",
+     "visual2": "Close shot of a small old gold framed portrait of a woman far away behind a blurred crowd, soft warm light",
+     "mood": "warm",
+     "sfx": "impact",
+     "source": "S1"
+    }
+   ],
+   "sources": [
+    {
+     "title": "The Heist that Made the 'Mona Lisa' Famous (History.com)",
+     "url": "https://www.history.com/articles/the-heist-that-made-the-mona-lisa-famous"
+    },
+    {
+     "title": "Who Stole the Mona Lisa? (Slate / Financial Times)",
+     "url": "https://slate.com/human-interest/2011/08/who-stole-the-mona-lisa-the-world-s-most-famous-art-heist-100-years-on.html"
+    },
+    {
+     "title": "Vincenzo Peruggia (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/Vincenzo_Peruggia"
+    },
+    {
+     "title": "Mona Lisa (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/Mona_Lisa"
+    }
+   ],
+   "facts": {
+    "people": [
+     {
+      "name": "Vincenzo Peruggia",
+      "name_hi": "विन्चेंज़ो पेरुजिया",
+      "role": "the thief, former Louvre worker",
+      "source": "S1"
+     },
+     {
+      "name": "Alfredo Geri",
+      "name_hi": "अल्फ्रेदो जेरी",
+      "role": "Florence art dealer",
+      "source": "S1"
+     },
+     {
+      "name": "Giovanni Poggi",
+      "name_hi": "जोवानी पोज्जी",
+      "role": "director of the Uffizi",
+      "source": "S1"
+     }
+    ],
+    "facts": [
+     {
+      "fact": "On 29 November 1913 Alfredo Geri got a letter signed Leonardo",
+      "source": "S2"
+     },
+     {
+      "fact": "Geri showed it to Giovanni Poggi, director of the Uffizi",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "The painting was unwrapped from red silk in a Florence hotel room",
+      "source": "S1"
+     },
+     {
+      "fact": "Vincenzo Peruggia had worked at the Louvre and helped make its glass case",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "He asked for 500,000 lire and said he wanted to return it to Italy",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "He was sentenced to one year and 15 days and served about seven months",
+      "source": "S1, S2"
+     },
+     {
+      "fact": "The painting returned to the Louvre in January 1914 and the theft made it far more famous",
+      "source": "S1"
+     }
+    ],
+    "enough": true
+   },
+   "packed": {
+    "title": "Mona Lisa का चोर कौन था? चिट्ठी ने खोला राज़ | भाग 3",
+    "description": "Mona Lisa ka chor kaise pakda gaya, aakhri bhaag.\n\nदो साल बाद चोर ने खुद चिट्ठी लिखी। होटल के एक कमरे में लाल रेशम हटा और सामने थी असली मोना लिसा। चोर निकला लूव्र का ही एक पुराना कर्मचारी।",
+    "tags": [
+     "mona lisa",
+     "mona lisa ki chori",
+     "mona lisa mystery",
+     "mona lisa theft 1911",
+     "mona lisa history in hindi",
+     "louvre museum",
+     "leonardo da vinci",
+     "history in hindi",
+     "rahasya",
+     "mystery in hindi"
+    ],
+    "hashtags": [
+     "MonaLisa",
+     "History",
+     "Rahasya"
+    ],
+    "keyword": "mona lisa",
+    "thumb": "चोरी"
+   }
+  }
+ ]
+}

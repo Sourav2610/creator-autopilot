@@ -1,0 +1,22 @@
+name: Load reviewed scripts
+# Puts hand-reviewed scripts from packs/ into the content bank, replacing what was planned for those days.
+on:
+  workflow_dispatch:
+    inputs:
+      pack: {description: File name in packs/ without .json, required: true, type: string}
+permissions:
+  contents: read
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --quiet numpy pillow opencv-python-headless
+      - env:
+          PACK: ${{ inputs.pack }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+        run: python tools/load_packs.py
