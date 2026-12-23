@@ -40,6 +40,7 @@ jobs:
         run: python $S/render.py --project $P --probe "$STILLS" --size $SIZE
       - if: inputs.stills == ''
         run: |
+          python $S/render.py --project $P --size $SIZE --cues
           python $S/build_sfx.py --project $P
           python $S/mix_soundtrack.py --project $P --music audio/music.wav --lufs -14
           mkdir -p $P/out
