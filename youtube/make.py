@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 import time
 
-from core import ai, cinema, host, media, telegram, worker_api
+from core import ai, cinema, host, media, telegram, wall, worker_api
 from youtube import radar, research, script, seo
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -141,6 +141,16 @@ def add_source_cards(beats, found, facts, limit):
                     shown.add(ref)
         out.append(beat)
     return out
+
+
+def pictures_note(credits):
+    """What the viewer sees, honestly: `credits` is None for all-AI pictures, else the archive photos on the wall."""
+    if credits is None:
+        return 'Visuals AI se bane illustrations hain, asli tasveerein nahi; aawaz synthetic hai.\n'
+    note = 'Jin tasveeron par "AI चित्रण" likha hai wo AI se bani hain, asli nahi; aawaz synthetic hai.\n'
+    if credits:
+        note += '\n🖼️ Photos:\n' + '\n'.join(f'{c["title"][:70]} — {c["credit"]} ({c["licence"]}) {c["page"]}' for c in credits) + '\n'
+    return note
 
 
 def progress(job, message, **extra):
@@ -283,23 +293,29 @@ def make(job):
     style = SETTINGS['youtube'].get('style', 'cinematic')
     film = style == 'film'  # owner, 2026-12-20: calm movie-like films, as in his own Sumitra-Shiva videos
     cinematic = style in ('cinematic', 'film')
-    log('Generating pictures')
-    sources = pictures(beats, OUT / 'images', vertical and not film, both=vertical)
-    face = None
-    if cinematic and not film:
-        try:
-            face = add_host(beats, vertical)
-        except Exception as error:  # the owner's face is a bonus; never lose the video over it
-            log(f'Host shot skipped: {error!r}')
-    log('Recording voice and rendering')
     OUT.mkdir(exist_ok=True)
-    video = OUT / 'video.mp4'
-    if film:
-        seconds = cinema.assemble(OUT / 'work', beats, video, vertical=vertical, brand=SETTINGS['youtube']['channel_name'],
-                                  log=log, film=True, title=title[:100] if vertical else '')
-    else:
-        render = cinema.assemble if cinematic else media.assemble
-        seconds = render(OUT / 'work', beats, video, vertical=vertical, brand=SETTINGS['youtube']['channel_name'], log=log)
+    video, face, credits = OUT / 'video.mp4', None, None
+    if vertical and (job.get('look') or SETTINGS['youtube'].get('short_look')) == 'wall':
+        try:
+            made = wall.assemble(OUT / 'wall', beats, video, topic, facts, found['sources'], log=log)
+            seconds, sources, credits = made['seconds'], made['used'], made['credits']
+        except Exception as error:  # the older look is the backup: a Short must never be missed over its style
+            log(f'Evidence wall failed, using the film look: {error!r}')
+    if credits is None:
+        log('Generating pictures')
+        sources = pictures(beats, OUT / 'images', vertical and not film, both=vertical)
+        if cinematic and not film:
+            try:
+                face = add_host(beats, vertical)
+            except Exception as error:  # the owner's face is a bonus; never lose the video over it
+                log(f'Host shot skipped: {error!r}')
+        log('Recording voice and rendering')
+        if film:
+            seconds = cinema.assemble(OUT / 'work', beats, video, vertical=vertical, brand=SETTINGS['youtube']['channel_name'],
+                                      log=log, film=True, title=title[:100] if vertical else '')
+        else:
+            render = cinema.assemble if cinematic else media.assemble
+            seconds = render(OUT / 'work', beats, video, vertical=vertical, brand=SETTINGS['youtube']['channel_name'], log=log)
     log(f'Rendered {seconds:.1f}s, {video.stat().st_size / 1e6:.1f} MB')
     chapters = []
     if not vertical:
@@ -319,8 +335,7 @@ def make(job):
         + f'{SETTINGS["youtube"]["series_name"]} | {SETTINGS["youtube"]["channel_name"]}\n\n'
         + f'📚 Sources (is video ki har baat inhi public sources par aadharit hai):\n{source_list}\n\n'
         + 'Kahani kehne ka andaaz hamara hai; tathya upar diye sources se liye gaye hain. Jo baatein sources mein '
-          'daave ya aarop ke roop mein hain, unhe daave ki tarah hi bataya gaya hai. Visuals AI se bane '
-          'illustrations hain, asli tasveerein nahi; aawaz synthetic hai.\n'
+          'daave ya aarop ke roop mein hain, unhe daave ki tarah hi bataya gaya hai. ' + pictures_note(credits)
         + (f'\n#Shorts {hashtags}' if vertical else f'\n{hashtags}'))
     meta = {'title': title[:100], 'description': full_description[:4900], 'tags': tags[:15],
             'keyword': packed.get('keyword', ''),

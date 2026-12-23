@@ -13,7 +13,7 @@ class Wiring(unittest.TestCase):
             for node in ast.walk(tree):
                 if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
                     module = {'script': 'youtube/script.py', 'research': 'youtube/research.py',
-                              'cinema': 'core/cinema.py', 'host': 'core/host.py', 'media': 'core/media.py',
+                              'cinema': 'core/cinema.py', 'wall': 'core/wall.py', 'host': 'core/host.py', 'media': 'core/media.py',
                               'sound': 'core/sound.py', 'radar': 'youtube/radar.py', 'seo': 'youtube/seo.py', 'policy': 'audit/policy.py', 'worker_api': 'core/worker_api.py', 'telegram': 'core/telegram.py', 'ai': 'core/ai.py'}.get(node.value.id)
                     if not module or not (ROOT / module).exists():
                         continue
