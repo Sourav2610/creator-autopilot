@@ -281,7 +281,10 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                 if index > 1:
                     break  # the split call chooses its own local models
                 model = 'split'
-            for attempt in range(3 if provider == 'ollama' and local else 5 if provider == 'ollama' else 2):
+            tries = 3 if provider == 'ollama' and local else 5 if provider == 'ollama' else 4 if provider == 'groq' else 2
+            attempt, waits = -1, 0
+            while attempt + 1 < tries:
+                attempt += 1
                 text_prompt = fits[0] + (f'\n\nYour previous answer was rejected. Fix these problems:\n{feedback}'
                                         if feedback else '')
                 try:
@@ -308,7 +311,8 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                     if 'Request too large' in message:
                         break  # this prompt only: the model stays free for smaller ones
                     wait = re.search(r'HTTP 429.*try again in ([\d.]+)s', message, re.S)
-                    if wait and float(wait[1]) <= 65 and attempt == 0:  # Groq counts tokens per minute
+                    if wait and float(wait[1]) <= 65 and waits < 6:  # Groq counts tokens per minute
+                        waits, attempt = waits + 1, attempt - 1  # waiting is not a failed try
                         time.sleep(float(wait[1]) + 2)
                         continue
                     if provider == 'openrouter' and 'HTTP 429' in message and DAY_LIMIT.search(message):

@@ -76,7 +76,7 @@ class FallbackChain(unittest.TestCase):
 
         def fake(provider, model, *rest):
             calls.append(model)
-            if len(calls) == 1:
+            if len(calls) <= 5:
                 raise ai.ProviderError('HTTP 429: {"error":{"message":"Rate limit reached on tokens per minute (TPM): Limit '
                                        '8000, Used 7993. Please try again in 17.06s. Need more? Limits are met within a tier"}}')
             return 'ok'
@@ -84,7 +84,7 @@ class FallbackChain(unittest.TestCase):
                 mock.patch.dict(ai._RESTING, {}, clear=True), mock.patch.object(ai, '_call', fake), \
                 mock.patch.object(ai.time, 'sleep', slept.append):
             self.assertEqual(ai.ask('t', log=lambda _: None), 'ok')
-        self.assertEqual(calls[0], calls[1])
+        self.assertEqual((len(calls), len(set(calls))), (6, 1))
         self.assertGreater(slept[0], 17)
 
     def test_no_keys(self):
