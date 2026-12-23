@@ -100,6 +100,16 @@ def search_plan(topic):
         check=lambda a: [] if a.get('en') and a.get('keys') else ['Give en queries and keys.'])
 
 
+def shorter(material, size):
+    """The start of every source instead of the whole of the first one."""
+    blocks = [b for b in re.split(r'\n\n(?=\[?S\d+)', material) if b.strip()]
+    kept, left = [], size
+    for n, block in sorted(enumerate(blocks), key=lambda item: len(item[1])):  # short ones leave room for long ones
+        kept.append((n, block[:max(0, left // (len(blocks) - len(kept)) - 2)]))
+        left -= len(kept[-1][1]) + 2
+    return '\n\n'.join(block for _, block in sorted(kept))
+
+
 def fact_sheet(topic, material):
     """Everything the script may say, each item tied to a numbered source. Nothing from memory."""
     def check(answer):
@@ -110,15 +120,18 @@ def fact_sheet(topic, material):
         if any(not re.fullmatch(r'S\d+(,\s*S\d+)*', str(f.get('source', ''))) for f in facts):
             problems.append('Every fact needs "source" like "S2" or "S1, S3".')
         return problems
-    return ai.ask(
-        f'Topic: {topic}\nFrom the numbered sources below ONLY (never from your own memory), build a fact sheet. '
-        'Return JSON {"people": [{"name": exact name as written in the source, "name_hi": same name in Devanagari, '
-        '"role": who they are, "source": "S1"}], "places": [{"name", "name_hi", "source"}], '
-        '"dates": [{"when", "what", "source"}], "facts": [{"fact": one English sentence, "source": "S1, S2"}], '
-        '"disputed": [claims the sources call alleged, claimed or unproven], '
-        '"enough": true if the sources really describe this topic, else false}. '
-        'If sources disagree on a name or date, list both in disputed and use the one most sources give.\n\n'
-        f'<sources>\n{material[:28000]}\n</sources>', json_mode=True, check=check)
+
+    def prompt(material):
+        return (
+            f'Topic: {topic}\nFrom the numbered sources below ONLY (never from your own memory), build a fact sheet. '
+            'Return JSON {"people": [{"name": exact name as written in the source, "name_hi": same name in Devanagari, '
+            '"role": who they are, "source": "S1"}], "places": [{"name", "name_hi", "source"}], '
+            '"dates": [{"when", "what", "source"}], "facts": [{"fact": one English sentence, "source": "S1, S2"}], '
+            '"disputed": [claims the sources call alleged, claimed or unproven], '
+            '"enough": true if the sources really describe this topic, else false}. '
+            'If sources disagree on a name or date, list both in disputed and use the one most sources give.\n\n'
+            f'<sources>\n{material}\n</sources>')
+    return ai.ask(prompt(material[:28000]), json_mode=True, check=check, compact=prompt(shorter(material, 11000)))
 
 
 def verify(text, facts):
@@ -190,13 +203,13 @@ def short(topic, material, part=1, parts=3, previous='', facts=None, full_film='
         series = f'This is part {part} of {parts} of a suspense series. {role} Story so far: {previous or "none"}.'
     else:
         series = 'This is a single Short that ends with a strong final line.'
-    prompt = (
+    prompt = lambda size: (
         f'Write a YouTube Short (45 to 55 seconds) in Hindi about: {topic}\n{series}\n{STYLE}\n'
         f'Return JSON: {{"title": Hindi or Hinglish title under 90 characters with a hook, '
         f'"description": two or three Hindi lines, "tags": up to 12 short tags, '
         f'"summary": one English sentence on what this part covered, "beats": 7 or 8 beats}}.\n{BEAT_FORMAT}\n'
         f'Each narration is ONE punchy spoken sentence of 10 to 18 words; the whole Short is 85 to 125 words.\n\n'
-        f'{fact_block(facts) if facts else ""}\n\n<material>\n{material[:12000]}\n</material>'
+        f'{fact_block(facts) if facts else ""}\n\n<material>\n{material[:size]}\n</material>'
     )
 
     def shape(answer):
@@ -204,7 +217,9 @@ def short(topic, material, part=1, parts=3, previous='', facts=None, full_film='
         if not answer.get('title') or len(answer['title']) > 95:
             problems.append('Give a title under 90 characters.')
         return problems
-    return ai.ask(prompt, SYSTEM, json_mode=True, check=checked(shape, facts), repair=repair)
+    # The fact sheet already holds every usable fact, so a small provider can do with little raw material.
+    return ai.ask(prompt(12000), SYSTEM, json_mode=True, check=checked(shape, facts), repair=repair,
+                  compact=prompt(1500) if facts else None)
 
 
 def local_chapter(header, facts, log=print):

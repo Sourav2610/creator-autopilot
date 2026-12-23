@@ -89,9 +89,9 @@ async function workersAi(env, system, messages) {
 export const PROVIDERS = [
   ['gemini', gemini],
   ['groq', (env, s, m) => openaiStyle('https://api.groq.com/openai/v1/chat/completions', env.GROQ_API_KEY,
-    ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant'], s, m)],
+    ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'], s, m)],
   ['openrouter', (env, s, m) => openaiStyle('https://openrouter.ai/api/v1/chat/completions', env.OPENROUTER_API_KEY,
-    ['deepseek/deepseek-chat-v3-0324:free', 'meta-llama/llama-3.3-70b-instruct:free'], s, m)],
+    ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'], s, m)],
   ['workers-ai', workersAi],
 ];
 

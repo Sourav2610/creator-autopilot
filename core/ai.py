@@ -5,11 +5,11 @@ config/settings.json -> ai.text_chain. A provider that fails, hits its limit or 
 an answer that does not pass `check` is skipped and the next one is used, so one
 provider's quota or outage never stops a job. Standard library only.
 """
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as Deadline
 import json
 import os
 from pathlib import Path
 import re
+import threading
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -39,8 +39,30 @@ class ProviderError(Exception):
     pass
 
 
-_POOL = ThreadPoolExecutor(max_workers=4)
 CALL_DEADLINE = 120  # seconds for a whole answer; a slow trickling reply is abandoned
+
+
+class Deadline(Exception):
+    pass
+
+
+def _within(seconds, call, *args):
+    """Run call(*args) for at most `seconds`. An abandoned call sits in a daemon thread, so it never keeps the job alive."""
+    box = {}
+
+    def run():
+        try:
+            box['value'] = call(*args)
+        except BaseException as error:
+            box['error'] = error
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    thread.join(seconds)
+    if thread.is_alive():
+        raise Deadline()
+    if 'error' in box:
+        raise box['error']
+    return box['value']
 
 
 def _fetch(request, timeout):
@@ -56,7 +78,7 @@ def _post(url, body, headers, timeout=60):
     request = Request(url, data=json.dumps(body).encode(), method='POST',
                       headers={'Content-Type': 'application/json', 'User-Agent': 'creator-autopilot/1.0', **headers})
     try:
-        return _POOL.submit(_fetch, request, timeout).result(timeout=CALL_DEADLINE)
+        return _within(CALL_DEADLINE, _fetch, request, timeout)
     except Deadline:
         raise ProviderError(f'no complete answer within {CALL_DEADLINE}s') from None
     except HTTPError as error:
@@ -197,7 +219,7 @@ def discover(provider, key):
     headers = {'x-goog-api-key': key} if provider == 'gemini' else {'Authorization': f'Bearer {key}'}
     try:
         request = Request(MODEL_LISTS[provider], headers={'User-Agent': 'creator-autopilot/1.0', **headers})
-        listing = _POOL.submit(_fetch, request, 30).result(timeout=40)
+        listing = _within(40, _fetch, request, 30)
     except Exception:
         _DISCOVERED[provider] = []
         return []
@@ -225,11 +247,14 @@ def available():
 
 
 def ask(prompt, system='You are a careful assistant.', json_mode=False, check=None, log=print, only=None, repair=None,
-        local=None):
+        local=None, compact=None):
     """Return the first answer that a provider gives and `check` accepts.
 
     `local(feedback)` optionally replaces the Ollama call: small CPU models do better when a big
     task is split into smaller calls, so the caller can supply that split.
+
+    `compact` is a shorter version of the prompt for providers whose free limit is too small for the full one
+    (settings: ai.max_prompt_chars).
 
     `check(answer)` returns a list of problems; they are sent back to the next attempt.
     With json_mode the answer is a parsed dict. Raises RuntimeError when every provider failed.
@@ -241,7 +266,8 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
     for provider in providers:
         key = os.environ[KEYS[provider]].strip()
         room = SETTINGS['ai'].get('max_prompt_chars', {}).get(provider)
-        if room and len(system) + len(prompt) > room:
+        fits = [p for p in (prompt, compact) if p and (not room or len(system) + len(p) <= room)]
+        if not fits:
             failures.append(f'{provider}: prompt too long for its free limit')
             continue  # it would only answer HTTP 413
         models = list(SETTINGS['ai']['models'][provider])
@@ -256,7 +282,7 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                     break  # the split call chooses its own local models
                 model = 'split'
             for attempt in range(3 if provider == 'ollama' and local else 5 if provider == 'ollama' else 2):
-                text_prompt = prompt + (f'\n\nYour previous answer was rejected. Fix these problems:\n{feedback}'
+                text_prompt = fits[0] + (f'\n\nYour previous answer was rejected. Fix these problems:\n{feedback}'
                                         if feedback else '')
                 try:
                     if provider == 'ollama' and local:
@@ -286,7 +312,8 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                         _RESTING[(provider, model)] = time.time() + REST_SECONDS  # spare the next calls the wait
                         break  # daily quota gone or too slow: retrying this model is pointless
                     if re.search(r'HTTP (429|5\d\d)', message) and attempt == 0:
-                        time.sleep(8)
+                        wait = re.search(r'try again in ([\d.]+)s', message)  # Groq counts tokens per minute
+                        time.sleep(min(65, float(wait[1]) + 2) if wait else 8)
                         continue
                     if re.search(r'HTTP 429', message):
                         _RESTING[(provider, model)] = time.time() + REST_SECONDS

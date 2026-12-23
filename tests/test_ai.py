@@ -57,6 +57,7 @@ class FallbackChain(unittest.TestCase):
                 mock.patch.object(ai, '_call', lambda provider, *rest: provider):
             self.assertEqual(ai.ask('x' * room, log=lambda _: None), 'openrouter')
             self.assertEqual(ai.ask('x', log=lambda _: None), 'groq')
+            self.assertEqual(ai.ask('x' * room, compact='x', log=lambda _: None), 'groq')
 
     def test_openrouter_daily_limit_rests_all_its_models(self):
         calls = []
