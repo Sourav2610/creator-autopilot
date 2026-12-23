@@ -46,7 +46,8 @@ jobs:
           mkdir -p $P/out
           python $S/render.py --project $P --size $SIZE --crf 16 --out $PWD/wall.mp4 --audio $PWD/$P/audio/mix.m4a
           python $P/captions.py $P
-          ffmpeg -v error -y -i wall.mp4 -vf "ass=$P/captions.ass:fontsdir=$P/fonts" -c:v libx264 -crf 20 -preset medium -c:a copy -movflags +faststart $P/out/film.mp4
+          ffmpeg -v error -y -i wall.mp4 -vf "ass=$P/captions.ass:fontsdir=$P/fonts" -c:v libx264 -crf 21 -maxrate 9M -bufsize 16M -preset medium -c:a copy -movflags +faststart $P/out/film.mp4
+          rm -rf $P/out/chunks chunks
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: wall, path: '${{ env.P }}/out', retention-days: 1}

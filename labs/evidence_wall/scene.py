@@ -11,7 +11,7 @@ from engine import (HILITE, LOOKS, MUSTARD, RUST, BigText, Counter, Film, GeoMap
 
 INK, RED = (30, 26, 22), (186, 24, 20)
 # brighter cork and a softer edge than the engine's default: phones are watched in daylight
-LOOK = dict(LOOKS['wall'], board='cork.png', vignette=0.4, grade=(1.12, 1.09, 1.05))
+LOOK = dict(LOOKS['wall'], board='cork.png', vignette=0.4, grain=0.01, grade=(1.12, 1.09, 1.05))
 
 
 def ring(x, y, w, h, t):
@@ -31,7 +31,8 @@ def build_film(doc):
     add = film.add
 
     def shot(t, x, y, zoom, rot=0.0, radius=None, strength=0.22):
-        film.shot(t, x, y, zoom, rot, radius, strength)
+        # everything sits 160 px higher than centre: the captions need the space below
+        film.shot(t, x, y + 570 / zoom, zoom, rot, radius, strength)
 
     def card(text, x, y, size, t, **kw):
         add(BigText(text, x, y, size, t, bar=HILITE, bar_h=0.98, rgb=INK, shadow=False, **kw))
@@ -54,7 +55,7 @@ def build_film(doc):
     # 2 the painting, on a closed day
     add(Print('P01', 0, -9400, 2500, rot=-1.4, t_in=L(2) + 0.1, label='मोना लिसा', label_t=W(3, 'मोना')))
     add(StringLine(paris, (0, -7600), t_in=L(2), dur=0.7, sag=0.03, width=18, persist=True))
-    tag('म्यूज़ियम बंद', 0, -7000, 560, W(2, 'बंद') - 0.1)
+    tag('म्यूज़ियम बंद', 0, -7900, 560, W(2, 'बंद') - 0.1)
     shot(L(2) + 0.9, 0, -9000, 0.98, 0.4)
     shot(E(2), 60, -9500, 1.12, 0.8)
 
@@ -72,7 +73,7 @@ def build_film(doc):
     add(Counter(8500, -10700, 1500, 60, W(5, 'साठ') - 0.2, dur=0.8, suffix='+', caption='पुलिसवाले'))
     add(PaperDoc(8500, -7900, 2500, 2900, rot=-1.6, t_in=L(6) + 0.05, rows=11, row_start=0.42,
                  header=(('पूछताछ', 420, 'cond'), ('पाब्लो पिकासो', 300, 'cond'))))
-    add(ring(8500, -8480, 2200, 620, W(6, 'पिकासो')))
+    add(ring(8500, -8260, 2200, 540, W(6, 'पिकासो')))
     shot(L(5) + 0.7, 8500, -10500, 0.95, 0.4)
     shot(E(5), 8500, -10350, 1.02, 0.6)
     shot(L(6) + 0.7, 8500, -8200, 1.05, -0.4)

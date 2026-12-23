@@ -11,7 +11,7 @@ def stamp(t):
     return f'{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}'
 
 
-def phrases(text, most=5):
+def phrases(text, most=4):
     """Break at punctuation first, then into even groups of at most `most` words."""
     for part in re.split(r'(?<=[,।])\s*', text):
         words = part.split()
@@ -22,7 +22,7 @@ def phrases(text, most=5):
 
 out = ['[Script Info]', 'ScriptType: v4.00+', 'PlayResX: 1080', 'PlayResY: 1920', '', '[V4+ Styles]',
        'Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV',
-       'Style: C,Mukta,66,&H00FFFFFF,&H00101010,&H80000000,-1,1,5,2,2,70,70,360', '', '[Events]',
+       'Style: C,Mukta,92,&H00FFFFFF,&H00101010,&H80000000,-1,1,7,2,2,60,60,320', '', '[Events]',
        'Format: Layer, Start, End, Style, Text']
 for seg in json.loads((project / 'audio' / 'timing.json').read_text())['segments']:
     parts = list(phrases(seg['vo']))
