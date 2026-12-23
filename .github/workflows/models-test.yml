@@ -1,0 +1,30 @@
+name: AI models test
+# Test only, run by hand: one small script per named model, or one whole Short script. Publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      models: {description: 'provider/model names, comma separated', required: false, type: string, default: ''}
+      topic: {description: Write a whole Short script on this topic instead, required: false, type: string, default: ''}
+      only: {description: Providers for the topic test, required: false, type: string, default: ''}
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Test the models
+        env:
+          PYTHONUNBUFFERED: '1'
+          MODELS: ${{ inputs.models }}
+          TOPIC: ${{ inputs.topic }}
+          AI_ONLY: ${{ inputs.only }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+        run: python tools/models_test.py

@@ -51,6 +51,25 @@ class FallbackChain(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 ai.ask('t', log=lambda _: None)
 
+    def test_prompt_too_long_for_a_provider_skips_it(self):
+        room = ai.SETTINGS['ai']['max_prompt_chars']['groq']
+        with mock.patch.dict(os.environ, {'GROQ_API_KEY': 'q', 'OPENROUTER_API_KEY': 'o'}, clear=True), \
+                mock.patch.object(ai, '_call', lambda provider, *rest: provider):
+            self.assertEqual(ai.ask('x' * room, log=lambda _: None), 'openrouter')
+            self.assertEqual(ai.ask('x', log=lambda _: None), 'groq')
+
+    def test_openrouter_daily_limit_rests_all_its_models(self):
+        calls = []
+
+        def fake(provider, model, *rest):
+            calls.append(model)
+            raise ai.ProviderError('HTTP 429: Rate limit exceeded: free-models-per-day')
+        with mock.patch.dict(os.environ, {'OPENROUTER_API_KEY': 'o'}, clear=True), \
+                mock.patch.dict(ai._RESTING, {}, clear=True), mock.patch.object(ai, '_call', fake):
+            with self.assertRaises(RuntimeError):
+                ai.ask('t', log=lambda _: None)
+        self.assertEqual(len(calls), 1)
+
     def test_no_keys(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(RuntimeError):

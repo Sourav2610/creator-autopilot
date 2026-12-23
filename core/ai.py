@@ -22,7 +22,6 @@ KEYS = {
     'cloudflare': 'CLOUDFLARE_AI_TOKEN',
     'anthropic': 'ANTHROPIC_API_KEY',
     'openai': 'OPENAI_API_KEY',
-    'github': 'GITHUB_MODELS_TOKEN',  # free GitHub Models, the Actions token is enough
     'cerebras': 'CEREBRAS_API_KEY',
     'mistral': 'MISTRAL_API_KEY',
     'ollama': 'OLLAMA_LOCAL',  # an open model run on the runner itself: no key, no quota, the last resort
@@ -31,7 +30,6 @@ OPENAI_STYLE = {
     'groq': 'https://api.groq.com/openai/v1/chat/completions',
     'openrouter': 'https://openrouter.ai/api/v1/chat/completions',
     'openai': 'https://api.openai.com/v1/chat/completions',
-    'github': 'https://models.github.ai/inference/chat/completions',
     'cerebras': 'https://api.cerebras.ai/v1/chat/completions',
     'mistral': 'https://api.mistral.ai/v1/chat/completions',
 }
@@ -62,7 +60,8 @@ def _post(url, body, headers, timeout=60):
     except Deadline:
         raise ProviderError(f'no complete answer within {CALL_DEADLINE}s') from None
     except HTTPError as error:
-        detail = error.read(300).decode('utf-8', 'replace')
+        detail = error.read(600).decode('utf-8', 'replace')
+        detail = re.sub(r' in organization `[^`]*`| service tier `[^`]*`', '', detail)  # run logs are public
         raise ProviderError(f'HTTP {error.code}: {detail}') from None
     except (URLError, TimeoutError, json.JSONDecodeError) as error:
         raise ProviderError(str(error)) from None
@@ -158,7 +157,7 @@ def _call(provider, model, system, prompt, json_mode, key):
         url = OPENAI_STYLE[provider]
     body = {'model': model, 'temperature': 0.7,
             'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}]}
-    if json_mode and provider in ('groq', 'openai', 'github', 'cerebras', 'mistral'):
+    if json_mode and provider in ('groq', 'openai', 'cerebras', 'mistral'):
         body['response_format'] = {'type': 'json_object'}
     reply = _post(url, body, {'Authorization': f'Bearer {key}'})
     choices = reply.get('choices') or []
@@ -188,6 +187,7 @@ MODEL_LISTS = {
 _DEAD, _DISCOVERED = set(), {}
 _RESTING = {}  # (provider, model) -> time it may be tried again after a quota, rate limit or timeout
 REST_SECONDS = 900
+DAY_LIMIT = re.compile(r'per-day|per day|daily', re.I)  # OpenRouter counts all its free models together
 
 
 def discover(provider, key):
@@ -240,6 +240,10 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
     failures, feedback = [], ''
     for provider in providers:
         key = os.environ[KEYS[provider]].strip()
+        room = SETTINGS['ai'].get('max_prompt_chars', {}).get(provider)
+        if room and len(system) + len(prompt) > room:
+            failures.append(f'{provider}: prompt too long for its free limit')
+            continue  # it would only answer HTTP 413
         models = list(SETTINGS['ai']['models'][provider])
         index = 0
         while index < len(models):
@@ -275,6 +279,9 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                             log(f'AI {provider}: using current models {extra}')
                             models += extra
                         break
+                    if provider == 'openrouter' and 'HTTP 429' in message and DAY_LIMIT.search(message):
+                        _RESTING.update({(provider, m): time.time() + REST_SECONDS for m in models})
+                        break  # one daily allowance for every free model there
                     if 'quota' in message.lower() or message.startswith('not JSON') or 'exceeded' in message.lower() or 'within' in message:
                         _RESTING[(provider, model)] = time.time() + REST_SECONDS  # spare the next calls the wait
                         break  # daily quota gone or too slow: retrying this model is pointless

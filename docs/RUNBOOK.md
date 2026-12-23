@@ -31,7 +31,7 @@ yaad rakhi baatein, autopilot aur post time.
 
 | Problem | Apne aap kya hota hai |
 |---|---|
-| Ek AI band / kota khatam | Agla AI: Gemini → GitHub Models → Groq → Cerebras → Mistral → OpenRouter → Cloudflare |
+| Ek AI band / kota khatam | Agla AI: Gemini → Groq → Cerebras → Mistral → OpenRouter → Cloudflare |
 | Saare AI ka kota khatam | Job 2 ghante baad khud dobara (6 baar tak) |
 | Chhoti galti (ank, shabd ginti) | Code khud theek karta hai, AI ko dobara nahi poochta |
 | Job do baar fail | 🩺 Bug doctor log padhta hai → fix → saare tests → aapko ek tap |
@@ -60,7 +60,6 @@ Gemini/Claude kota, ElevenLabs voice clone, Cloudflare Workers Paid ($5/mahina, 
 |---|---|
 | Cloudflare Workers AI (images + backup AI) | 10,000 neurons, ~150 images |
 | Gemini free | model ke hisaab se, raat ~1:30 baje IST reset |
-| GitHub Models | 50-150 requests/model |
 | GitHub Actions (public repo) | unlimited minutes |
 | Tavily search | 1,000/mahina |
 

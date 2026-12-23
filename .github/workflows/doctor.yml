@@ -6,7 +6,6 @@ on:
       job: {description: Job id from the Worker, required: true, type: string}
       payload: {description: Job JSON, required: false, type: string, default: '{}'}
 permissions:
-  models: read
   contents: write
   pull-requests: write
   actions: read
@@ -33,7 +32,6 @@ jobs:
           TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
-          GITHUB_MODELS_TOKEN: ${{ github.token }}
           OLLAMA_LOCAL: '1'
           AI_ONLY: ${{ fromJSON(inputs.payload || '{}').ai_only || '' }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}

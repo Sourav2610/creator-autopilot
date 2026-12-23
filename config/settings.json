@@ -246,7 +246,6 @@
   "ai": {
     "text_chain": [
       "gemini",
-      "github",
       "groq",
       "cerebras",
       "mistral",
@@ -263,8 +262,7 @@
       ],
       "groq": [
         "openai/gpt-oss-120b",
-        "qwen/qwen3.8-27b",
-        "llama-3.1-8b-instant"
+        "qwen/qwen3.8-27b"
       ],
       "openrouter": [
         "nvidia/nemotron-3-ultra-550b-a55b:free",
@@ -279,12 +277,6 @@
       "openai": [
         "gpt-5-mini"
       ],
-      "github": [
-        "openai/gpt-4.1-mini",
-        "deepseek/DeepSeek-V3-0324",
-        "meta/Llama-3.3-70B-Instruct",
-        "openai/gpt-4.1"
-      ],
       "cerebras": [
         "gpt-oss-120b",
         "llama-3.3-70b",
@@ -298,6 +290,9 @@
         "gemma3:12b",
         "qwen2.5:7b"
       ]
+    },
+    "max_prompt_chars": {
+      "groq": 14000
     },
     "ollama_split": {
       "writer": "gemma3:12b",
