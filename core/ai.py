@@ -305,6 +305,12 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                             log(f'AI {provider}: using current models {extra}')
                             models += extra
                         break
+                    if 'Request too large' in message:
+                        break  # this prompt only: the model stays free for smaller ones
+                    wait = re.search(r'HTTP 429.*try again in ([\d.]+)s', message, re.S)
+                    if wait and float(wait[1]) <= 65 and attempt == 0:  # Groq counts tokens per minute
+                        time.sleep(float(wait[1]) + 2)
+                        continue
                     if provider == 'openrouter' and 'HTTP 429' in message and DAY_LIMIT.search(message):
                         _RESTING.update({(provider, m): time.time() + REST_SECONDS for m in models})
                         break  # one daily allowance for every free model there
@@ -312,8 +318,7 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                         _RESTING[(provider, model)] = time.time() + REST_SECONDS  # spare the next calls the wait
                         break  # daily quota gone or too slow: retrying this model is pointless
                     if re.search(r'HTTP (429|5\d\d)', message) and attempt == 0:
-                        wait = re.search(r'try again in ([\d.]+)s', message)  # Groq counts tokens per minute
-                        time.sleep(min(65, float(wait[1]) + 2) if wait else 8)
+                        time.sleep(8)
                         continue
                     if re.search(r'HTTP 429', message):
                         _RESTING[(provider, model)] = time.time() + REST_SECONDS
