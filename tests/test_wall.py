@@ -36,6 +36,28 @@ class Wall(unittest.TestCase):
         self.assertIsNone(wall.map_spec(spot(48.8, 2.3), world, lambda _: (33.6, -95.5), quiet))
         self.assertTrue(wall.map_spec(spot(48.8, 2.3), world, lambda _: (48.8, 2.3), quiet))
 
+    def test_close_places_share_one_marker(self):
+        world = [('Home', [[(-170, -80), (170, -80), (170, 80), (-170, 80)]])]
+        real = {'a': (51.24, -0.17), 'b': (51.37, -0.10), 'c': (55.95, -3.19)}
+        two = lambda *names: [{'name': n, 'label': n, 'lat': real[n][0], 'lon': real[n][1]} for n in names]
+        near, far = two('a', 'b'), two('a', 'c')
+        wall.map_spec(near, world, real.get, lambda *_: None)
+        wall.map_spec(far, world, real.get, lambda *_: None)
+        self.assertEqual((len(near), len(far)), (1, 2))
+
+    def test_dark_pictures_are_lifted(self):
+        import tempfile
+        from pathlib import Path
+        import numpy as np
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'a.jpg'
+            noise = np.random.default_rng(1).integers(0, 60, (80, 60, 3), np.uint8)
+            noise[:4] = 230
+            Image.fromarray(noise).save(path)
+            wall.brighten(path)
+            self.assertGreater(np.asarray(Image.open(path).convert('L')).mean(), 85)
+
     def test_captions_follow_the_speech(self):
         text = wall.captions([{'start': 1.0, 'end': 3.0, 'vo': 'उस दिन सोमवार था... म्यूज़ियम बंद था।'}])
         self.assertIn('0:00:01.00', text)

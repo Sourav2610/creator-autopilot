@@ -16,14 +16,16 @@ def _shape(res, text, size, role):
         face = hb.Face(hb.Blob.from_file_path(str(path)))
         _FONTS[path] = hb.Font(face), face.upem
     font, upem = _FONTS[path]
-    buffer = hb.Buffer()
-    buffer.add_str(text)
-    buffer.guess_segment_properties()
-    hb.shape(font, buffer)
     k, x, out = size / upem, 0.0, []
-    for info, pos in zip(buffer.glyph_infos, buffer.glyph_positions):
-        out.append((info.codepoint, info.cluster, x + pos.x_offset * k, -pos.y_offset * k))
-        x += pos.x_advance * k
+    # One script at a time: in "AI चित्रण" shaped as a single run the Hindi would follow Latin rules and break.
+    for part in re.finditer(r'[\u0900-\u097f\u200c\u200d]+|[^\u0900-\u097f\u200c\u200d]+', text):
+        buffer = hb.Buffer()
+        buffer.add_str(part[0])
+        buffer.guess_segment_properties()
+        hb.shape(font, buffer)
+        for info, pos in zip(buffer.glyph_infos, buffer.glyph_positions):
+            out.append((info.codepoint, part.start() + info.cluster, x + pos.x_offset * k, -pos.y_offset * k))
+            x += pos.x_advance * k
     return out, x
 
 

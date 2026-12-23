@@ -26,6 +26,8 @@ ENGINE, KIT = ROOT / 'vendor' / 'cinematic', ROOT / 'core' / 'wall_kit'
 COMMONS = 'https://commons.wikimedia.org/w/api.php'
 WORLD = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json'
 AI_LABEL = 'AI चित्रण'
+PRINT_STYLE = ('vintage archive photograph, one obvious subject filling the frame, bright even daylight, sharp and clear, '
+               'soft natural colours, plain background')
 # No share-alike: it could be read as putting the whole video under the same licence.
 FREE = re.compile(r'^(public domain|pd\b.*|cc0.*|cc[- ]by[- ]\d.*|no restrictions)$', re.I)
 # Free map data draws India's northern border as others claim it; a map of that area is never shown.
@@ -102,10 +104,19 @@ def choose(topic, beats, facts, photos, log=print):
     """What hangs on the wall besides the AI pictures. Without an answer the wall simply has fewer real things on it."""
     from core import ai
     spoken = [(n, b) for n, b in enumerate(beats, 1) if b.get('narration')]
-    people = {p.get('name_hi', '').strip() for p in facts.get('people', [])} - {''}
+    # Only real names: a fact sheet also lists "Guard on the train".
+    people = {p.get('name_hi', '').strip() for p in facts.get('people', [])
+              if re.fullmatch(r'([A-Z][\w.\'’-]*|de|da|di|von|van|bin|al|el|la)( ([A-Z][\w.\'’-]*|de|da|di|von|van|bin|al|el|la))+',
+                              p.get('name', '').strip())} - {''}
 
     def check(answer):
         problems, used = [], set()
+        scenes = answer.get('scenes')
+        if not isinstance(scenes, list) or any(
+                not any(isinstance(s, dict) and s.get('beat') == n and all(
+                    isinstance(s.get(k), str) and len(s[k]) >= 15 and not re.search('[\u0900-\u097f]', s[k])
+                    for k in ('first', 'second')) for s in scenes) for n, _ in spoken):
+            problems.append('"scenes" needs "beat", "first" and "second" (English descriptions) for every beat.')
         for pick in answer.get('photos') or []:
             if not isinstance(pick, dict) or pick.get('beat') not in range(1, len(beats) + 1) \
                     or pick.get('photo') not in range(1, len(photos) + 1):
@@ -143,6 +154,11 @@ def choose(topic, beats, facts, photos, log=print):
             '"count": {"beat", "value", "label"} for the one most striking number spoken in digits in a beat (never a year), '
             'or null, "paper": {"beat", "heading", "name"} for one beat where a person of the story is questioned, accused, '
             'charged or named in a document (heading like "पूछताछ"; name from the people list), or null, '
+            '"scenes": for EVERY beat {"beat", "first", "second"}: two different pictures in English, at most 30 words each, for '
+            'an AI image generator. Each shows ONE concrete thing a viewer recognises in half a second on a phone and that '
+            'belongs to exactly that beat (a steam train at a platform, a signal lamp, a torn ticket), large in the frame, in '
+            'bright daylight, right for the year and country; never fog, darkness, silhouettes, empty rooms, blood, bodies or '
+            'readable text; no recognisable face of a real person, '
             '"map": {"beat", "places": [{"name": English name for Wikipedia, "label": Hindi, "lat", "lon"}]} for the beat '
             'that says where it happens, or a journey between two places, or null}.\n'
             'Rules for photos: use a photo only when its title or description clearly says that it shows this very person, '
@@ -185,12 +201,18 @@ def map_spec(places, world, coordinates, log=print):
     if frame[0] < INDIA[2] and frame[2] > INDIA[0] and frame[1] < INDIA[3] and frame[3] > INDIA[1]:
         log('No map: India would be on it')
         return None
+    if len(places) == 2:  # neighbours would print their names over each other
+        apart = max(abs(lats[0] - lats[1]) / (0.9 * half), abs(lons[0] - lons[1]) * squeeze / half)
+        if apart < 0.35:
+            places.pop()
     home = [name for name, rings in world if any(_inside((p['lon'], p['lat']), rings) for p in places)]
     if not home:
         log('No map: the place is not on land')
         return None
     clip = [max(-179, frame[0] - 3), frame[1] - 3, min(179, frame[2] + 3), frame[3] + 3]
-    return {'maps': [{'name': 'story', 'source': WORLD, 'object': 'countries', 'keep': home, 'clip': clip, 'frame': frame,
+    edge = 0.02 * (frame[3] - frame[1])
+    inner = [frame[0] + edge, frame[1] + edge, frame[2] - edge, frame[3] - edge]  # the coloured country stays on its sheet
+    return {'maps': [{'name': 'story', 'source': WORLD, 'object': 'countries', 'keep': home, 'clip': inner, 'frame': frame,
                       'projection': {'type': 'equirect', 'lon0': lon0, 'lat0': lat0},
                       'neighbors': {'source': WORLD, 'object': 'countries', 'clip': clip,
                                     'keep': [name for name, _ in world if name not in home]},
@@ -207,6 +229,7 @@ def coordinates(name):
 def cells_for(beats, picks):
     """The order of things on the wall: one or two per spoken beat, never two maps, counts or papers."""
     photos = {p['beat']: p for p in picks.get('photos') or []}
+    scenes = {s['beat']: s for s in picks.get('scenes') or []}
     cells = []
     for n, beat in enumerate(beats, 1):
         if not beat.get('narration'):
@@ -214,22 +237,34 @@ def cells_for(beats, picks):
         extra = next(({'kind': kind, **{k: v for k, v in picks[kind].items() if k != 'beat'}}
                       for kind in ('map', 'paper', 'count') if (picks.get(kind) or {}).get('beat') == n), None)
         real = photos.get(n)
+        wide, close = (scenes[n]['first'], scenes[n]['second']) if n in scenes else (beat['visual'], beat.get('visual2'))
         first = ({'kind': 'photo', 'photo': real['photo'], 'label': real['label'].strip(), 'ring': bool(real.get('portrait'))}
-                 if real else {'kind': 'ai', 'prompt': beat['visual'], 'label': AI_LABEL})
+                 if real else {'kind': 'ai', 'prompt': wide, 'label': AI_LABEL})
         second = extra
-        if not second and beat.get('visual2') and len(beat['narration'].split()) >= (16 if real else 11):
-            second = {'kind': 'ai', 'prompt': beat['visual2'], 'label': AI_LABEL}
+        if not second and close and len(beat['narration'].split()) >= (16 if real else 11):
+            second = {'kind': 'ai', 'prompt': close, 'label': AI_LABEL}
         group = [first] + ([second] if second else [])
-        note = (beat.get('line') or '').strip()
-        if note and len(note) <= 24 and len(group) > 1:
+        note, tag = (beat.get('line') or '').strip(), (beat.get('big_word') or '').strip()
+        if note and len(note) <= 24 and len(group) > 1 and not set(note.split()) & set(tag.split()):
             group[0]['note'] = note
-        tag = (beat.get('big_word') or '').strip()
         if tag != group[-1].get('label'):
             group[-1]['tag'] = tag
         for k, cell in enumerate(group):
             cell['beat'], cell['share'] = n, k / len(group)
             cells.append(cell)
     return cells
+
+
+def brighten(path):
+    """Lift a dark AI picture: on the brown board a black print says nothing."""
+    from PIL import Image, ImageOps
+    with Image.open(path) as opened:
+        picture = ImageOps.autocontrast(opened.convert('RGB'), cutoff=1, preserve_tone=True)
+    mean = float(np.asarray(picture.convert('L')).mean()) / 255
+    if 0.02 < mean < 0.42:
+        power = max(0.5, math.log(0.42) / math.log(mean))
+        picture = picture.point([round(255 * (v / 255) ** power) for v in range(256)] * 3)
+    picture.save(path, 'JPEG', quality=93)
 
 
 def phrases(text, most=4):
@@ -316,7 +351,8 @@ def assemble(work, beats, output, topic, facts, sources, log=print, speed=1.08):
                 log(f'Photo {photo["title"][:50]} not downloaded ({error}); an AI picture takes its place')
                 cell.update(kind='ai', prompt=beats[cell['beat'] - 1]['visual'], label=AI_LABEL, ring=False)
         if cell['kind'] == 'ai':
-            maker = media.image(cell['prompt'], project / 'assets' / 'photos' / f'{n}.jpg', vertical=True)
+            maker = media.image(cell['prompt'], project / 'assets' / 'photos' / f'{n}.jpg', vertical=True, style=PRINT_STYLE)
+            brighten(project / 'assets' / 'photos' / f'{n}.jpg')
             used[maker] = used.get(maker, 0) + 1
         if cell['kind'] in ('photo', 'ai'):
             cell['id'] = f'P{n:02d}'
