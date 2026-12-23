@@ -1,0 +1,29 @@
+name: Reference repos retry
+# Test only, run by hand: same as "Reference repos test", for a few tools given as a JSON list [{"r": "owner/name", "run": "commands"}].
+on:
+  workflow_dispatch:
+    inputs:
+      list: {description: 'JSON list', required: true}
+permissions: {}
+jobs:
+  try:
+    name: ${{ matrix.r }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.list) }}
+    steps:
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg espeak-ng >/dev/null
+          GIT_LFS_SKIP_SMUDGE=1 git clone -q --depth 1 "https://github.com/$R" repo && cd repo && echo "SIZE $(du -sh --exclude=.git . | cut -f1)" && echo "LICENSE $(head -3 LICENSE* 2>/dev/null | tr '\n' ' ' | cut -c1-90)"
+          printf '%s\n' "$CMD" > /tmp/cmd.sh; echo "=== START"; s=$(date +%s); set +e; timeout 600 bash -o pipefail /tmp/cmd.sh; c=$?; echo "=== END exit $c in $(( $(date +%s) - s ))s"; exit $c
+        env:
+          R: ${{ matrix.r }}
+          CMD: ${{ matrix.run }}
