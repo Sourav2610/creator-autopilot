@@ -98,6 +98,38 @@ if __name__ == '__main__':
     unittest.main()
 
 
+class Proofreading(unittest.TestCase):
+    BEATS = [{'narration': f'राम और श्याम ने {1962 + n} की रात जेल से भाग निकला था और फिर कभी किसी को नहीं मिला', 'big_word': 'रात',
+              'line': '', 'visual': 'A wide night shot of an island prison', 'mood': 'tension', 'sfx': 'none'} for n in range(6)]
+
+    def run_with(self, by, edit):
+        from youtube import script
+        answer, asked = {'title': 'जेल', 'beats': [dict(b) for b in self.BEATS]}, []
+
+        def ask(prompt, system='', check=None, **_):
+            import json
+            asked.append(prompt)
+            lines = json.loads(prompt[prompt.rindex('{"lines"'):])['lines']
+            reply = {'lines': [edit(t) for t in lines]}
+            if check(reply):
+                raise RuntimeError('rejected')
+            return reply
+        with mock.patch.dict(ai.answered, {'by': by}), mock.patch.object(ai, 'ask', ask):
+            return script.polish(answer, 'short', None, log=lambda *_: None), asked
+
+    def test_backup_script_is_corrected(self):
+        done, _ = self.run_with('groq', lambda t: t.replace('श्याम ने', 'श्याम').replace('निकला था', 'निकले थे'))
+        self.assertIn('श्याम 1962 की रात जेल से भाग निकले थे', done['beats'][0]['narration'])
+        self.assertEqual(done['beats'][0]['visual'], self.BEATS[0]['visual'])
+
+    def test_a_changed_number_keeps_the_original(self):
+        done, _ = self.run_with('groq', lambda t: t.replace('1962', '1963'))
+        self.assertEqual(done['beats'], self.BEATS)
+
+    def test_gemini_script_is_left_alone(self):
+        self.assertEqual(self.run_with('gemini', str)[1], [])
+
+
 class OllamaSplit(unittest.TestCase):
     def test_chapter_is_written_in_two_local_calls(self):
         from youtube import script

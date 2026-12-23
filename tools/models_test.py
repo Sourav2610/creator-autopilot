@@ -60,6 +60,12 @@ if topic:
     print('sources:', len(found['sources']), 'material:', len(found['material']))
     facts = script.fact_sheet(topic, found['material'])
     print('facts:', len(facts['facts']), 'enough:', facts.get('enough'))
+    whole = script.polish
+
+    def shown(answer, *args):  # print the lines before the grammar pass too
+        print('BEFORE:', *[b['narration'] for b in answer['beats']], sep='\n  ')
+        return whole(answer, *args)
+    script.polish = shown
     written = script.short(topic, found['material'], 1, 1, '', facts)
     print(written['title'])
     for beat in written['beats']:

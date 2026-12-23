@@ -209,6 +209,7 @@ MODEL_LISTS = {
 _DEAD, _DISCOVERED = set(), {}
 _RESTING = {}  # (provider, model) -> time it may be tried again after a quota, rate limit or timeout
 REST_SECONDS = 900
+answered = {'by': ''}  # the provider that gave the last accepted answer
 DAY_LIMIT = re.compile(r'per-day|per day|daily', re.I)  # OpenRouter counts all its free models together
 
 
@@ -337,6 +338,7 @@ def ask(prompt, system='You are a careful assistant.', json_mode=False, check=No
                                 'Follow the requested structure exactly: lists of objects with the named fields.']
                 if not problems:
                     log(f'AI answer accepted from {provider}/{model}.')
+                    answered['by'] = provider
                     return answer
                 feedback = '\n'.join(f'- {item}' for item in problems)
                 failures.append(f'{provider}/{model}: rejected ({len(problems)} problems)')

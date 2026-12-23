@@ -21,7 +21,7 @@ class Stock(unittest.TestCase):
         def ask(prompt, *args, **kwargs):
             asked.append(prompt)
             return outline if prompt.startswith('Plan') else {'beats': [{'narration': str(len(asked))}]}
-        with mock.patch.object(script.ai, 'ask', ask):
+        with mock.patch.object(script.ai, 'ask', ask), mock.patch.dict(script.ai.answered, {'by': 'gemini'}):
             for _ in range(2):
                 with self.assertRaises(script.Unfinished):
                     script.long_film('x', 'm', done=kept.get('film'), save=lambda f: kept.update(film=f), limit=2)
