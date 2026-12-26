@@ -41,7 +41,8 @@ def slots(days):
     first = 2 if now().hour >= SETTINGS['youtube']['produce_hour'] else 1  # tomorrow's jobs are already made
     for ahead in range(first, days + 1):
         date = today() + dt.timedelta(days=ahead)
-        for index, slot in enumerate(SETTINGS['youtube']['week'].get(DAYS[date.weekday()], [])):
+        for index, slot in enumerate([] if SETTINGS['youtube'].get('only_films')  # owner, 2026-12-27
+                                     else SETTINGS['youtube']['week'].get(DAYS[date.weekday()], [])):
             if slot.get('from', '') > str(date):
                 continue
             item = {**slot, 'platform': 'youtube', 'id': f'yt-{date}-{index}', 'date': str(date)}

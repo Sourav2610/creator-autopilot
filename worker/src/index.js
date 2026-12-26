@@ -1,5 +1,6 @@
 // Creator Autopilot brain: Telegram bot, job state, calendar and GitHub job dispatch.
 import settings from '../../config/settings.json' with {type: 'json'};
+import filmDates from '../../films/schedule.json' with {type: 'json'};
 import {addDays, instagramSlots, isSensitive, isTickHour, localParts, localToUtc, parseMake, youtubeSlots} from './schedule.js';
 import {privacyOf, setPrivacy, youtubeWorks} from './youtube.js';
 import {applyTime, cleanActions, merged, systemPrompt, think} from './brain.js';
@@ -854,6 +855,31 @@ async function renewInstagram(env, now) {
   }
 }
 
+// ---------- hand-made films (owner, 2026-12-27: only these from now on) ----------
+// The films in settings.youtube.films not given to any day yet, in order. A job made before this queue existed has
+// no `film` of its own: its film is the one films/schedule.json names for that day.
+const givenNow = new WeakMap();  // KV can show its old value for a moment after a write: never give one film twice
+async function filmsLeft(env, conf) {
+  const used = new Set([...await listOf(env, 'films:used'), ...(givenNow.get(env.STATE) || [])]);
+  for (const [date, name] of Object.entries(filmDates)) {
+    const job = await getJob(env, `yt-${date}-0`);
+    if (job && !job.film && job.status !== 'failed') used.add(name);
+  }
+  return (conf.youtube.films || []).filter(name => !used.has(name));
+}
+
+// The slot with its film, or null when nothing may be made for it. Videos already made are never touched.
+async function withFilm(env, conf, slot, job) {
+  if (!conf.youtube.only_films || slot.platform !== 'youtube') return slot;
+  if (slot.kind !== 'short') return null;
+  if (job?.film) return {...slot, film: job.film};
+  const [film] = await filmsLeft(env, conf);
+  if (!film) return null;
+  givenNow.set(env.STATE, [...(givenNow.get(env.STATE) || []), film]);
+  await env.STATE.put('films:used', JSON.stringify([...new Set([...await listOf(env, 'films:used'), ...givenNow.get(env.STATE)])]));
+  return {...slot, film};
+}
+
 const hasPack = async (env, id) => Boolean(await env.STATE.get(`memory:pack:${id}`));
 
 // Keep finished videos ahead: a few times a day the nearest empty slots of the coming days are made. A film is
@@ -872,8 +898,10 @@ async function fillStock(env, now, conf) {
       const job = await getJob(env, slot.id);
       const again = job?.status === 'failed' && job.stock_try !== local.date;
       if (job && !again) continue;
-      if (slot.kind !== 'short' && !(await hasPack(env, slot.id))) continue;
-      await startJob(env, {...(job || {}), ...slot, source: 'schedule', attempt: 1, retries: 0, quota_retries: 0,
+      if (!conf.youtube.only_films && slot.kind !== 'short' && !(await hasPack(env, slot.id))) continue;
+      const ready = await withFilm(env, conf, slot, job);
+      if (!ready) continue;
+      await startJob(env, {...(job || {}), ...ready, source: 'schedule', attempt: 1, retries: 0, quota_retries: 0,
         publishing: false, stock_try: local.date}, WORKFLOWS.youtube);
       started += 1;
     }
@@ -896,7 +924,8 @@ async function stockReport(env, now, conf) {
   const login = await youtubeWorks(env);
   return say(env, [`📦 Stock: agle ${conf.youtube.stock_days || 7} din mein se ${safe} din ke Shorts YouTube par schedule hain.`,
     gaps.length ? `Baaki: ${gaps.join(', ')}` : 'Koi din khaali nahi.',
-    `Aaj ki photos: ${meter.ok} bani, ${meter.failed} limit ya error se ruki.`,
+    ...(conf.youtube.only_films ? [`Nayi films abhi kisi din par nahi lagi: ${(await filmsLeft(env, conf)).length}. Khatam hone se pehle Claude ke session mein aur banwao.`]
+      : [`Aaj ki photos: ${meter.ok} bani, ${meter.failed} limit ya error se ruki.`]),
     ...(safe < 3 ? ['⚠️ Stock 3 din se kam hai.'] : []), ...(login ? [`⚠️ ${login}`] : [])].join('\n'));
 }
 
@@ -928,10 +957,15 @@ async function confirmScheduled(env, job, now) {
 
 export async function tick(env, now = new Date()) {
   // Jobs waiting for an AI quota to refill run again when their time comes (autopilot or not).
+  const conf = await cfg(env);
   const waiting = await env.STATE.list({prefix: 'job:'});
   for (const key of waiting.keys) {
     const job = await env.STATE.get(key.name, 'json');
     if (job?.status === 'waiting_retry' && new Date(job.retry_at) <= now) {
+      if (conf.youtube.only_films && job.platform === 'youtube' && ['schedule', 'catchup'].includes(job.source) && !job.film && !job.publishing) {
+        await putJob(env, {...job, status: 'failed', error: 'Old automatic Short, not made any more'});  // its day gets a film
+        continue;
+      }
       await startJob(env, job, job.publishing ? WORKFLOWS.publish : WORKFLOWS[job.platform]);
     }
   }
@@ -947,6 +981,12 @@ export async function tick(env, now = new Date()) {
     await env.STATE.put(`produced:${tomorrow}`, '1', {expirationTtl: 3 * DAY});
     for (const slot of [...youtubeSlots(tomorrow, settings), ...instagramSlots(tomorrow, settings)]) {
       if (await getJob(env, slot.id)) continue;
+      if (settings.youtube.only_films && slot.platform === 'youtube') {
+        const ready = await withFilm(env, settings, slot);
+        if (ready) await startJob(env, {...ready, source: 'schedule', attempt: 1}, WORKFLOWS.youtube);
+        else if (slot.kind === 'short') await say(env, `⚠️ ${slot.date} ke liye koi film taiyar nahi hai, us din Short nahi jayegi. Claude ke session mein nayi film banwao.`);
+        continue;
+      }
       if (['long', 'documentary'].includes(slot.kind) && !(await hasPack(env, slot.id))) {
         await say(env, `ℹ️ ${slot.date} ki lambi film ki script poori nahi hui, isliye us din film nahi jayegi. Short apne time par jayega.`);
         continue;
@@ -961,10 +1001,12 @@ export async function tick(env, now = new Date()) {
   for (const slot of [...youtubeSlots(today, settings), ...instagramSlots(today, settings)]) {
     const hoursLeft = (new Date(slot.publish_at) - now) / 3600_000;
     if (hoursLeft < (LEAD_HOURS[slot.kind] || 3) || await getJob(env, slot.id)) continue;
-    if (['long', 'documentary'].includes(slot.kind) && !(await hasPack(env, slot.id))) continue;
+    if (!settings.youtube.only_films && ['long', 'documentary'].includes(slot.kind) && !(await hasPack(env, slot.id))) continue;
     if (await env.STATE.get(`catchup:${slot.id}`)) continue;
+    const ready = await withFilm(env, settings, slot);
+    if (!ready) continue;
     await env.STATE.put(`catchup:${slot.id}`, '1', {expirationTtl: 2 * DAY});
-    await startJob(env, {...slot, source: 'catchup', attempt: 1}, WORKFLOWS[slot.platform]);
+    await startJob(env, {...ready, source: 'catchup', attempt: 1}, WORKFLOWS[slot.platform]);
   }
   // 21:00 preview cards for tomorrow.
   if (isTickHour(now, settings.youtube.preview_hour, offset) && !(await env.STATE.get(`previewed:${tomorrow}`))) {

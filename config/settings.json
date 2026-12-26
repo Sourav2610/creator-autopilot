@@ -103,7 +103,10 @@
     "auto_post": true,
     "stock_days": 7,
     "stock_hours": [1, 2, 3, 4, 6, 16],
-    "stock_per_run": 1
+    "stock_per_run": 1,
+    "only_films": true,
+    "only_films_note": "owner 2026-12-27: no more automatic Shorts; finished ones keep their day, then only hand-made films, in this order",
+    "films": ["cyclops", "alcatraz", "earhart"]
   },
   "instagram": {
     "handle": "sourav_mahadev",

@@ -61,7 +61,7 @@ DAYS_HI = ['सोमवार', 'मंगलवार', 'बुधवार', 
 
 def full_film_slot(job):
     """When this story's full film goes live (same week, from the schedule): Hindi and English labels."""
-    if not job.get('story'):
+    if not job.get('story') or SETTINGS['youtube'].get('only_films'):  # never promise a film that is not made
         return None
     date = dt.date.fromisoformat(job.get('date') or dt.date.today().isoformat())
     monday = date - dt.timedelta(days=date.weekday())
@@ -274,10 +274,12 @@ def make(job):
     vertical = kind == 'short'
     OUT.mkdir(exist_ok=True)
     video, made, name = OUT / 'video.mp4', None, handmade.scheduled(job)
-    if name:  # a finished film from films/: needs no AI at all; if it breaks, the day still gets a normal Short
+    if name:  # a finished film from films/: needs no AI at all; see only_films for what happens if it breaks
         try:
             made = handmade.render(name, video, OUT / 'film', log=log)
         except Exception as error:
+            if SETTINGS['youtube'].get('only_films'):
+                raise  # owner, 2026-12-27: no automatic Short in its place; the Worker tries the film again and tells him
             log(f'Hand-made film {name} failed, making a normal Short: {error!r}')
     pack = handmade.pack(name) if made else get_pack(job)
     if made:

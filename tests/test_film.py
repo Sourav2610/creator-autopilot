@@ -46,6 +46,11 @@ class Films(unittest.TestCase):
             dt.date.fromisoformat(date)
             self.assertIn(name, NAMES)
 
+    def test_queue_holds_every_film_once_and_wins_over_the_calendar(self):
+        queue = make.SETTINGS['youtube']['films']
+        self.assertEqual(sorted(queue), NAMES)
+        self.assertEqual(film.scheduled({'id': 'yt-2027-01-03-0', 'kind': 'short', 'story': 'C', 'film': queue[-1]}), queue[-1])
+
     def test_only_the_planned_day_gets_the_film(self):
         with mock.patch.object(film.json, 'loads', return_value={'2027-01-03': NAMES[0]}):
             slot = {'platform': 'youtube', 'kind': 'short', 'story': 'C', 'id': 'yt-2027-01-03-0'}

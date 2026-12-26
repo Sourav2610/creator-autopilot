@@ -30,14 +30,22 @@ class Stock(unittest.TestCase):
         self.assertEqual(len(asked), 6)  # one plan and five chapters: nothing was written twice
 
     def test_bank_writes_shorts_before_films_and_respects_the_start_date(self):
-        with mock.patch.object(bank, 'now', lambda: dt.datetime(2027, 1, 8, 9, 0)):
+        with mock.patch.object(bank, 'now', lambda: dt.datetime(2027, 1, 8, 9, 0)), \
+                mock.patch.dict(bank.SETTINGS['youtube'], only_films=False):
             slots = bank.slots(10)
         self.assertEqual([s['id'] for s in slots if s['kind'] != 'short'], ['yt-2027-01-17-1'])
         self.assertEqual(slots[-1]['kind'], 'long')
 
+    def test_with_only_films_the_bank_writes_no_youtube_scripts(self):
+        with mock.patch.dict(bank.SETTINGS['youtube'], only_films=True):
+            self.assertEqual([s for s in bank.slots(10) if s['platform'] == 'youtube'], [])
+
     def test_shorts_promise_a_film_only_when_one_is_planned(self):
-        self.assertIsNone(make.full_film_slot({'story': 'C', 'date': '2026-12-27'}))
-        self.assertIn('17 Jan', make.full_film_slot({'story': 'C', 'date': '2027-01-17'})['en'])
+        with mock.patch.dict(make.SETTINGS['youtube'], only_films=True):
+            self.assertIsNone(make.full_film_slot({'story': 'C', 'date': '2027-01-17'}))
+        with mock.patch.dict(make.SETTINGS['youtube'], only_films=False):
+            self.assertIsNone(make.full_film_slot({'story': 'C', 'date': '2026-12-27'}))
+            self.assertIn('17 Jan', make.full_film_slot({'story': 'C', 'date': '2027-01-17'})['en'])
 
     def test_short_title_is_whole_and_cannot_break_the_subtitle_file(self):
         text = cinema.title_script('Epstein Files: {Court}\\N Records का सच क्या है?').splitlines()[-1]

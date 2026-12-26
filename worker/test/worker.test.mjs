@@ -6,6 +6,7 @@ import worker, {tick} from '../src/index.js';
 
 // The repository ships in review mode; these tests cover the live behaviour, plus one review-mode test.
 settings.review_mode = false;
+settings.youtube.only_films = false;  // the film queue has its own test at the end
 const instagramPaused = settings.instagram.paused;
 settings.instagram.paused = false;  // the tests check Instagram as it works when switched back on
 
@@ -390,4 +391,50 @@ test('stock: one more day per run, failed days again the next day, films only wi
   await env.STATE.put('memory:pack:yt-2027-01-17-1', '{}');
   await tick(env, new Date('2027-01-14T00:31:00Z'));
   assert.deepEqual(made().slice(2), ['yt-2027-01-17-1']);
+});
+
+test('only films: finished videos stay, empty days take the next film once, then nothing is made', async () => {
+  const films = settings.youtube.films;
+  Object.assign(settings.youtube, {only_films: true, films: ['one', 'two']});
+  try {
+    const env = fakeEnv();
+    const calls = withYouTube(env);
+    await env.STATE.put('runtime', JSON.stringify({autopilot: true}));
+    const made = () => calls.filter(c => c.url.includes('youtube.yml')).map(c => [c.body.inputs.job, JSON.parse(c.body.inputs.payload).film]);
+    const old = {platform: 'youtube', kind: 'short', source: 'schedule', publish_at: '2027-02-05T13:30:00Z'};
+    await env.STATE.put('job:yt-2027-02-01-0', JSON.stringify({...old, id: 'yt-2027-02-01-0', status: 'published'}));
+    await env.STATE.put('job:yt-2027-02-02-0', JSON.stringify({...old, id: 'yt-2027-02-02-0', status: 'scheduled'}));
+    await env.STATE.put('job:yt-2027-02-03-0', JSON.stringify({...old, id: 'yt-2027-02-03-0', status: 'waiting_retry', retry_at: '2027-02-01T00:00:00Z'}));
+    await tick(env, new Date('2027-02-01T00:31:00Z'));  // 06:01 IST
+    assert.deepEqual(made(), [['yt-2027-02-03-0', 'one']]);
+    assert.equal(jobOf(env, 'yt-2027-02-02-0').status, 'scheduled');
+    await tick(env, new Date('2027-02-01T10:31:00Z'));  // 16:01: the next empty day
+    assert.deepEqual(made()[1], ['yt-2027-02-04-0', 'two']);
+    await env.STATE.put('job:yt-2027-02-03-0', JSON.stringify({...jobOf(env, 'yt-2027-02-03-0'), status: 'failed'}));
+    await tick(env, new Date('2027-02-02T00:31:00Z'));  // a failed day gets its own film again
+    assert.deepEqual(made()[2], ['yt-2027-02-03-0', 'one']);
+    await tick(env, new Date('2027-02-04T10:31:00Z'));
+    assert.equal(made().length, 3);
+    assert.ok(calls.some(c => /2027-02-05 ke liye koi film taiyar nahi/.test(c.body?.text || '')));
+  } finally {
+    Object.assign(settings.youtube, {only_films: false, films});
+  }
+});
+
+test('only films: a film already made from the calendar is not given to another day', async () => {
+  const films = settings.youtube.films;
+  Object.assign(settings.youtube, {only_films: true, films: ['cyclops', 'alcatraz']});
+  try {
+    const env = fakeEnv();
+    const calls = withYouTube(env);
+    await env.STATE.put('runtime', JSON.stringify({autopilot: true}));
+    for (const day of ['2027-01-02', '2027-01-03']) {
+      await env.STATE.put(`job:yt-${day}-0`, JSON.stringify({id: `yt-${day}-0`, platform: 'youtube', status: 'scheduled', publish_at: '2027-01-05T13:30:00Z'}));
+    }
+    await tick(env, new Date('2027-01-02T00:31:00Z'));
+    const sent = calls.filter(c => c.url.includes('youtube.yml')).map(c => [c.body.inputs.job, JSON.parse(c.body.inputs.payload).film]);
+    assert.deepEqual(sent, [['yt-2027-01-04-0', 'alcatraz']]);
+  } finally {
+    Object.assign(settings.youtube, {only_films: false, films});
+  }
 });
