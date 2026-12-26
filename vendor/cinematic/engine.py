@@ -508,9 +508,18 @@ class Print(Item):
         c.save()
         c.translate(self.x + ox, self.y + oy); c.rotate(self.rot + 3.0 * lift + tr); c.scale(s, s)
         off = 18 + 70 * lift
+        solid = a >= 1 and not self.paper     # an opaque print hides what is under it: do not draw that part
+        c.save()
+        if solid:
+            c.clipRect(skia.Rect.MakeXYWH(-W / 2 + 6, -H / 2 + 6, W - 12, H - 12), skia.ClipOp.kDifference, False)
         c.drawRect(skia.Rect.MakeXYWH(-W / 2 + off * 0.4, -H / 2 + off, W, H), paint((0, 0, 0), 0.55 * a, blur=22 + 50 * lift))
+        c.restore()
         if not self.paper:
+            c.save()
+            if solid:
+                c.clipRect(skia.Rect.MakeXYWH(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12), skia.ClipOp.kDifference, False)
             paper_fill(c, res, skia.Rect.MakeXYWH(-W / 2, -H / 2, W, H), a, 1.0)
+            c.restore()
         ip = skia.Paint(AntiAlias=True); ip.setAlphaf(a)
         if self.paper:
             torn = self.torn_path(W, H)
@@ -1480,6 +1489,7 @@ class Film:
 class Renderer:
     def __init__(self, film: Film, width=1920, height=1080, doc: Doc | None = None):
         self.film, self.W, self.H = film, width, height
+        self.doc, self._half = doc, None
         self.s = width / 3840.0
         self.res = Res(self.s, doc.prep if doc else None, (doc.dir / "fonts") if doc else None)
         self.surface = skia.Surface.MakeRaster(skia.ImageInfo.Make(width, height, skia.ColorType.kRGBA_8888_ColorType, skia.AlphaType.kPremul_AlphaType))
@@ -1488,6 +1498,11 @@ class Renderer:
         d = np.sqrt(((xx - width / 2) / (width / 2)) ** 2 + ((yy - height / 2) / (height / 2)) ** 2) / math.sqrt(2)
         self.vignette = (1 - L["vignette"] * np.clip(d - 0.28, 0, 1) ** 1.5 * 1.9).clip(0.22, 1)[..., None].astype(np.float32)
         self.items = sorted(film.items, key=lambda i: i.z)
+
+    def half(self):
+        if self._half is None:
+            self._half = Renderer(self.film, self.W // 2, self.H // 2, self.doc)
+        return self._half
 
     def draw_world(self, t):
         f = self.film
@@ -1524,10 +1539,14 @@ class Renderer:
         if k == 1:
             img = self.draw_world(t).astype(np.float32)
         else:
-            acc = np.zeros((self.H, self.W, 3), np.float32)
+            # A frame smeared this much holds no fine detail, so its sub-frames are drawn at half size (4x faster).
+            half = self.half() if k >= 5 else self
+            acc = np.zeros((half.H, half.W, 3), np.float32)
             for i in range(k):
-                acc += self.draw_world(t + (i / k - 0.5) * 0.5 / f.fps)
+                acc += half.draw_world(t + (i / k - 0.5) * 0.5 / f.fps)
             img = acc / k
+            if half is not self:
+                img = np.asarray(Image.fromarray((img + 0.5).astype(np.uint8)).resize((self.W, self.H), Image.BICUBIC), np.float32)
         return self.post(img, n)
 
     def post(self, img, n):

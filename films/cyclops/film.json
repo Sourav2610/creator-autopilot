@@ -1,0 +1,207 @@
+{
+ "topic": "USS Cyclops: 1918 mein kareeb 300 logon ke saath gayab hua jahaz",
+ "summary": "USS Cyclops vanished in March 1918 between Barbados and Baltimore; no wreck was ever found.",
+ "lines": [
+  [
+   "ये जहाज़ देखिए। करीब 300 लोगों के साथ निकला... और फिर कभी नहीं मिला।",
+   0.35
+  ],
+  [
+   "नाम था, यूएसएस साइक्लॉप्स। अमेरिकी नौसेना का विशाल जहाज़।",
+   0.2
+  ],
+  [
+   "फ़रवरी 1918। दुनिया युद्ध में थी, और ये ब्राज़ील से निकला, 10 हज़ार टन भारी अयस्क लेकर।",
+   0.25
+  ],
+  [
+   "मगर इसका एक इंजन, पहले ही टूट चुका था।",
+   0.35
+  ],
+  [
+   "रास्ते में ये अचानक बारबाडोस रुका। 4 मार्च को वहाँ से बाल्टीमोर के लिए चला...",
+   0.2
+  ],
+  [
+   "और बीच समंदर में, ग़ायब हो गया।",
+   0.7
+  ],
+  [
+   "न जहाज़ मिला। न मलबा। न एक भी इंसान।",
+   0.45
+  ],
+  [
+   "पहला शक, जर्मन पनडुब्बी पर गया। लेकिन जर्मनी ने कहा, हमने इसे देखा तक नहीं।",
+   0.25
+  ],
+  [
+   "फिर शक कप्तान पर गया। जाँच में निकला, वो जर्मनी में पैदा हुआ था, और अपना नाम बदल चुका था।",
+   0.35
+  ],
+  [
+   "लेकिन असली सुराग शायद यहाँ है। ये इसी जहाज़ के असली नक्शे हैं।",
+   0.2
+  ],
+  [
+   "माना जाता है, इस पर हद से ज़्यादा वज़न लदा था। और 10 मार्च को, इसके रास्ते में भयंकर तूफ़ान उठा।",
+   0.35
+  ],
+  [
+   "अब सबसे डरावनी बात। 1941 में, इसके जैसे दो और जहाज़, प्रोटियस और नेरियस... एक महीने के अंदर ग़ायब हो गए।",
+   0.4
+  ],
+  [
+   "साइक्लॉप्स का मलबा, आज तक नहीं मिला।",
+   0.3
+  ],
+  [
+   "आपको क्या लगता है? तूफ़ान... या कुछ और?",
+   0
+  ]
+ ],
+ "moods": [
+  [
+   1,
+   "tension"
+  ]
+ ],
+ "lift": {
+  "8": 520,
+  "9": 520,
+  "10": 275,
+  "12": 275
+ },
+ "no_captions": [
+  14
+ ],
+ "packed": {
+  "keyword": "USS Cyclops",
+  "title": "USS Cyclops: 300 लोगों वाला जहाज़ जो कभी नहीं मिला",
+  "description": "USS Cyclops मार्च 1918 में बारबाडोस से निकला और फिर कभी नहीं मिला। न जहाज़, न मलबा, न कोई इंसान। असली तस्वीरों, 1910 के नक्शों और मौसम के रिकॉर्ड के साथ पूरी कहानी। आपको क्या लगता है, तूफ़ान या कुछ और?",
+  "tags": [
+   "USS Cyclops",
+   "USS Cyclops mystery",
+   "USS Cyclops in Hindi",
+   "Bermuda Triangle",
+   "gayab jahaz",
+   "missing ship 1918",
+   "unsolved mystery Hindi",
+   "rahasya",
+   "history in Hindi",
+   "Kahani Ka Saboot"
+  ],
+  "hashtags": [
+   "USSCyclops",
+   "Mystery",
+   "History"
+  ]
+ },
+ "facts": {
+  "enough": true,
+  "people": [
+   {
+    "name": "George W. Worley",
+    "name_hi": "जॉर्ज वर्ली",
+    "role": "captain"
+   }
+  ],
+  "facts": [
+   {
+    "fact": "The ship left Barbados on 4 March 1918 for Baltimore and was never seen again.",
+    "source": "S1, S2"
+   },
+   {
+    "fact": "293 people were aboard according to North Carolina's history office, 306 according to Wikipedia; the film says about 300.",
+    "source": "S1, S2"
+   },
+   {
+    "fact": "The starboard engine had a cracked cylinder and the ship was thought to be overloaded with manganese ore.",
+    "source": "S1"
+   },
+   {
+    "fact": "The sister ships Proteus and Nereus vanished in November and December 1941.",
+    "source": "S3, S4"
+   }
+  ]
+ },
+ "sources": [
+  {
+   "title": "USS Cyclops (AC-4), Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/USS_Cyclops_(AC-4)"
+  },
+  {
+   "title": "USS Cyclops Lost at Sea, 1918 (North Carolina DNCR)",
+   "url": "https://www.dncr.nc.gov/blog/2016/06/14/uss-cyclops-lost-sea-1918"
+  },
+  {
+   "title": "USS Proteus (AC-9), Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/USS_Proteus_(AC-9)"
+  },
+  {
+   "title": "USS Nereus (AC-10), Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/USS_Nereus_(AC-10)"
+  }
+ ],
+ "credits": [
+  {
+   "title": "USS Cyclops (1910-1918) - 19-N-13451",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:USS_Cyclops_%281910-1918%29_-_19-N-13451.jpg"
+  },
+  {
+   "title": "U.S.S. Cyclops LOC hec.05620",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:U.S.S._Cyclops_LOC_hec.05620.jpg"
+  },
+  {
+   "title": "111-SC-43720 - NARA - 55246304",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:111-SC-43720_-_NARA_-_55246304.jpg"
+  },
+  {
+   "title": "111-SC-43723 - NARA - 55246310",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:111-SC-43723_-_NARA_-_55246310.jpg"
+  },
+  {
+   "title": "USS Cyclops (AC-4)- Body plan used in stability calculations - NARA - 88697576",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:USS_Cyclops_%28AC-4%29-_Body_plan_used_in_stability_calculations_-_NARA_-_88697576.jpg"
+  },
+  {
+   "title": "USS Cyclops (AC-4)- Stability Calculations, Booklet Cover Sheet - NARA - 88697574",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:USS_Cyclops_%28AC-4%29-_Stability_Calculations%2C_Booklet_Cover_Sheet_-_NARA_-_88697574.jpg"
+  },
+  {
+   "title": "USS Cyclops map by US Weather Bureau",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:USS_Cyclops_map_by_US_Weather_Bureau.png"
+  },
+  {
+   "title": "Navy - Naval Operations - Surrender of German Fleet - Ships - Submarines - Surrender of the German Fleet. German U-Boat 145, only built three months ago, now in custody of British - NARA - 45511778",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Navy_-_Naval_Operations_-_Surrender_of_German_Fleet_-_Ships_-_Submarines_-_Surrender_of_the_German_Fleet._German_U-Boat_145%2C_only_built_three_months_ago%2C_now_in_custody_of_British_-_NARA_-_45511778.jpg"
+  },
+  {
+   "title": "Launch of PROTEUS, Newport News LCCN2014691350",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Launch_of_PROTEUS%2C_Newport_News_LCCN2014691350.jpg"
+  },
+  {
+   "title": "AC-10 Collier Nereus",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:AC-10_Collier_Nereus.jpg"
+  }
+ ]
+}

@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 import time
 
-from core import ai, cinema, host, media, telegram, wall, worker_api
+from core import ai, cinema, film as handmade, host, media, telegram, wall, worker_api
 from youtube import radar, research, script, seo
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -143,11 +143,13 @@ def add_source_cards(beats, found, facts, limit):
     return out
 
 
-def pictures_note(credits):
-    """What the viewer sees, honestly: `credits` is None for all-AI pictures, else the archive photos on the wall."""
+def pictures_note(credits, drawn=False):
+    """What the viewer sees, honestly: `credits` is None for all-AI pictures, else the archive photos on the wall.
+    `drawn`: a hand-made film, with real photos and our own drawings but no AI pictures."""
     if credits is None:
         return 'Visuals AI se bane illustrations hain, asli tasveerein nahi; aawaz synthetic hai.\n'
-    note = 'Jin tasveeron par "AI चित्रण" likha hai wo AI se bani hain, asli nahi; aawaz synthetic hai.\n'
+    note = ('Tasveerein asli archive se hain; naksha aur jahan "चित्रण" likha hai wo hamari drawing hai; aawaz synthetic hai.\n'
+            if drawn else 'Jin tasveeron par "AI चित्रण" likha hai wo AI se bani hain, asli nahi; aawaz synthetic hai.\n')
     if credits:
         note += '\n🖼️ Photos:\n' + '\n'.join(f'{c["title"][:70]} — {c["credit"]} ({c["licence"]}) {c["page"]}' for c in credits) + '\n'
     return note
@@ -270,8 +272,17 @@ def get_pack(job):
 def make(job):
     kind = job.get('kind', 'short')
     vertical = kind == 'short'
-    pack = get_pack(job)
-    if pack:
+    OUT.mkdir(exist_ok=True)
+    video, made, name = OUT / 'video.mp4', None, handmade.scheduled(job)
+    if name:  # a finished film from films/: needs no AI at all; if it breaks, the day still gets a normal Short
+        try:
+            made = handmade.render(name, video, OUT / 'film', log=log)
+        except Exception as error:
+            log(f'Hand-made film {name} failed, making a normal Short: {error!r}')
+    pack = handmade.pack(name) if made else get_pack(job)
+    if made:
+        log(f'Using the hand-made film {name}')
+    elif pack:
         log(f'Using the written pack from the bank ({pack.get("written_at")}): no AI writing needed today')
     else:
         pack = write(job)
@@ -293,9 +304,10 @@ def make(job):
     style = SETTINGS['youtube'].get('style', 'cinematic')
     film = style == 'film'  # owner, 2026-12-20: calm movie-like films, as in his own Sumitra-Shiva videos
     cinematic = style in ('cinematic', 'film')
-    OUT.mkdir(exist_ok=True)
-    video, face, credits = OUT / 'video.mp4', None, None
-    if vertical and (job.get('look') or SETTINGS['youtube'].get('short_look')) == 'wall':
+    face, credits = None, None
+    if made:
+        seconds, sources, credits = made['seconds'], made['used'], made['credits']
+    elif vertical and (job.get('look') or SETTINGS['youtube'].get('short_look')) == 'wall':
         try:
             made = wall.assemble(OUT / 'wall', beats, video, topic, facts, found['sources'], log=log)
             seconds, sources, credits = made['seconds'], made['used'], made['credits']
@@ -335,7 +347,7 @@ def make(job):
         + f'{SETTINGS["youtube"]["series_name"]} | {SETTINGS["youtube"]["channel_name"]}\n\n'
         + f'📚 Sources (is video ki har baat inhi public sources par aadharit hai):\n{source_list}\n\n'
         + 'Kahani kehne ka andaaz hamara hai; tathya upar diye sources se liye gaye hain. Jo baatein sources mein '
-          'daave ya aarop ke roop mein hain, unhe daave ki tarah hi bataya gaya hai. ' + pictures_note(credits)
+          'daave ya aarop ke roop mein hain, unhe daave ki tarah hi bataya gaya hai. ' + pictures_note(credits, drawn=bool(made))
         + (f'\n#Shorts {hashtags}' if vertical else f'\n{hashtags}'))
     meta = {'title': title[:100], 'description': full_description[:4900], 'tags': tags[:15],
             'keyword': packed.get('keyword', ''),
@@ -351,6 +363,8 @@ def make(job):
     minutes = f'{int(seconds // 60)}:{int(seconds % 60):02d}'
     caption = (f'▶️ {kind.upper()} preview ({minutes}) — exactly what goes on YouTube\n{title}\n'
                f'Version {job.get("attempt", 1)} | ID {job["id"]}')
+    if made and (job.get('brief') or int(job.get('attempt', 1)) > 1):  # say so instead of silently ignoring the feedback
+        caption += '\nYe Short pehle se haath se bani hai, isliye badlaav apne aap nahi hue. Badlaav Claude ke session mein honge.'
     people = ', '.join(f'{p.get("name_hi") or p.get("name")} ({p.get("role", "")[:40]})' for p in facts.get('people', [])[:8])
     seo_note = ('\n\n🏷️ SEO: ' + ('sab theek ✅' if not meta['seo_problems'] else '; '.join(meta['seo_problems']))
                 + f'\nKeyword: {meta["keyword"]}\nTags: {", ".join(meta["tags"])}')

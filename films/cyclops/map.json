@@ -1,0 +1,6 @@
+{"maps":[{"name":"atl","source":"https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json","object":"countries",
+"keep":["United States of America","Brazil","Barbados"],"clip":[-83.5,-19.5,-28.5,45.5],"frame":[-84,-20,-28,46],
+"projection":{"type":"equirect","lon0":-56,"lat0":13},
+"neighbors":{"source":"https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json","object":"countries","clip":[-90,-26,-22,52],
+"keep":["Canada","Mexico","Cuba","Venezuela","Colombia","Guyana","Suriname","France","Bolivia","Peru","Haiti","Dominican Rep.","Puerto Rico","Jamaica","Bahamas","Ecuador","Panama","Costa Rica","Nicaragua","Honduras","Trinidad and Tobago","Paraguay"]},
+"places":{"Brazil":[-12.97,-38.5],"Barbados":[13.1,-59.62],"Baltimore":[39.2,-76.4],"Capes":[36.9,-75.9]}}]}

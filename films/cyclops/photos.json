@@ -1,0 +1,114 @@
+{
+ "grade": "bw",
+ "photos": [
+  {
+   "id": "ship",
+   "file": "ship.jpg",
+   "kind": "photo",
+   "crop": [
+    0.0,
+    0.08,
+    1,
+    0.98
+   ]
+  },
+  {
+   "id": "loc",
+   "file": "loc.jpg",
+   "kind": "photo",
+   "crop": [
+    0.06,
+    0.08,
+    0.92,
+    0.92
+   ]
+  },
+  {
+   "id": "crew1",
+   "file": "crew1.jpg",
+   "kind": "photo",
+   "crop": [
+    0.713,
+    0.072,
+    0.952,
+    0.615
+   ]
+  },
+  {
+   "id": "crew2",
+   "file": "crew2.jpg",
+   "kind": "photo",
+   "crop": [
+    0.716,
+    0.072,
+    0.947,
+    0.62
+   ]
+  },
+  {
+   "id": "card1",
+   "file": "crew1.jpg",
+   "kind": "doc",
+   "crop": [
+    0.03,
+    0.34,
+    0.243,
+    0.45
+   ]
+  },
+  {
+   "id": "body",
+   "file": "body_clear.jpg",
+   "kind": "color",
+   "crop": [
+    0.01,
+    0.02,
+    0.985,
+    0.98
+   ]
+  },
+  {
+   "id": "cover",
+   "file": "cover_clear.jpg",
+   "kind": "color",
+   "crop": [
+    0.2,
+    0.28,
+    0.85,
+    0.72
+   ]
+  },
+  {
+   "id": "weather",
+   "file": "weather.jpg",
+   "kind": "paper"
+  },
+  {
+   "id": "uboat",
+   "file": "uboat.jpg",
+   "kind": "photo",
+   "crop": [
+    0.306,
+    0.1,
+    0.9,
+    0.735
+   ]
+  },
+  {
+   "id": "proteus",
+   "file": "proteus.jpg",
+   "kind": "photo",
+   "crop": [
+    0.1,
+    0.06,
+    0.94,
+    0.92
+   ]
+  },
+  {
+   "id": "nereus",
+   "file": "nereus.jpg",
+   "kind": "photo"
+  }
+ ]
+}

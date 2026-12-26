@@ -295,7 +295,7 @@ def captions(segments):
 
 def _engine(script, project, *args):
     """Run one engine script. It is other people's code, so it sees none of our keys."""
-    env = {k: os.environ[k] for k in ('PATH', 'HOME', 'LANG', 'SYSTEMROOT', 'TEMP', 'TMPDIR', 'LD_LIBRARY_PATH') if k in os.environ}
+    env = {k: os.environ[k] for k in ('PATH', 'HOME', 'LANG', 'SYSTEMROOT', 'TEMP', 'TMPDIR', 'LD_LIBRARY_PATH', 'PYTHONPATH') if k in os.environ}
     done = subprocess.run([sys.executable, str(ENGINE / f'{script}.py'), '--project', str(project), *map(str, args)],
                           env={**env, 'PYTHONUTF8': '1'}, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=2400)
     if done.returncode:

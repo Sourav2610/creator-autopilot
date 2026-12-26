@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from core import telegram, worker_api  # noqa: E402
+from core import film, telegram, worker_api  # noqa: E402
 
 SETTINGS = json.loads((ROOT / 'config' / 'settings.json').read_text(encoding='utf-8'))
 DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
@@ -44,7 +44,9 @@ def slots(days):
         for index, slot in enumerate(SETTINGS['youtube']['week'].get(DAYS[date.weekday()], [])):
             if slot.get('from', '') > str(date):
                 continue
-            out.append({**slot, 'platform': 'youtube', 'id': f'yt-{date}-{index}', 'date': str(date)})
+            item = {**slot, 'platform': 'youtube', 'id': f'yt-{date}-{index}', 'date': str(date)}
+            if not film.scheduled(item):  # a finished film needs no script
+                out.append(item)
         if SETTINGS['instagram'].get('paused'):  # owner, 2026-12-21: no Instagram writing while it is paused
             continue
         if SETTINGS['instagram'].get('daily') == 'post_story':

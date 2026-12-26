@@ -1,0 +1,43 @@
+name: Hand-made film check
+# Renders one film from films/ exactly as its day will, publishes nothing and sends nothing. Runs when a film changes.
+on:
+  push:
+    branches: [main]
+    paths: ['films/*/scene.py', 'core/film.py', 'core/film_kit.py', 'vendor/cinematic/**', '.github/workflows/film-check.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: film-check, cancel-in-progress: true}
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs: {films: '${{ steps.films.outputs.films }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - id: films
+        run: echo "films=$(ls films/*/film.json | xargs -n1 dirname | xargs -n1 basename | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+  film:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: {film: '${{ fromJSON(needs.list.outputs.films) }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Install drawing tools
+        run: |
+          python -m pip install --quiet numpy scipy pillow opencv-python-headless uharfbuzz 'skia-python==144.*'
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core libegl1 libgl1
+          curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/ffmpeg-master-latest-linux64-gpl/bin" >> "$GITHUB_PATH"
+      - name: Render
+        env: {PYTHONUNBUFFERED: '1'}
+        run: |
+          mkdir -p out
+          python -m core.film render "${{ matrix.film }}" out/film.mp4
+          ls -la out/film.mp4
+      - uses: actions/upload-artifact@v4
+        with: {name: 'film-${{ matrix.film }}', path: out/film.mp4, retention-days: 2, compression-level: 0}
