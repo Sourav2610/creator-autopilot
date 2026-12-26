@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -36,6 +37,17 @@ def faces_in(detector, image):
     return [] if found is None else [f for f in found if f[2] > 40 and f[14] > 0.75]
 
 
+def fetch(file_id, target, tries=4):
+    """Telegram drops a download now and then; try again before giving a photo up."""
+    for n in range(tries):
+        try:
+            return telegram.download(file_id, target)
+        except Exception:
+            if n == tries - 1:
+                raise
+            time.sleep(2 * (n + 1))
+
+
 def closeup(image, face, size=512, room=2.0):
     x, y, w, h = face[:4]
     side = int(max(w, h) * room)
@@ -48,13 +60,17 @@ def main():
     files, kit, report = {}, quality._Faces(), {}
     ids = worker_api.memory_get('face_refs') or []
     own = {}
+    wanted = [int(n) for n in os.environ.get('PICKS', '').split(',') if n.strip()]
     for n, file_id in enumerate(ids):
+        if os.environ['MODE'] == 'make' and n not in wanted:
+            continue
         try:
-            image = cv2.imread(str(telegram.download(file_id, TEMP / f'{n}.jpg')))
+            image = cv2.imread(str(fetch(file_id, TEMP / f'{n}.jpg')))
             scale = min(1, 1600 / max(image.shape[:2]))
             image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
             found = faces_in(kit.detector, image)
-        except Exception:
+        except Exception as error:
+            report[f'photo {n} not read'] = type(error).__name__
             continue
         if len(found) == 1:
             own[n] = (closeup(image, found[0]), kit.recognizer.feature(kit.recognizer.alignCrop(image, found[0])), int(found[0][2]))
@@ -76,7 +92,9 @@ def main():
             sheet = np.vstack([np.hstack(tiles[i:i + 7]) for i in range(0, len(tiles), 7)])
             files['sheet.jpg'] = cv2.imencode('.jpg', sheet)[1].tobytes()
     else:
-        picks = [own[int(n)] for n in os.environ['PICKS'].split(',')]
+        picks = [own[n] for n in wanted if n in own]
+        if not picks:
+            raise SystemExit('none of the chosen photos could be read')
         crops = [cv2.imencode('.jpg', p[0], [cv2.IMWRITE_JPEG_QUALITY, 95])[1].tobytes() for p in picks]
         for name in os.environ['MAKE'].split(','):
             place, outfit = SCENES[name]
