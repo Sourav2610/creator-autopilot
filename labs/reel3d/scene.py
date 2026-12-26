@@ -273,9 +273,9 @@ for _ in range(430):
           (x + out.x + sweep * .75, y + out.y + 0.02, z + lift), (x + out.x + sweep * 1.25, y + out.y + 0.14, z + lift * .80)],
          [wide, wide * 1.05, wide * .7, 0.004], HAIR, head, res=5)
 for side in (1, -1):  # sideburns
-    for n in range(26):
-        y, z = -0.36 + 0.021 * n + random.uniform(-.02, .02), 0.42 - 0.012 * n
-        long = random.uniform(.20, .34) * (1.5 if 9 < n < 17 else 1)
+    for n in range(52):
+        y, z = -0.42 + 0.0105 * n + random.uniform(-.02, .02), (0.62 if n % 2 else 0.42) - 0.006 * n
+        long = random.uniform(.24, .36) * (1.5 if 18 < n < 34 and not n % 2 else 1)
         w = math.sqrt(max(0, 1 - ((y - .10) / .90) ** 2 - ((z - .22) / .80) ** 2))
         x2 = 0.72 * math.sqrt(max(0, 1 - ((y + .06) / .76) ** 2 - ((z - long + .10) / .74) ** 2))
         tube([(side * (0.80 * w + .005), y, z), (side * (max(x2, 0.80 * w * .93) + .012), y + .03, z - long * .6), (side * (x2 + .002), y + .05, z - long)],
@@ -461,7 +461,7 @@ for f in range(1, LAST + 1):
     body.scale.z = 1 + 0.006 * math.sin(t * 1.7)
     body.rotation_euler = Euler((0, 0.012 * noise(t, 5, .4), 0.03 * noise(t, 6, .35)))
     key(body, 'scale'), key(body, 'rotation_euler')
-    talk_hand.rotation_euler = Euler((-0.10 - 0.42 * energy + 0.05 * noise(t, 8, 1.1), 0.10 * noise(t, 9, .8), 0.12 * noise(t, 10, .7)))
+    talk_hand.rotation_euler = Euler((0.16 - 0.62 * energy + 0.08 * noise(t, 8, 1.1), 0.13 * noise(t, 9, .8), 0.18 * noise(t, 10, .7)))
     key(talk_hand, 'rotation_euler')
     look = Euler((0.05 * noise(t, 11, .5), 0, 0.10 * round(noise(t, 12, .55) * 2) / 2))
     for g in gaze:
