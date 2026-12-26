@@ -42,6 +42,12 @@ class Photo(unittest.TestCase):
         self.assertEqual(run([0.70])[0][2], 0.70)
         self.assertEqual(run([0.65, 0.64])[1], '0.65')
 
+    def test_reference_photos_most_like_the_others_are_chosen(self):
+        photos = [(200, v, str(v)) for v in (10, 11, 12, 13, 40)] + [(90, 11.5, 'small')]
+        chosen = ap.choose(photos, lambda a, b: -abs(a - b), 3)
+        self.assertEqual({p[2] for p in chosen}, {'11', '12', '13'} if chosen[0][1] != 10 else {'10', '11', '12'})
+        self.assertNotIn('40', [p[2] for p in chosen])
+
     def test_flagged_scene_is_asked_again_without_the_pose(self):
         result, _, asked = run(['Your output has been flagged', 0.66])
         self.assertEqual(result[2], 0.66)

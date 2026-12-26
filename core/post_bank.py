@@ -94,7 +94,7 @@ def remake_if_stale(date, log=log, n=0):
     log(f'{post_id}: its job was older than the picture, made again')
 
 
-def main(days=3):
+def main(days=1):  # one day until he has approved the new face; then more days ahead again
     POSTS.mkdir(parents=True, exist_ok=True)
     start = today()
     for old in POSTS.glob('ig-*'):  # posts whose day has passed are not needed any more
