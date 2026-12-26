@@ -16,7 +16,9 @@ crypto.subtle.timingSafeEqual ??= (a, b) => a.length === b.length && a.every((va
 
 // Instagram is paused by the owner (2026-12-21); the tests below check its slots as they work once it is back on.
 test('a paused Instagram makes no jobs', () => {
-  assert.equal(instagramPaused, true);  // owner, 2026-12-21: paused for a week
+  assert.equal(instagramPaused, false);  // owner, 2026-12-27: a photo and a story every day again, only his own face
+  assert.equal(settings.instagram.reel_daily, false);  // Instagram and YouTube stay separate: no story reels
+  assert.equal(settings.instagram.live, false);  // until he says so
   assert.deepEqual(instagramSlots('2026-12-25', {...settings, instagram: {...settings.instagram, paused: true}}), []);
 });
 

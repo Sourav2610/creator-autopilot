@@ -1,13 +1,11 @@
 """Feed photos of the owner's own AI avatar in a new place: the face stays his, only clothes and scene change.
 
 The stage looks (assets/looks/look_*.jpg) are the approved avatar of Sourav; his real photos are never used.
-An image model that edits from a reference picture puts that same man into the day's scene. Every result is
-checked against the reference face (OpenCV SFace, the same check the reels pass); only a picture that keeps
-his face is returned, otherwise the next engine or seed is tried.
+An image model that edits from reference pictures puts that same man into the day's scene. Every result is checked
+against the reference face (OpenCV SFace); a picture that does not keep his face is never sent for approval.
 
-Engines, in order (all free): Cloudflare Workers AI FLUX.2 [dev] and FLUX.2 [klein] (reference images, free
-daily neurons), Gemini image, then FLUX.1 Kontext on a free Hugging Face GPU (daily ZeroGPU quota).
-Pictures are made days ahead (core/post_bank.py) right after the free quotas refill.
+Engine: FLUX.2 on Cloudflare Workers AI, 10,000 free neurons a day (about five pictures). Gemini's picture API has no
+free quota. Pictures are made days ahead (core/post_bank.py) right after the quota refills.
 """
 import json
 import os
@@ -18,7 +16,8 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 LOOKS = Path(__file__).resolve().parent.parent / 'assets' / 'looks'
-SAME_FACE = 0.72  # SFace cosine; the reel gate uses the same limit
+SAME_FACE = 0.62  # SFace cosine against his close-ups; the owner still approves every picture himself
+GOOD_FACE = 0.68  # good enough to stop trying
 
 
 def _multipart(fields, files):
@@ -32,18 +31,18 @@ def _multipart(fields, files):
     return body + f'--{boundary}--\r\n'.encode(), f'multipart/form-data; boundary={boundary}'
 
 
-def _cloudflare(model, reference, prompt, seed, width, height):
+def _cloudflare(model, closeups, prompt, seed, width, height, extra=None):
     import base64
     account = os.environ.get('CLOUDFLARE_ACCOUNT_ID', '').strip()
     token = os.environ.get('CLOUDFLARE_AI_TOKEN', '').strip()
     if not account or not token:
         raise RuntimeError('no Cloudflare AI credentials')
-    body, kind = _multipart({'prompt': prompt[:2000], 'width': width, 'height': height, 'seed': seed},
-                            {'input_image_0': ('reference.jpg', Path(reference).read_bytes())})
+    body, kind = _multipart({'prompt': prompt[:2000], 'width': width, 'height': height, 'seed': seed, **(extra or {})},
+                            {f'input_image_{n}': (f'{n}.jpg', data) for n, data in enumerate(closeups)})
     request = Request(f'https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}', data=body,
                       method='POST', headers={'Authorization': f'Bearer {token}', 'Content-Type': kind})
     try:
-        with urlopen(request, timeout=180) as response:
+        with urlopen(request, timeout=240) as response:
             raw = response.read()
     except HTTPError as error:
         raise RuntimeError(f'HTTP {error.code}: {error.read(300).decode("utf-8", "replace")}') from None
@@ -56,90 +55,66 @@ def _cloudflare(model, reference, prompt, seed, width, height):
     return base64.b64decode(image)
 
 
-def _kontext(reference, prompt, seed, width, height):
-    from gradio_client import Client, handle_file
-    token = os.environ.get('HF_TOKEN') or None
-    try:
-        client = Client('black-forest-labs/FLUX.1-Kontext-Dev', token=token, verbose=False)
-    except TypeError:
-        client = Client('black-forest-labs/FLUX.1-Kontext-Dev', hf_token=token, verbose=False)
-    result = client.predict(handle_file(str(reference)), prompt, seed, False, 2.5, 28, api_name='/infer')
-    first = result[0] if isinstance(result, (list, tuple)) else result
-    path = first.get('path') if isinstance(first, dict) else first
-    return Path(path).read_bytes()
+CLOSEUPS = ('look_11.jpg', 'look_06.jpg', 'look_03.jpg')  # the looks in which his face is largest
 
 
-def _gemini(reference, prompt, seed, width, height):
-    import base64
-    key = os.environ.get('GEMINI_API_KEY', '').strip()
-    if not key:
-        raise RuntimeError('no Gemini key')
-    body = {'contents': [{'parts': [
-        {'inlineData': {'mimeType': 'image/jpeg', 'data': base64.b64encode(Path(reference).read_bytes()).decode()}},
-        {'text': prompt + ' Vertical 4:5 portrait photo.'}]}],
-        'generationConfig': {'responseModalities': ['TEXT', 'IMAGE']}}
-    request = Request('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent',
-                      data=json.dumps(body).encode(), method='POST',
-                      headers={'x-goog-api-key': key, 'Content-Type': 'application/json'})
-    try:
-        with urlopen(request, timeout=180) as response:
-            reply = json.load(response)
-    except HTTPError as error:
-        raise RuntimeError(f'HTTP {error.code}: {error.read(300).decode("utf-8", "replace")}') from None
-    for part in ((reply.get('candidates') or [{}])[0].get('content') or {}).get('parts') or []:
-        if part.get('inlineData', {}).get('data'):
-            return base64.b64decode(part['inlineData']['data'])
-    raise RuntimeError('Gemini returned no image')
+def closeups(faces):
+    """Three 512x512 close-ups of the avatar's face and their face features. (With one whole stage picture as the
+    reference the face was a few pixels wide and the match only 0.45-0.51; with these it was 0.64-0.78, 2026-12-27.)"""
+    import cv2
+    pictures, features = [], []
+    for name in CLOSEUPS:
+        image = cv2.imread(str(LOOKS / name))
+        x, y, w, h = faces.box(image)
+        side = int(max(w, h) * 2.0)
+        left, top = max(0, int(x + w / 2) - side // 2), max(0, int(y + h / 2) - int(side * 0.55))
+        crop = cv2.resize(image[top:top + side, left:left + side], (512, 512), interpolation=cv2.INTER_LANCZOS4)
+        pictures.append(cv2.imencode('.jpg', crop, [cv2.IMWRITE_JPEG_QUALITY, 95])[1].tobytes())
+        features.append(faces.feature(crop))
+    return pictures, features
 
 
+# (name, model, seeds tried, extra fields). klein-9b looks most natural and costs about 1,550 of the 10,000 free
+# neurons a day; [dev] costs about 4,100, so it is only tried when klein is not answering.
 ENGINES = [
-    ('cloudflare flux-2-dev', lambda *a: _cloudflare('@cf/black-forest-labs/flux-2-dev', *a), (11, 29)),
-    ('cloudflare flux-2-klein', lambda *a: _cloudflare('@cf/black-forest-labs/flux-2-klein-9b', *a), (11, 29)),
-    ('gemini image', _gemini, (11,)),
-    ('hf kontext', _kontext, (11,)),
+    ('cloudflare flux-2-klein', '@cf/black-forest-labs/flux-2-klein-9b', (0, 1), {}),
+    ('cloudflare flux-2-dev', '@cf/black-forest-labs/flux-2-dev', (0,), {'steps': 20}),
 ]
 
 
-def references():
-    return sorted(LOOKS.glob('look_*.jpg'))
-
-
-def scene(outfit, place, pose, output, day, log=print, width=1080, height=1344):
+def scene(outfit, place, pose, output, day, log=print, width=1024, height=1280):
     """Make the owner's avatar in `place` wearing `outfit`; returns (engine, look name, face score).
 
     Raises RuntimeError when no engine kept his face (the post is then not sent for approval)."""
     import cv2
     from core import quality
-    looks = references()
-    if not looks:
-        raise RuntimeError('no avatar looks in assets/looks')
-    reference = looks[int(day) % len(looks)]
     faces = quality._Faces()
-    wanted = faces.feature(cv2.imread(str(reference)))
-    prompt = (f'Photo of this exact same man (keep his face, moustache, hairstyle, skin tone and build exactly as in '
-              f'the reference). He is now in {place}, wearing {outfit}. {pose} Remove the stage, microphone and neon '
-              'sign completely. Candid Instagram photo, natural light, photorealistic, 50mm lens, sharp focus on '
-              'his face, no text, no watermark. Everyday clothes only, no wedding or festive wear. If a car or bike '
-              'is visible its number plate is hidden or out of frame.')
-    best = (0.0, None, None)
-    tried = []
-    for name, engine, seeds in ENGINES:
+    pictures, wanted = closeups(faces)
+    prompt = ('Images 0, 1 and 2 are close-ups of the same man. Make a new candid Instagram photo of exactly this man: '
+              'identical face, same thick black handlebar moustache, same nose, eyes, eyebrows, jaw, wavy black hair and '
+              f'skin tone as in the images. He is in {place}, wearing {outfit}. {pose} Waist-up framing, his face clearly '
+              'visible. Photorealistic, real skin texture, natural light, 50mm lens, no text, no watermark, no microphone, '
+              'no neon sign. Everyday clothes only. Any number plate is out of frame.')
+    best, tried = (0.0, None, None), []
+    for name, model, seeds, extra in ENGINES:
         for seed in seeds:
             try:
-                data = engine(reference, prompt, seed, width, height)
+                data = _cloudflare(model, pictures, prompt, int(day) * 7 + seed, width, height, extra)
             except Exception as error:
-                log(f'photo {name} (seed {seed}) failed: {str(error)[:200]}')
+                log(f'photo {name} failed: {str(error)[:200]}')
                 tried.append(f'{name}: error')
                 break  # this engine is down or out of quota today: next engine
             candidate = Path(output).with_name(f'candidate_{len(tried)}.jpg')
             candidate.write_bytes(data)
             found = faces.feature(cv2.imread(str(candidate)))
-            score = faces.same(wanted, found) if found is not None and wanted is not None else 0.0
-            log(f'photo {name} (seed {seed}, {reference.name}): face match {score:.3f}')
+            score = max(faces.same(w, found) for w in wanted) if found is not None else 0.0
+            log(f'photo {name} (try {seed + 1}): face match {score:.3f}')
             tried.append(f'{name}: {score:.2f}')
             if score > best[0]:
                 best = (score, candidate, name)
-            if score >= SAME_FACE:
-                shutil.copyfile(candidate, output)
-                return name, reference.name, round(score, 3)
+            if score >= GOOD_FACE:
+                break
+        if best[0] >= SAME_FACE:
+            shutil.copyfile(best[1], output)
+            return best[2], 'close-ups', round(best[0], 3)
     raise RuntimeError(f'chehra avatar se nahi mila ({", ".join(tried) or "koi engine nahi chala"})')

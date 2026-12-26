@@ -58,7 +58,7 @@ def make_story(date):
     engine, look, score = avatar_photo.scene(plan.get('outfit', 'a casual shirt with jeans'),
                                              plan.get('place', plan.get('name') or plan.get('theme', 'nature')), pose,
                                              POSTS / f'{story_id}.jpg', date.toordinal() + 3, log=log,
-                                             width=1080, height=1920)
+                                             width=864, height=1536)
     (POSTS / f'{story_id}.json').write_text(json.dumps({'engine': engine, 'look': look, 'face_match': score},
                                                        indent=1), encoding='utf-8')
     for leftover in POSTS.glob('candidate_*.jpg'):

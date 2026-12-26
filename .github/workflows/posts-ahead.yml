@@ -1,11 +1,11 @@
 name: Feed photos ahead
 run-name: 'Feed photos ahead ${{ github.event_name }}'
 # Makes the next days' face-checked avatar photos right after the free image quotas refill
-# (Cloudflare at 05:30 IST; Hugging Face about a day after its last use), then commits them to assets/posts.
+# (Cloudflare at 05:30 IST), then commits them to assets/posts.
 on:
   schedule:
     - cron: '10 0 * * *'   # 05:40 IST, before the day's AI text uses the Cloudflare allowance
-    - cron: '30 11 * * *'  # 17:00 IST, second chance (Gemini, Hugging Face)
+    - cron: '30 11 * * *'  # 17:00 IST, second chance
   workflow_dispatch:
 permissions:
   contents: write
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: python -m pip install --quiet numpy pillow opencv-python-headless gradio_client
+      - run: python -m pip install --quiet numpy pillow opencv-python-headless
       - name: Make photos ahead
         env:
           PYTHONUNBUFFERED: '1'

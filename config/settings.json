@@ -224,7 +224,7 @@
       "2027-01-26": {
         "name": "Republic Day",
         "outfit": "a plain white cotton kurta with a tricolour scarf",
-        "place": "in front of India Gate with the Indian flag waving in the morning sky",
+        "place": "a rooftop terrace with the Indian flag waving in the morning sky",
         "greeting": "Happy Republic Day"
       },
       "2027-08-15": {
@@ -241,8 +241,8 @@
       }
     },
     "reel_daily": false,
-    "paused": true,
-    "paused_note": "owner 2026-12-21: Instagram paused for a week (he posts himself); review on 2026-12-28",
+    "paused": false,
+    "paused_note": "owner 2026-12-27: one photo and one story of his avatar every day, nothing from YouTube; posting stays locked until he says live karo",
     "reel_looks": [
       "doodle"
     ]

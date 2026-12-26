@@ -32,7 +32,7 @@ class Stock(unittest.TestCase):
     def test_bank_writes_shorts_before_films_and_respects_the_start_date(self):
         with mock.patch.object(bank, 'now', lambda: dt.datetime(2027, 1, 8, 9, 0)), \
                 mock.patch.dict(bank.SETTINGS['youtube'], only_films=False):
-            slots = bank.slots(10)
+            slots = [s for s in bank.slots(10) if s['platform'] == 'youtube']
         self.assertEqual([s['id'] for s in slots if s['kind'] != 'short'], ['yt-2027-01-17-1'])
         self.assertEqual(slots[-1]['kind'], 'long')
 

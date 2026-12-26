@@ -159,7 +159,7 @@ def photo(job):
             'look': look, 'face_match': score, 'owner_face': True}
     try:
         telegram.photo(OUT / 'post.jpg', f'📸 FEED POST {date:%a %d %b} 09:00 (exact jo post hoga, 4:5)\n'
-                                         f'Theme: {theme} · chehra jaanch {score:.2f} ✅\n\n{caption}'[:1000])
+                                         f'Theme: {theme} · AI photo · chehra match {score:.2f}\n\n{caption}'[:1000])
         telegram.document(OUT / 'post.jpg', 'Full quality post file')
     except Exception as error:
         log(f'Telegram preview failed: {error}')
@@ -217,7 +217,7 @@ def avatar_story(job, date, plan, text, pose, festival=False):
         try:
             _, look, score = avatar_photo.scene(plan.get('outfit', 'a casual shirt with jeans'),
                                                 plan.get('place', plan.get('name') or plan.get('theme', 'nature')),
-                                                pose, picture, date.toordinal() + 3, log=log, width=1080, height=1920)
+                                                pose, picture, date.toordinal() + 3, log=log, width=864, height=1536)
         except RuntimeError as error:
             raise Held(str(error)) from None
     devanagari = media_devanagari(text)
