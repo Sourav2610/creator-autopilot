@@ -1,0 +1,51 @@
+name: 3D reel render
+# Renders labs/reel3d in Blender, split over many free machines. Started by hand; it publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      parts: {description: 'JSON list of machine numbers', default: '[0]'}
+      of: {description: 'How many machines share the film', default: '20'}
+      last: {description: 'Last frame', default: '684'}
+      step: {description: 'Every n-th frame', default: '1'}
+      percent: {description: 'Size, percent of 1080x1920', default: '75'}
+      samples: {description: 'Light samples', default: '24'}
+permissions:
+  contents: read
+env:
+  BLENDER: blender-5.3.1-linux-x64
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/cache@v4
+        with: {path: blender.tar.xz, key: '${{ env.BLENDER }}'}
+      - name: Blender from its own site, checksum checked
+        run: |
+          test -f blender.tar.xz || curl -fsSL --retry 4 -o blender.tar.xz "https://download.blender.org/release/Blender5.3/$BLENDER.tar.xz"
+          want=$(curl -fsSL --retry 4 https://download.blender.org/release/Blender5.3/blender-5.3.1.sha256 | grep "$BLENDER.tar.xz" | cut -d' ' -f1)
+          echo "$want  blender.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/b" && tar -xf blender.tar.xz -C "$RUNNER_TEMP/b" --strip-components=1
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0 >/dev/null
+      - name: Render
+        env:
+          PART: ${{ matrix.part }}
+          OF: ${{ inputs.of }}
+          LAST: ${{ inputs.last }}
+          STEP: ${{ inputs.step }}
+          PERCENT: ${{ inputs.percent }}
+          SAMPLES: ${{ inputs.samples }}
+        run: |
+          size=$(( (LAST + OF - 1) / OF )); from=$(( PART * size + 1 )); to=$(( from + size - 1 ))
+          mkdir -p out && set -o pipefail
+          "$RUNNER_TEMP/b/blender" -b --factory-startup -P labs/reel3d/scene.py -- "$PWD/out" "$from" "$to" "$STEP" "$PERCENT" "$SAMPLES" | grep -E --line-buffered 'FRAME|rror' | while read -r l; do echo "$(date +%T) $l"; done
+          ls out | wc -l
+      - uses: actions/upload-artifact@v4
+        with: {name: 'part-${{ matrix.part }}', path: out, retention-days: 3}
