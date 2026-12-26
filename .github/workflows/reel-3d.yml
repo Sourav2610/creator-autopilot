@@ -30,8 +30,7 @@ jobs:
       - name: Blender from its own site, checksum checked
         run: |
           test -f blender.tar.xz || curl -fsSL --retry 4 -o blender.tar.xz "https://download.blender.org/release/Blender5.3/$BLENDER.tar.xz"
-          want=$(curl -fsSL --retry 4 https://download.blender.org/release/Blender5.3/blender-5.3.1.sha256 | grep "$BLENDER.tar.xz" | cut -d' ' -f1)
-          echo "$want  blender.tar.xz" | sha256sum -c -
+          echo "32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe  blender.tar.xz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/b" && tar -xf blender.tar.xz -C "$RUNNER_TEMP/b" --strip-components=1
           sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0 >/dev/null
       - name: Render
