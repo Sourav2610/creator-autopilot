@@ -107,8 +107,8 @@ def main(days=3):
         return log('daily post is off')
     stories = SETTINGS['instagram'].get('story') is not False
     # Posts first for every day ahead, then the stories: the morning post matters most when quota is short.
-    work = [(f'ig-{start + dt.timedelta(days=a)}-0', make, start + dt.timedelta(days=a)) for a in range(days + 1)]
-    work += [(f'ig-{start + dt.timedelta(days=a)}-1', make_story, start + dt.timedelta(days=a)) for a in range(days + 1)
+    work = [(f'ig-{start + dt.timedelta(days=a)}-0', make, start + dt.timedelta(days=a)) for a in range(1, days + 1)]
+    work += [(f'ig-{start + dt.timedelta(days=a)}-1', make_story, start + dt.timedelta(days=a)) for a in range(1, days + 1)
              if stories or str(start + dt.timedelta(days=a)) in SETTINGS['instagram'].get('festivals', {})]
     for item_id, maker, date in work:
         if ready(item_id):
@@ -119,7 +119,8 @@ def main(days=3):
             for leftover in POSTS.glob('candidate_*.jpg'):
                 leftover.unlink()
             log(f'{item_id} not made yet: {error}')
-            break  # the free quotas are spent for now; the next run continues
+            if isinstance(error, avatar_photo.Spent):
+                break  # the free quota is spent for now; the next run continues
 
 
 def remake(days=3):

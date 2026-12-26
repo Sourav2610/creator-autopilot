@@ -74,12 +74,12 @@ def closeups(faces):
     return pictures, features
 
 
-# (name, model, seeds tried, extra fields). klein-9b looks most natural and costs about 1,550 of the 10,000 free
-# neurons a day; [dev] costs about 4,100, so it is only tried when klein is not answering.
-ENGINES = [
-    ('cloudflare flux-2-klein', '@cf/black-forest-labs/flux-2-klein-9b', (0, 1), {}),
-    ('cloudflare flux-2-dev', '@cf/black-forest-labs/flux-2-dev', (0,), {'steps': 20}),
-]
+# About 1,550 of the 10,000 free neurons a picture. ([dev] costs 4,100 and kept his face less reliably: 0.78, then 0.52.)
+NAME, MODEL, TRIES = 'cloudflare flux-2-klein', '@cf/black-forest-labs/flux-2-klein-9b', 3
+
+
+class Spent(RuntimeError):
+    """The day's free quota is used up, or the service is down: no other picture can be made now either."""
 
 
 def scene(outfit, place, pose, output, day, log=print, width=1024, height=1280):
@@ -90,31 +90,36 @@ def scene(outfit, place, pose, output, day, log=print, width=1024, height=1280):
     from core import quality
     faces = quality._Faces()
     pictures, wanted = closeups(faces)
-    prompt = ('Images 0, 1 and 2 are close-ups of the same man. Make a new candid Instagram photo of exactly this man: '
+    prompt = ('Images 0, 1 and 2 are close-ups of the same man. Make a new candid photo of exactly this man: '
               'identical face, same thick black handlebar moustache, same nose, eyes, eyebrows, jaw, wavy black hair and '
-              f'skin tone as in the images. He is in {place}, wearing {outfit}. {pose} Waist-up framing, his face clearly '
-              'visible. Photorealistic, real skin texture, natural light, 50mm lens, no text, no watermark, no microphone, '
-              'no neon sign. Everyday clothes only. Any number plate is out of frame.')
-    best, tried = (0.0, None, None), []
-    for name, model, seeds, extra in ENGINES:
-        for seed in seeds:
-            try:
-                data = _cloudflare(model, pictures, prompt, int(day) * 7 + seed, width, height, extra)
-            except Exception as error:
-                log(f'photo {name} failed: {str(error)[:200]}')
-                tried.append(f'{name}: error')
-                break  # this engine is down or out of quota today: next engine
-            candidate = Path(output).with_name(f'candidate_{len(tried)}.jpg')
-            candidate.write_bytes(data)
-            found = faces.feature(cv2.imread(str(candidate)))
-            score = max(faces.same(w, found) for w in wanted) if found is not None else 0.0
-            log(f'photo {name} (try {seed + 1}): face match {score:.3f}')
-            tried.append(f'{name}: {score:.2f}')
-            if score > best[0]:
-                best = (score, candidate, name)
-            if score >= GOOD_FACE:
+              f'skin tone as in the images. He is in {place}, wearing {outfit}. {{pose}}Waist-up framing, face clearly '
+              'visible and looking near the camera. Photorealistic, real skin texture, natural light, 50mm lens, soft '
+              'background, no text, no microphone, no neon sign.')
+    best, tried = (0.0, None), []
+    for number in range(TRIES):
+        # The service's filter sometimes flags a harmless everyday scene; the next try then goes without the pose line.
+        words = prompt.replace('{pose}', pose.strip() + ' ' if pose and 'flagged' not in tried else '')
+        try:
+            data = _cloudflare(MODEL, pictures, words, int(day) * 7 + number, width, height)
+        except Exception as error:
+            log(f'photo {NAME} failed: {str(error)[:200]}')
+            if 'flagged' not in str(error):
+                if best[0] < SAME_FACE:
+                    raise Spent(f'{NAME}: {str(error)[:160]}') from None
                 break
-        if best[0] >= SAME_FACE:
-            shutil.copyfile(best[1], output)
-            return best[2], 'close-ups', round(best[0], 3)
-    raise RuntimeError(f'chehra avatar se nahi mila ({", ".join(tried) or "koi engine nahi chala"})')
+            tried.append('flagged')
+            continue
+        candidate = Path(output).with_name(f'candidate_{number}.jpg')
+        candidate.write_bytes(data)
+        found = faces.feature(cv2.imread(str(candidate)))
+        score = max(faces.same(w, found) for w in wanted) if found is not None else 0.0
+        log(f'photo {NAME} (try {number + 1}): face match {score:.3f}')
+        tried.append(f'{score:.2f}')
+        if score > best[0]:
+            best = (score, candidate)
+        if score >= (SAME_FACE if number else GOOD_FACE):  # a second picture only for a clearly better face
+            break
+    if best[0] < SAME_FACE:
+        raise RuntimeError(f'chehra avatar se nahi mila ({", ".join(tried)})')
+    shutil.copyfile(best[1], output)
+    return NAME, 'close-ups', round(best[0], 3)
