@@ -1,0 +1,58 @@
+{
+ "grade": "bw",
+ "photos": [
+  {
+   "id": "cell",
+   "file": "cell.jpg",
+   "kind": "color"
+  },
+  {
+   "id": "morrishead",
+   "file": "morrishead.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "grid",
+   "file": "grid.jpg",
+   "kind": "color"
+  },
+  {
+   "id": "vent",
+   "file": "vent.jpg",
+   "kind": "color"
+  },
+  {
+   "id": "john",
+   "file": "john.jpg",
+   "kind": "photo",
+   "crop": [
+    0,
+    0,
+    1,
+    0.84
+   ]
+  },
+  {
+   "id": "clarence",
+   "file": "clarence.jpg",
+   "kind": "photo",
+   "crop": [
+    0,
+    0.02,
+    1,
+    0.98
+   ]
+  },
+  {
+   "id": "island",
+   "file": "island.jpg",
+   "kind": "color",
+   "crop": [
+    0.02,
+    0.02,
+    0.93,
+    0.98
+   ]
+  }
+ ]
+}

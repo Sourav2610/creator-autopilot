@@ -1,0 +1,207 @@
+{
+ "topic": "Amelia Earhart 1937: duniya ka chakkar lagate hue gayab hui pilot",
+ "summary": "Amelia Earhart and Fred Noonan vanished near Howland Island on 2 July 1937; bones found in 1940 were lost and a 2024 sonar find was a rock.",
+ "lines": [
+  [
+   "ये औरत इस जहाज़ में बैठी... और आज तक नहीं लौटी।",
+   0.35
+  ],
+  [
+   "नाम था, अमीलिया ईयरहार्ट। अटलांटिक महासागर, अकेले पार करने वाली पहली महिला पायलट।",
+   0.35
+  ],
+  [
+   "1937 में उनका सपना था, पूरी दुनिया का चक्कर। साथ थे नेविगेटर, फ़्रेड नूनन।",
+   0.3
+  ],
+  [
+   "35 हज़ार किलोमीटर पूरे हो चुके थे। अब बस, प्रशांत महासागर बाकी था।",
+   0.35
+  ],
+  [
+   "2 जुलाई को, न्यू गिनी से उड़ान भरी। मंज़िल थी, हाउलैंड।",
+   0.3
+  ],
+  [
+   "सिर्फ़ 2 किलोमीटर लंबा टापू... इतने बड़े समंदर में, बस एक बिंदु।",
+   0.35
+  ],
+  [
+   "वहाँ एक अमेरिकी जहाज़, रेडियो पर उनका इंतज़ार कर रहा था।",
+   0.3
+  ],
+  [
+   "उनकी आवाज़ साफ़ आ रही थी। लेकिन जहाज़ का जवाब, उन तक नहीं पहुँच रहा था।",
+   0.4
+  ],
+  [
+   "सुबह उनका आख़िरी संदेश आया। और फिर... ख़ामोशी।",
+   0.8
+  ],
+  [
+   "अमेरिका ने उस दौर की सबसे महँगी खोज चलाई। लेकिन एक टुकड़ा तक नहीं मिला।",
+   0.35
+  ],
+  [
+   "ज़्यादातर जानकार मानते हैं, ईंधन ख़त्म हुआ, और जहाज़ समंदर में गिर गया।",
+   0.35
+  ],
+  [
+   "मगर 1940 में, एक सुनसान टापू पर इंसानी हड्डियाँ मिलीं। जाँच हुई... और फिर वो हड्डियाँ ही खो गईं।",
+   0.35
+  ],
+  [
+   "2024 में, समंदर के नीचे जहाज़ जैसी चीज़ दिखी। पास जाकर देखा... तो पत्थर निकला।",
+   0.4
+  ],
+  [
+   "आपको क्या लगता है? वो समंदर में गिरीं... या किसी टापू पर उतरी थीं?",
+   0
+  ]
+ ],
+ "moods": [
+  [
+   1,
+   "tension"
+  ]
+ ],
+ "lift": {
+  "6": 235,
+  "12": 165
+ },
+ "no_captions": [
+  14
+ ],
+ "packed": {
+  "keyword": "Amelia Earhart",
+  "title": "Amelia Earhart: आसमान में खो गई पायलट का रहस्य",
+  "description": "2 जुलाई 1937 को Amelia Earhart और Fred Noonan दुनिया का चक्कर लगाते हुए प्रशांत महासागर के ऊपर ग़ायब हो गए। रेडियो पर आख़िरी संदेश, 1940 में मिली हड्डियाँ, और 2024 की सोनार तस्वीर का सच। आपको क्या लगता है?",
+  "tags": [
+   "Amelia Earhart",
+   "Amelia Earhart in Hindi",
+   "Amelia Earhart mystery",
+   "Fred Noonan",
+   "Howland Island",
+   "missing plane 1937",
+   "gayab pilot",
+   "unsolved mystery Hindi",
+   "rahasya",
+   "history in Hindi",
+   "Kahani Ka Saboot"
+  ],
+  "hashtags": [
+   "AmeliaEarhart",
+   "Mystery",
+   "History"
+  ]
+ },
+ "facts": {
+  "enough": true,
+  "people": [
+   {
+    "name": "Amelia Earhart",
+    "name_hi": "अमीलिया ईयरहार्ट",
+    "role": "pilot"
+   },
+   {
+    "name": "Fred Noonan",
+    "name_hi": "फ़्रेड नूनन",
+    "role": "navigator"
+   }
+  ],
+  "facts": [
+   {
+    "fact": "About 35,000 km were done when they reached New Guinea; they left Lae for Howland Island on 2 July 1937.",
+    "source": "S1"
+   },
+   {
+    "fact": "The cutter Itasca heard her clearly, but she could not hear the ship.",
+    "source": "S1"
+   },
+   {
+    "fact": "The search until 19 July cost 4 million dollars, the costliest in US history up to then; nothing was found.",
+    "source": "S1"
+   },
+   {
+    "fact": "Bones found on Gardner Island (Nikumaroro) in 1940 were measured in Fiji and later lost.",
+    "source": "S2"
+   },
+   {
+    "fact": "A plane-like sonar image reported in January 2024 turned out to be rock.",
+    "source": "S3, S4"
+   }
+  ]
+ },
+ "sources": [
+  {
+   "title": "Amelia Earhart, Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Amelia_Earhart"
+  },
+  {
+   "title": "Speculation on the disappearance of Amelia Earhart and Fred Noonan, Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Speculation_on_the_disappearance_of_Amelia_Earhart_and_Fred_Noonan"
+  },
+  {
+   "title": "NPR, 29 January 2024: possible plane found by sonar",
+   "url": "https://www.npr.org/2024/01/29/1227574179/amelia-earharts-lost-plane-howland-island"
+  },
+  {
+   "title": "Wall Street Journal: now he says it was rock",
+   "url": "https://www.wsj.com/science/environment/an-adventurer-thought-he-found-amelia-earharts-plane-now-he-says-it-was-rock-466309d2"
+  },
+  {
+   "title": "Amelia Earhart, Smithsonian National Air and Space Museum",
+   "url": "https://airandspace.si.edu/amelia-earhart"
+  }
+ ],
+ "credits": [
+  {
+   "title": "Amelia Earhart - GPN-2002-000211 (restored)",
+   "credit": "Smithsonian Institution",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Amelia_Earhart_-_GPN-2002-000211_%28restored%29.jpg"
+  },
+  {
+   "title": "Amelia Earhart at Derry",
+   "credit": "National Library of Ireland",
+   "licence": "No restrictions",
+   "page": "https://commons.wikimedia.org/wiki/File:Amelia_Earhart_at_Derry.jpg"
+  },
+  {
+   "title": "Amelia Earhart and Fred Noonan",
+   "credit": "SDASM Archives",
+   "licence": "No restrictions",
+   "page": "https://commons.wikimedia.org/wiki/File:Amelia_Earhart_and_Fred_Noonan.jpg"
+  },
+  {
+   "title": "Earhart-electra 10",
+   "credit": "Lockheed Aircraft since 1913",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Earhart-electra_10.jpg"
+  },
+  {
+   "title": "Howland Island NWR",
+   "credit": "USFWS",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Howland_Island_NWR.jpg"
+  },
+  {
+   "title": "USCGC Itasca",
+   "credit": "US Coast Guard",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:USCGC_Itasca.jpg"
+  },
+  {
+   "title": "Amelia earhart 1937",
+   "credit": "New York World-Telegram",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Amelia_earhart_1937.jpg"
+  },
+  {
+   "title": "Nikumaroro Atoll 2014",
+   "credit": "NASA Earth Observatory",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Nikumaroro_Atoll_2014.jpg"
+  }
+ ]
+}

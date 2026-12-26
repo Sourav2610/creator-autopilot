@@ -778,8 +778,10 @@ class BigText(Item):
         tw0 = text_width(res, self.text, self.size, self.font, tr)
         if self.bar is not None:
             bu = ease_out_cubic(ramp(t, self.t_in - 0.1, 0.35))
-            bh = self.size * self.bar_h
-            c.drawRect(skia.Rect.MakeXYWH(self.x - tw0 / 2 - self.size * 0.15, self.y + self.size * 0.063 - bh, (tw0 + self.size * 0.3) * bu, bh),
+            # Hindi vowel signs hang below the line: the bar has to reach under them, or they vanish on a dark photo
+            drop = 0.27 if self.bar_h > 0.6 and re.search("[\u0941-\u0944\u093c\u094d]", self.text) else 0.063
+            bh = self.size * (self.bar_h + drop - 0.063)
+            c.drawRect(skia.Rect.MakeXYWH(self.x - tw0 / 2 - self.size * 0.15, self.y + self.size * drop - bh, (tw0 + self.size * 0.3) * bu, bh),
                        paint(self.bar, 0.92 * self.fade(t)))
         if self.grunge:
             c.saveLayerAlpha(None, 255)

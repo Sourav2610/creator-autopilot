@@ -1,0 +1,6 @@
+{"maps":[{"name":"pac","source":"https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json","object":"countries",
+"keep":["Papua New Guinea"],"clip":[140.9,-15.5,186.5,13.5],"frame":[140,-17,188,15],
+"projection":{"type":"equirect","lon0":164,"lat0":0},
+"neighbors":{"source":"https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json","object":"countries","clip":[140.2,-16.8,179.9,14.8],
+"keep":["Solomon Is.","Vanuatu","Kiribati","Nauru","Marshall Is.","Micronesia","Indonesia","Australia"]},
+"places":{"Lae":[-6.73,147.0],"Howland":[0.81,183.38]}}]}

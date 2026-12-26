@@ -183,7 +183,7 @@ class Wall:
 
     def tag(self, text, x, y, size, t, back=RED, room=4600, **kw):
         kw.setdefault('hit', 0.6)
-        return self.add(BigText(text, x, y, self.fit(text, size, room), t, bar=back, bar_h=0.98,
+        return self.add(BigText(text, x, y, self.fit(text, size, room), t, bar=back, bar_h=1.0,
                                 rgb=CREAM if back in (RED, GREY) else INK, shadow=False, grunge=False, **kw))
 
     def shot(self, t, x, y, zoom, rot=0.0, radius=None, strength=0.25):
@@ -214,3 +214,198 @@ class Wall:
             self.add(BigText(text, x, y + dy / zoom, self.fit(text, size / zoom, room), at, bar=back, bar_h=0.98, rgb=rgb,
                              shadow=False, grunge=False, z=90, hit=hit))
         return self.film
+
+
+class NightBay(Item):
+    """Drawn night sea: an island prison with a turning light, and a small raft with three men that fades from sight."""
+    z = 10
+
+    def __init__(self, x, y, w, h, t_in, t_go, gone):
+        super().__init__(t_in, sfx=False)
+        self.x, self.y, self.w, self.h, self.go, self.gone = x, y, w, h, t_go, gone
+        self.stars = np.random.default_rng(3).random((90, 3))
+
+    def bounds(self, res):
+        return skia.Rect.MakeXYWH(self.x - self.w, self.y - self.h, 2 * self.w, 2 * self.h)
+
+    def draw(self, c, res, t):
+        W, H = self.w, self.h
+        a = ease_out_cubic(ramp(t, self.t_in, 0.4))
+        if a <= 0:
+            return
+        c.save(); c.translate(self.x, self.y); c.rotate(0.6)
+        c.drawRect(skia.Rect.MakeXYWH(-W / 2 - 110, -H / 2 - 60, W + 220, H + 220), paint((0, 0, 0), 0.5 * a, blur=70))
+        c.drawRect(skia.Rect.MakeXYWH(-W / 2 - 110, -H / 2 - 110, W + 220, H + 220), paint((236, 233, 226), a))
+        c.clipRect(skia.Rect.MakeXYWH(-W / 2, -H / 2, W, H))
+        p = skia.Paint(); p.setShader(skia.GradientShader.MakeLinear([skia.Point(0, -H / 2), skia.Point(0, 0)], [skia.Color(10, 16, 34), skia.Color(52, 78, 104)]))
+        c.drawRect(skia.Rect.MakeXYWH(-W / 2, -H / 2, W, H), p)
+        for x, y, s in self.stars:
+            c.drawCircle((x - 0.5) * W, -H / 2 + y * H * 0.36, 6 + 10 * s, paint((235, 240, 250), (0.35 + 0.4 * s) * (0.7 + 0.3 * math.sin(t * 3 + s * 40))))
+        c.drawCircle(W * 0.3, -H * 0.36, 260, paint((226, 232, 238), 0.25, blur=120)); c.drawCircle(W * 0.3, -H * 0.36, 190, paint((236, 238, 232), 1))
+        sea, tower = -H * 0.02, (-W * 0.13, -H * 0.19)
+        swing = math.sin(t * 1.1) * 0.9                                  # the prison's light sweeps the water
+        beam = skia.Path(); beam.moveTo(*tower)
+        for d in (-0.09, 0.09):
+            beam.lineTo(tower[0] + math.sin(swing + d) * H, tower[1] + math.cos(swing + d) * H * 0.8)
+        beam.close()
+        rock = skia.Path(); rock.moveTo(-W * 0.46, sea + 60)
+        for x, y in ((-0.42, -0.05), (-0.34, -0.085), (-0.2, -0.1), (0.02, -0.1), (0.12, -0.075), (0.2, -0.03), (0.24, 0.02)):
+            rock.lineTo(W * x, sea + H * y)
+        rock.lineTo(W * 0.26, sea + 60); rock.close()
+        dark = paint((9, 12, 18), 1)
+        c.drawPath(rock, dark)
+        c.drawRect(skia.Rect.MakeLTRB(-W * 0.33, sea - H * 0.145, W * 0.03, sea - H * 0.09), dark)
+        c.drawRect(skia.Rect.MakeLTRB(tower[0] - 60, tower[1], tower[0] + 60, sea - H * 0.09), dark)
+        c.drawRect(skia.Rect.MakeLTRB(W * 0.08, sea - H * 0.13, W * 0.1, sea - H * 0.05), dark)
+        for i in range(13):
+            c.drawRect(skia.Rect.MakeXYWH(-W * 0.32 + i * W * 0.026, sea - H * 0.127, 42, 62), paint((250, 206, 120), 0.9 if (i * 7) % 5 else 0.15))
+        for k, col in enumerate(((36, 60, 82), (24, 44, 64), (15, 30, 46), (8, 18, 30))):
+            base = sea + H * 0.13 * k + (0 if k else 30)
+            wave = lambda x: (30 + 45 * k) * (math.sin(x / (420 + 160 * k) + t * (1 + 0.25 * k) + k) + 0.3 * math.sin(x / 170 + t * 1.7))
+            if k == 2:
+                u = ease_in_out(ramp(t, self.go, max(0.5, self.gone - self.go)))
+                x, fade = -W * 0.26 + W * 0.42 * u, 1 - ramp(t, self.gone, 0.9)
+                if fade > 0 and t >= self.go - 0.6:
+                    c.save(); c.translate(x, base - 60 + wave(x)); c.rotate(math.degrees(math.atan2(wave(x + 300) - wave(x - 300), 600)))
+                    k2 = 2.7 - 0.7 * u; c.scale(k2, k2)
+                    man, rim = paint((6, 8, 12), fade), paint((170, 196, 214), 0.75 * fade, stroke=7)
+                    raft = skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(-330, -50, 660, 95), 48, 48)
+                    for q, dx in enumerate((-200, 0, 200)):
+                        lean = 18 * math.sin(t * 3.2 + q)
+                        body = skia.Path(); body.moveTo(dx - 62, -30); body.quadTo(dx - 60 + lean, -190, dx + lean, -190); body.quadTo(dx + 60 + lean, -190, dx + 62, -30); body.close()
+                        c.drawPath(body, man); c.drawPath(body, rim); c.drawCircle(dx + lean * 1.3, -228, 44, man); c.drawCircle(dx + lean * 1.3, -228, 44, rim)
+                    for q, dx in enumerate((-120, 290)):
+                        s = math.sin(t * 3.2 + q)
+                        c.drawLine(dx, -140, dx - 90 + 110 * s, 80, paint((60, 48, 36), fade, stroke=20))
+                    c.drawRRect(raft, paint((46, 52, 46), fade)); c.drawRRect(raft, rim)
+                    c.restore()
+            sheet, crest = skia.Path(), skia.Path()
+            sheet.moveTo(-W / 2, H)
+            for i in range(71):
+                x = -W / 2 + i * W / 70
+                sheet.lineTo(x, base + wave(x)); (crest.lineTo if i else crest.moveTo)(x, base + wave(x))
+            sheet.lineTo(W / 2, H); sheet.close()
+            c.drawPath(sheet, paint(col, 1)); c.drawPath(crest, paint((150, 180, 205), 0.4, stroke=14, blur=4))
+        c.drawPath(beam, paint((255, 240, 190), 0.17, blur=40)); c.drawCircle(*tower, 55, paint((255, 244, 200), 1)); c.drawCircle(*tower, 170, paint((255, 230, 160), 0.5, blur=70))
+        c.restore()
+
+
+def plane():
+    """Twin-engine airliner of the 1930s from above, nose towards +x, 1000 units long."""
+    p = skia.Path()
+    p.addRRect(skia.RRect.MakeRectXY(skia.Rect.MakeLTRB(-480, -46, 420, 46), 46, 46))
+    p.moveTo(170, -30); p.lineTo(90, -620); p.quadTo(40, -660, 10, -620); p.lineTo(-90, -30); p.close()
+    p.moveTo(170, 30); p.lineTo(90, 620); p.quadTo(40, 660, 10, 620); p.lineTo(-90, 30); p.close()
+    p.moveTo(-370, -20); p.lineTo(-420, -230); p.lineTo(-490, -230); p.lineTo(-480, -20); p.close()
+    p.moveTo(-370, 20); p.lineTo(-420, 230); p.lineTo(-490, 230); p.lineTo(-480, 20); p.close()
+    for y in (-215, 215):
+        p.addRRect(skia.RRect.MakeRectXY(skia.Rect.MakeLTRB(40, y - 44, 260, y + 44), 40, 40))
+        p.addRect(skia.Rect.MakeLTRB(262, y - 105, 276, y + 105))
+    p.setFillType(skia.PathFillType.kWinding)
+    return p
+
+
+PLANE = plane()
+
+
+class MapPlane(MapShip):
+    """A plane that flies a map route, turned the way it flies, and then flickers out."""
+    def __init__(self, path, t0, t1, gone, size=1.0):
+        super().__init__(path, t0, t1, gone)
+        self.size = size
+
+    def draw(self, c, res, t):
+        a = min(1, (t - self.t_in) * 5)
+        if t > self.gone:
+            k = (t - self.gone) / 0.8
+            if k >= 1:
+                return
+            a = (1 - k) * (0.25 if int(t * 14) % 2 else 1)
+        pm = skia.PathMeasure(self.path, False)
+        pos, way = pm.getPosTan(pm.getLength() * ramp(t, self.t_in, self.t1 - self.t_in))
+        c.save(); c.translate(pos.x(), pos.y()); c.rotate(math.degrees(math.atan2(way.y(), way.x())) + 2 * math.sin(t * 2)); c.scale(self.size, self.size)
+        c.save(); c.translate(40, 70); c.drawPath(PLANE, paint((0, 0, 0), 0.4 * a, blur=26)); c.restore()
+        c.drawPath(PLANE, paint(CREAM, a, stroke=44)); c.drawPath(PLANE, paint((40, 44, 50), a)); c.restore()
+
+
+class Panel(Item):
+    """A dark instrument screen on the wall; subclasses draw inside it with (0, 0) at its middle."""
+    z = 12
+    back = (12, 24, 22)
+
+    def __init__(self, x, y, w, h, t_in, rot=0.5):
+        super().__init__(t_in, sfx=False)
+        self.x, self.y, self.w, self.h, self.rot = x, y, w, h, rot
+
+    def bounds(self, res):
+        return skia.Rect.MakeXYWH(self.x - self.w, self.y - self.h, 2 * self.w, 2 * self.h)
+
+    def draw(self, c, res, t):
+        a = ease_out_cubic(ramp(t, self.t_in, 0.35))
+        if a <= 0:
+            return
+        W, H = self.w, self.h
+        c.save(); c.translate(self.x, self.y); c.rotate(self.rot)
+        c.drawRect(skia.Rect.MakeXYWH(-W / 2 - 110, -H / 2 - 40, W + 220, H + 220), paint((0, 0, 0), 0.5 * a, blur=70))
+        c.drawRect(skia.Rect.MakeXYWH(-W / 2 - 110, -H / 2 - 110, W + 220, H + 220), paint((222, 216, 202), a))
+        c.clipRect(skia.Rect.MakeXYWH(-W / 2, -H / 2, W, H)); c.drawRect(skia.Rect.MakeXYWH(-W / 2, -H / 2, W, H), paint(self.back, a))
+        self.inside(c, res, t, a)
+        c.restore()
+
+
+class Signal(Panel):
+    """A radio voice as a glowing line: it speaks between the `on` times and is flat after them."""
+    def __init__(self, x, y, w, h, t_in, on, rot=0.5, rgb=(120, 255, 190)):
+        super().__init__(x, y, w, h, t_in, rot)
+        self.on, self.rgb = on, rgb
+
+    def inside(self, c, res, t, a):
+        W, H = self.w, self.h
+        for i in range(1, 12):
+            c.drawLine(-W / 2 + W * i / 12, -H / 2, -W / 2 + W * i / 12, H / 2, paint(self.rgb, 0.1 * a, stroke=8))
+        for i in range(1, 6):
+            c.drawLine(-W / 2, -H / 2 + H * i / 6, W / 2, -H / 2 + H * i / 6, paint(self.rgb, 0.1 * a, stroke=8))
+        line = skia.Path()
+        for i in range(241):
+            u = i / 240; then = t - (1 - u) * 1.3              # new sound enters on the right
+            live = max([min(1, (then - p) * 8, (q - then) * 8) for p, q in self.on if p < then < q] or [0])
+            y = live * H * 0.36 * math.sin(then * 61) * (0.35 + 0.65 * abs(math.sin(then * 9.7))) * math.cos(then * 23.0) + 9 * math.sin(then * 90)
+            (line.lineTo if i else line.moveTo)(-W / 2 + W * u, y)
+        c.drawPath(line, paint(self.rgb, 0.45 * a, stroke=70, blur=38)); c.drawPath(line, paint((226, 255, 240), a, stroke=20))
+
+
+class Sonar(Panel):
+    """A sonar picture of the sea floor with a plane-shaped smudge that turns into a plain rock at `reveal`."""
+    back = (54, 34, 12)
+
+    def __init__(self, x, y, w, h, t_in, reveal, rot=-0.6):
+        super().__init__(x, y, w, h, t_in, rot)
+        self.reveal = reveal
+        rng = np.random.default_rng(21)
+        self.dots = rng.random((1500, 4))
+        self.rock = [(math.cos(k / 24 * 6.283) * rng.uniform(0.72, 1.12), math.sin(k / 24 * 6.283) * rng.uniform(0.72, 1.12)) for k in range(24)]
+
+    def inside(self, c, res, t, a):
+        W, H = self.w, self.h
+        sweep = ((t - self.t_in) * 0.55) % 1.25
+        for x, y, s, v in self.dots:
+            lit = 0.16 + 0.3 * v + 0.5 * max(0, 1 - abs(sweep - y) * 7)
+            c.drawOval(skia.Rect.MakeXYWH((x - 0.5) * W, (y - 0.5) * H, 60 + 170 * s, 14 + 26 * s), paint((232, 160, 62), min(1, lit) * a))
+        u = ease_in_out(ramp(t, self.reveal, 0.7))
+        c.save(); c.rotate(-32)
+        if u < 1:
+            c.save(); c.scale(2.0, 2.0)
+            c.save(); c.translate(-60, 70); c.drawPath(PLANE, paint((14, 8, 2), 0.8 * (1 - u) * a, blur=22)); c.restore()
+            c.drawPath(PLANE, paint((244, 186, 96), 0.62 * (1 - u) * a, blur=34)); c.restore()
+        if u > 0:
+            p = skia.Path()
+            for k, (x, y) in enumerate(self.rock):
+                (p.lineTo if k else p.moveTo)(x * 1050, y * 620)
+            p.close()
+            c.save(); c.translate(-100, 150); c.drawPath(p, paint((14, 8, 2), 0.8 * u * a, blur=40)); c.restore()
+            c.drawPath(p, paint((168, 112, 50), u * a, blur=20))
+            c.save(); c.translate(-60, -70); c.scale(0.72, 0.62); c.drawPath(p, paint((226, 164, 84), 0.6 * u * a, blur=60)); c.restore()
+            for k in range(4):
+                c.drawLine(-700 + 330 * k, -330 + 90 * (k % 2), -520 + 330 * k, 330 - 70 * (k % 3), paint((90, 54, 18), 0.8 * u * a, stroke=26, blur=6))
+        c.restore()
+        c.drawRect(skia.Rect.MakeXYWH(-W / 2, (sweep - 0.5) * H, W, 34), paint((255, 226, 160), 0.6 * a, blur=16))

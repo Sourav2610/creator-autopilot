@@ -129,8 +129,28 @@ def voice(film, folder):
     import wave
     lines = film['lines']
 
-    async def everything():
-        return await asyncio.gather(*(_say(text, folder / f'{n}.mp3', film.get('rate', '+14%')) for n, (text, _) in enumerate(lines, 1)))
+    async def everything():  # one line at a time, and a line already spoken is kept: the free voice dislikes bursts
+        spoken = []
+        for n, (text, _) in enumerate(lines, 1):
+            path, rate = folder / f'{n}.mp3', film.get('rate', '+14%')
+            note = folder / f'{n}.json'
+            if note.exists() and path.exists():
+                saved = json.loads(note.read_text(encoding='utf-8'))
+                if saved['text'] == [text, rate]:
+                    spoken.append(saved['words'])
+                    continue
+            for wait in (5, 15, 30, 60, None):
+                try:
+                    words = await asyncio.wait_for(_say(text, path, rate), 40)
+                    break
+                except Exception:
+                    if wait is None:
+                        raise
+                    await asyncio.sleep(wait)
+            note.write_text(json.dumps({'text': [text, rate], 'words': words}), encoding='utf-8')
+            spoken.append(words)
+            await asyncio.sleep(1)
+        return spoken
     spoken = asyncio.run(everything())
     cursor, track, segments = 0.25, [np.zeros(int(RATE * 0.25), np.float32)], []
     for n, ((text, gap), words) in enumerate(zip(lines, spoken), 1):

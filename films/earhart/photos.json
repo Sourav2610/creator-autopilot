@@ -1,0 +1,51 @@
+{
+ "grade": "bw",
+ "photos": [
+  {
+   "id": "nasa",
+   "file": "nasa.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "derry",
+   "file": "derry.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "pair",
+   "file": "pair.jpg",
+   "kind": "photo",
+   "crop": [
+    0.03,
+    0.03,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "id": "electra",
+   "file": "electra.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "howland",
+   "file": "howland.jpg",
+   "kind": "color"
+  },
+  {
+   "id": "itasca",
+   "file": "itasca.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "portrait",
+   "file": "portrait.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "niku",
+   "file": "niku.jpg",
+   "kind": "color"
+  }
+ ]
+}

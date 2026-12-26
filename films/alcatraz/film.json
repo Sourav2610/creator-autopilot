@@ -1,0 +1,195 @@
+{
+ "topic": "Alcatraz jail se 1962 ka faraar: nakli sir aur raincoat ki naav",
+ "summary": "Three men left dummy heads in their Alcatraz cells in June 1962 and vanished on a raft of raincoats; a 2013 letter claims they lived.",
+ "lines": [
+  [
+   "ये क़ैदी सो रहा है? ध्यान से देखिए... ये इंसान है ही नहीं।",
+   0.35
+  ],
+  [
+   "12 जून 1962, सुबह 7 बजे। गार्ड ने क़ैदी को जगाया... और उसका सिर, ज़मीन पर गिर गया।",
+   0.45
+  ],
+  [
+   "सिर नकली था! साबुन, टूथपेस्ट और सीमेंट की धूल से बना। और बाल... नाई की दुकान के असली।",
+   0.35
+  ],
+  [
+   "जगह थी अल्काट्राज़। समंदर के बीच बनी जेल, जहाँ से भागना नामुमकिन माना जाता था।",
+   0.3
+  ],
+  [
+   "लेकिन उस सुबह, 3 क़ैदी ग़ायब थे। फ़्रैंक मॉरिस, और दो सगे भाई, जॉन और क्लैरेंस एंग्लिन।",
+   0.35
+  ],
+  [
+   "महीनों तक, वो चम्मच और आरी के टुकड़ों से, दीवार में छेद करते रहे।",
+   0.25
+  ],
+  [
+   "और छेद के आगे लगा दी, रंगी हुई गत्ते की नकली जाली।",
+   0.35
+  ],
+  [
+   "फिर 50 से ज़्यादा रेनकोट जोड़कर, उन्होंने नाव और लाइफ़ जैकेट बनाईं।",
+   0.3
+  ],
+  [
+   "11 जून की रात, वो छत से उतरे... और काले, ठंडे पानी में ग़ायब हो गए।",
+   0.7
+  ],
+  [
+   "बाद में मिला एक चप्पू, एक बटुआ, और दो लाइफ़ जैकेट। लेकिन वो तीनों? कभी नहीं।",
+   0.45
+  ],
+  [
+   "17 साल बाद, एफ़बीआई ने कहा, तीनों शायद डूब गए।",
+   0.35
+  ],
+  [
+   "मगर 2013 में, पुलिस को एक चिट्ठी मिली। लिखने वाले ने कहा, मैं जॉन एंग्लिन हूँ... और हम बच गए थे।",
+   0.35
+  ],
+  [
+   "जाँच हुई, पर चिट्ठी असली है या नकली, ये आज तक साबित नहीं हुआ।",
+   0.3
+  ],
+  [
+   "आपको क्या लगता है? तीनों डूब गए... या बच निकले?",
+   0
+  ]
+ ],
+ "moods": [
+  [
+   1,
+   "tension"
+  ]
+ ],
+ "lift": {
+  "3": 170,
+  "7": 250
+ },
+ "no_captions": [
+  14
+ ],
+ "packed": {
+  "keyword": "Alcatraz",
+  "title": "Alcatraz से फ़रार: नकली सिर छोड़कर 3 क़ैदी ग़ायब",
+  "description": "11 जून 1962 की रात Alcatraz जेल से 3 क़ैदी ग़ायब हो गए। बिस्तर पर छोड़े नकली सिर, दीवार में छेद, और 50 से ज़्यादा रेनकोट से बनी नाव। असली तस्वीरों के साथ पूरी कहानी। आपको क्या लगता है, डूब गए या बच निकले?",
+  "tags": [
+   "Alcatraz",
+   "Alcatraz escape",
+   "Alcatraz escape 1962",
+   "Alcatraz in Hindi",
+   "Frank Morris",
+   "Anglin brothers",
+   "jail se faraar",
+   "prison escape Hindi",
+   "unsolved mystery Hindi",
+   "rahasya",
+   "history in Hindi",
+   "Kahani Ka Saboot"
+  ],
+  "hashtags": [
+   "Alcatraz",
+   "Mystery",
+   "History"
+  ]
+ },
+ "facts": {
+  "enough": true,
+  "people": [
+   {
+    "name": "Frank Morris",
+    "name_hi": "फ़्रैंक मॉरिस",
+    "role": "escaped prisoner"
+   },
+   {
+    "name": "John Anglin",
+    "name_hi": "जॉन एंग्लिन",
+    "role": "escaped prisoner"
+   },
+   {
+    "name": "Clarence Anglin",
+    "name_hi": "क्लैरेंस एंग्लिन",
+    "role": "escaped prisoner"
+   }
+  ],
+  "facts": [
+   {
+    "fact": "Morris and the Anglin brothers vanished from their cells on 11 June 1962 and were never seen again.",
+    "source": "S1, S2"
+   },
+   {
+    "fact": "Prison raincoats became life vests and a raft; searchers found two life vests and paddles.",
+    "source": "S1, S2"
+   },
+   {
+    "fact": "The dummy heads were discovered at 7 am on 12 June.",
+    "source": "S2"
+   },
+   {
+    "fact": "The FBI concluded in 1979 that they most likely drowned.",
+    "source": "S2"
+   },
+   {
+    "fact": "A 2013 letter signed as John Anglin could not be proved genuine or false.",
+    "source": "S2"
+   }
+  ]
+ },
+ "sources": [
+  {
+   "title": "Alcatraz history and escapes (US Federal Bureau of Prisons)",
+   "url": "https://www.bop.gov/about/history/alcatraz.jsp"
+  },
+  {
+   "title": "June 1962 Alcatraz escape, Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/June_1962_Alcatraz_escape"
+  }
+ ],
+ "credits": [
+  {
+   "title": "Escape Alcatraz Cell",
+   "credit": "Samantha Marx",
+   "licence": "CC BY 2.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Escape_Alcatraz_Cell.jpg"
+  },
+  {
+   "title": "Dummy head made by Frank Morris to facilitate his escape from Alcatraz in 1962",
+   "credit": "FBI",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Dummy_head_made_by_Frank_Morris_to_facilitate_his_escape_from_Alcatraz_in_1962.jpg"
+  },
+  {
+   "title": "Alcatraz 1962 false grid",
+   "credit": "US National Park Service",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Alcatraz_1962_false_grid.jpg"
+  },
+  {
+   "title": "Alcatraz cell vent",
+   "credit": "Benlechlitner",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Alcatraz_cell_vent.JPG"
+  },
+  {
+   "title": "John Anglin - head shot - 01",
+   "credit": "US Federal Government",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:John_Anglin_-_head_shot_-_01.jpg"
+  },
+  {
+   "title": "Clarence Anglin",
+   "credit": "US Federal Government",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Clarence_Anglin.jpg"
+  },
+  {
+   "title": "Alcatraz Island March 1962",
+   "credit": "Jdreed",
+   "licence": "CC BY 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Alcatraz_Island_March_1962.jpg"
+  }
+ ]
+}
