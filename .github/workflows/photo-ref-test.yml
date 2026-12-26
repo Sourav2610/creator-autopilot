@@ -1,0 +1,25 @@
+name: Photo reference test
+# Test only: four avatar photos from face close-ups with the free Cloudflare models, and the face check. Posts nothing.
+on:
+  push:
+    branches: [main]
+    paths: ['tools/photo_ref_test.py']
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --quiet opencv-python-headless numpy
+      - run: python tools/photo_ref_test.py
+        env:
+          PYTHONUNBUFFERED: '1'
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: photo-ref-test, path: photo-ref-test, retention-days: 3}
