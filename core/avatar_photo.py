@@ -163,8 +163,8 @@ def refine(picture, faces, closeup_pictures, wanted, seed, log=print):
     left = int(min(max(0, x + w / 2 - side / 2), width - side))
     top = int(min(max(0, y + h / 2 - side * 0.52), height - side))
     crop = cv2.resize(picture[top:top + side, left:left + side], (1024, 1024), interpolation=cv2.INTER_CUBIC)
-    data = _ask([cv2.imencode('.jpg', cv2.resize(crop, (512, 512), interpolation=cv2.INTER_AREA))[1].tobytes(), *closeup_pictures],
-                FACE.format(last=len(closeup_pictures)), seed, 1024, 1024)
+    data = _ask([cv2.imencode('.jpg', cv2.resize(crop, (512, 512), interpolation=cv2.INTER_AREA))[1].tobytes(), *closeup_pictures[:3]],  # the service takes four pictures
+                FACE.format(last=min(3, len(closeup_pictures))), seed, 1024, 1024)
     new = cv2.imdecode(np.frombuffer(data, np.uint8), 1)
     moved = faces.box(new) if new is not None else None
     if moved is None:
@@ -202,7 +202,8 @@ def scene(outfit, place, pose, output, day, log=print, width=1024, height=1280, 
               'man, taken by a friend while he is busy, so that his family would recognise him at once: copy his face shape, '
               'cheeks, jaw, nose, eyes, eyebrows, moustache, stubble, hairline, hairstyle, skin tone and age from the images; '
               f'do not beautify him or make his face fuller. {{pose}}Place: {place}. He wears {outfit}. {frame} '
-              'He is not posing and not looking into the camera; his face is turned three-quarters toward us and clearly lit. '
+              'He is not posing and not looking into the camera, but his face is turned mostly toward us, both eyes visible, clearly '
+              'lit. Any smile is soft with the mouth closed or barely open. '
               'Natural hands with five fingers. Photorealistic, real skin texture, natural light, 35mm documentary photo, '
               'no text, no logo, no watermark, no readable number plate.')
     best, tried = (0.0, None), []
