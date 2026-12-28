@@ -1,4 +1,7 @@
-"""Run by hand, once: the owner's voice on Resemble's Hindi-only Chatterbox model, reading lines of a finished film.
+"""Run by hand: which way of making the owner's voice sounds most like him, line after line.
+
+He said of the first try (29 Dec 2026): "sometimes it is me, sometimes not". So every line is made four times from two of his
+notes, the take most like him is kept, and the same is tried again through his own trained voice model (RVC, version C).
 
 His voice notes and the result are private: they leave only encrypted to the certificate of whoever started the run.
 """
@@ -8,7 +11,6 @@ import json
 import os
 import subprocess
 import sys
-import time
 import zipfile
 from pathlib import Path
 
@@ -21,25 +23,90 @@ TEMP = Path(os.environ['RUNNER_TEMP']) / 'voice'
 LINES = [line for line, _ in json.loads(Path('films/cyclops/film.json').read_text(encoding='utf-8'))['lines'][:6]]
 
 
-def main():
-    TEMP.mkdir(parents=True, exist_ok=True)
-    ref = ov.reference(TEMP, log=lambda text: None)
-    others = [str(p) for p in sorted(TEMP.glob('voice??.wav'))]
-    ov.setup()
-    started = time.time()
-    lines = ov._run({'mode': 'clone', 'weights': 'hi', 'ref': str(ref), 'pace': 0.4, 'emotion': 0.45, 'lines': LINES,
-                     'compare': others}, TEMP, len(LINES), print)
-    report = {'seconds to make': round(time.time() - started), 'heard right (0-1)': [round(ov.score(a, l, TEMP), 2) for a, l in zip(lines, LINES)],
-              'heard': [ov.heard(a, TEMP) for a in lines], 'likeness': json.loads((TEMP / 'cloned' / 'likeness.json').read_text())}
+def second_reference(folder, first):
+    """A clip from another note than the first reference, so one odd recording does not decide the voice."""
+    clips = sorted(((ov._seconds(p), p) for p in folder.glob('voice??.wav')), reverse=True)[1:]
+    if not clips or clips[0][0] < 5:
+        return first
+    length, best = clips[0]
+    seconds, out = min(10.0, length), folder / 'reference2.wav'
+    media.run('-ss', round(ov.best_window(best, seconds), 2), '-t', seconds, '-i', best, '-af', 'loudnorm=I=-18', '-ac', 1, '-ar', 24000, out)
+    return out
+
+
+def likeness(notes, clips, folder, name):
+    """Independent speaker model: {"clips": [...], "real": [...]}."""
+    job = folder / f'{name}.json'
+    job.write_text(json.dumps({'notes': notes, 'clips': [str(c) for c in clips], 'out': str(folder / f'{name}_out.json')}))
+    subprocess.run([str(ov._python()), 'tools/voice_judge.py', str(job)], check=True)
+    return json.loads((folder / f'{name}_out.json').read_text())
+
+
+def pick(takes, alike, clear):
+    """Per line the take most like him among those spoken about as clearly as the clearest one."""
+    best = max(clear)
+    return max((n for n in range(len(takes)) if clear[n] >= best - 0.12), key=lambda n: alike[n])
+
+
+def join(lines, path):
     gap = np.zeros(int(media.RATE * 0.45), np.float32)
-    whole = np.concatenate([part for line in lines for part in (line, gap)])
-    report['seconds of speech'] = round(len(whole) / media.RATE, 1)
-    media.write_wav(whole, TEMP / 'all.wav')
-    media.run('-i', TEMP / 'all.wav', '-b:a', '192k', TEMP / 'meri_awaaz_hindi_model.mp3')
+    media.write_wav(np.concatenate([part for line in lines for part in (line, gap)]), path)
+    return path
+
+
+def main():
+    from core import rvc
+    TEMP.mkdir(parents=True, exist_ok=True)
+    refs = [ov.reference(TEMP, log=lambda text: None)]
+    notes = [str(p) for p in sorted(TEMP.glob('voice??.wav'))]
+    refs.append(second_reference(TEMP, refs[0]))
+    ov.setup()
+    subprocess.run([str(ov._python()), '-m', 'pip', 'install', '--quiet', 'speechbrain'], check=True)
+    likeness(notes, refs, TEMP, 'try')  # fails here, not after half an hour, when a tool is missing
+    model = rvc.kaggle.output(rvc.NAME, TEMP)
+    rvc.kaggle.output = lambda *_: model  # one download for all lines
+    count, takes = len(LINES), [[] for _ in LINES]
+    for ref in refs:
+        made = ov._run({'mode': 'clone', 'weights': 'hi', 'ref': str(ref), 'pace': 0.4, 'emotion': 0.45, 'lines': LINES * 2}, TEMP, count * 2, print)
+        for n, audio in enumerate(made):
+            takes[n % count].append(audio)
+    files = []
+    for n, line in enumerate(takes):
+        for k, audio in enumerate(line):
+            files.append(TEMP / f'take_{n}_{k}.wav')
+            media.write_wav(audio, files[-1])
+    judged = likeness(notes, files, TEMP, 'takes')
+    size = len(takes[0])
+    alike = [judged['clips'][n * size:(n + 1) * size] for n in range(count)]
+    clear = [[round(ov.score(audio, LINES[n], TEMP), 2) for audio in line] for n, line in enumerate(takes)]
+    chosen = [pick(takes[n], alike[n], clear[n]) for n in range(count)]
+    best = [takes[n][chosen[n]] for n in range(count)]
+    versions = {'A': best}
+    for name, index in (('B', 0.4), ('C', 0.75)):
+        lines = []
+        for n, audio in enumerate(best):
+            source, out = TEMP / f'best_{n}.wav', TEMP / f'{name}_{n}.wav'
+            media.write_wav(audio, source)
+            own = rvc.convert(source, out, TEMP, log=lambda text: None, index_rate=index)
+            if not own:
+                break
+            media.run('-i', out, '-ac', 1, '-ar', media.RATE, '-c:a', 'pcm_s16le', TEMP / f'{name}_{n}_24k.wav')
+            lines.append(media.read_wav(TEMP / f'{name}_{n}_24k.wav'))
+        if len(lines) == count:
+            versions[name] = lines
+    report = {'his real voice': judged['real'], 'all takes': alike, 'clear': clear, 'chosen': chosen, 'versions': {}}
+    for name, lines in versions.items():
+        paths = []
+        for n, audio in enumerate(lines):
+            paths.append(TEMP / f'final_{name}_{n}.wav')
+            media.write_wav(audio, paths[-1])
+        report['versions'][name] = {'alike': likeness(notes, paths, TEMP, f'final{name}')['clips'],
+                                    'clear': [round(ov.score(a, line, TEMP), 2) for a, line in zip(lines, LINES)]}
+        media.run('-i', join(lines, TEMP / f'all_{name}.wav'), '-b:a', '192k', TEMP / f'awaaz_{name}.mp3')
     packed = io.BytesIO()
     with zipfile.ZipFile(packed, 'w') as archive:
-        archive.write(TEMP / 'meri_awaaz_hindi_model.mp3', 'meri_awaaz_hindi_model.mp3')
-        archive.write(ref, 'reference.wav')
+        for name in versions:
+            archive.write(TEMP / f'awaaz_{name}.mp3', f'awaaz_{name}.mp3')
         archive.writestr('report.json', json.dumps(report, ensure_ascii=False, indent=1))
     cert = TEMP / 'cert.pem'
     cert.write_bytes(base64.b64decode(os.environ['CERT']))
