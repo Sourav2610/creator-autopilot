@@ -5,7 +5,7 @@ saved in this public repository or printed. (Until 2026-12-27 the stage avatar w
 he did not recognise as himself. Those pictures matched the avatar at 0.67 but his real photos only at 0.50-0.53.)
 Every result is checked against his real face (OpenCV SFace); one that does not keep it is never sent for approval.
 
-Engine: FLUX.2 on Cloudflare Workers AI, 10,000 free neurons a day (about five pictures). Gemini's picture API has no
+Engine: FLUX.2 klein-4b on Cloudflare Workers AI, 10,000 free neurons a day (about 65 pictures). Gemini's picture API has no
 free quota. Pictures are made days ahead (core/post_bank.py) right after the quota refills.
 """
 import json
@@ -115,34 +115,102 @@ def closeups(faces):
     return _own
 
 
-# About 1,550 of the 10,000 free neurons a picture. ([dev] costs 4,100 and kept his face less reliably: 0.78, then 0.52.)
-NAME, MODEL, TRIES = 'cloudflare flux-2-klein', '@cf/black-forest-labs/flux-2-klein-9b', 3
+# Cost of one 1024x1280 picture with four close-ups, in the 10,000 free neurons a day (Cloudflare price page, 2026-12):
+# klein-4b about 152, klein-9b about 1,591, dev about 4,100. Until 2026-12-29 klein-9b was used, so a post and a story with
+# their second tries emptied the day. klein-4b allows many tries of a scene, and the best face is kept.
+NAME, MODEL, TRIES, COST = 'cloudflare flux-2-klein-4b', '@cf/black-forest-labs/flux-2-klein-4b', 7, 152
+DAILY = 10_000
+_spent = 0
+
+
+def spent():
+    """Neurons this run has used, by the published prices."""
+    return _spent
 
 
 class Spent(RuntimeError):
     """The day's free quota is used up, or the service is down: no other picture can be made now either."""
 
 
-def scene(outfit, place, pose, output, day, log=print, width=1024, height=1280):
-    """Make the owner's avatar in `place` wearing `outfit`; returns (engine, look name, face score).
+def _ask(pictures, words, seed, width, height):
+    global _spent
+    data = _cloudflare(MODEL, pictures, words, seed, width, height)
+    _spent += round(104.2 * max(1, width * height / 1048576) + 21.48 * 0.25 * len(pictures))
+    return data
 
-    Raises RuntimeError when no engine kept his face (the post is then not sent for approval)."""
+
+FACE = ('Image 0 is a photo. Images 1 to {last} are real close-ups of the same man as in it. Return image 0 again with nothing '
+        'changed: same crop, head position, head angle, expression, gaze, light, hair, clothes and background. Only correct the '
+        'details of his face so that it is exactly the man of the close-ups: his own nose, eyes, eyebrows, jaw, cheeks, '
+        'moustache, stubble and skin. Photorealistic, sharp, no text.')
+
+
+def refine(picture, faces, closeup_pictures, wanted, seed, log=print):
+    """A second look at the face only: small faces lose his features in a wide scene. The square around the head is
+    redrawn from the close-ups and blended back, and kept only when it is more like him. Returns (image, score)."""
+    import cv2
+    import numpy as np
+
+    def score(image):
+        found = faces.feature(image)
+        return sum(faces.same(w, found) for w in wanted) / len(wanted) if found is not None else 0.0
+    before, box = score(picture), faces.box(picture)
+    if box is None:
+        return picture, before
+    x, y, w, h = box
+    height, width = picture.shape[:2]
+    side = int(min(max(w, h) * 2.4, height, width))
+    left = int(min(max(0, x + w / 2 - side / 2), width - side))
+    top = int(min(max(0, y + h / 2 - side * 0.52), height - side))
+    crop = cv2.resize(picture[top:top + side, left:left + side], (1024, 1024), interpolation=cv2.INTER_CUBIC)
+    data = _ask([cv2.imencode('.jpg', cv2.resize(crop, (512, 512), interpolation=cv2.INTER_AREA))[1].tobytes(), *closeup_pictures],
+                FACE.format(last=len(closeup_pictures)), seed, 1024, 1024)
+    new = cv2.imdecode(np.frombuffer(data, np.uint8), 1)
+    moved = faces.box(new) if new is not None else None
+    if moved is None:
+        return picture, before
+    # The redrawn head must sit where it was, or the blend would show.
+    here = ((x - left + w / 2) / side, (y - top + h / 2) / side, h / side)
+    there = ((moved[0] + moved[2] / 2) / 1024, (moved[1] + moved[3] / 2) / 1024, moved[3] / 1024)
+    if max(abs(a - b) for a, b in zip(here, there)) > 0.05:
+        log('photo face pass: the head moved, not used')
+        return picture, before
+    mask = np.zeros((side, side), np.float32)
+    cv2.ellipse(mask, (int(here[0] * side), int(here[1] * side)), (int(w * 0.72), int(h * 0.78)), 0, 0, 360, 1.0, -1)
+    mask = cv2.GaussianBlur(mask, (0, 0), max(1.0, w * 0.09))[..., None]
+    patch, base = cv2.resize(new, (side, side), interpolation=cv2.INTER_AREA).astype(np.float32), \
+        picture[top:top + side, left:left + side].astype(np.float32)
+    ring = (mask[..., 0] > 0.05) & (mask[..., 0] < 0.6)
+    patch = np.clip(patch + (base[ring].mean(axis=0) - patch[ring].mean(axis=0)), 0, 255)  # same light at the seam
+    result = picture.copy()
+    result[top:top + side, left:left + side] = (patch * mask + base * (1 - mask)).astype(np.uint8)
+    after = score(result)
+    log(f'photo face pass: {before:.3f} -> {after:.3f}')
+    return (result, after) if after > before else (picture, before)
+
+
+def scene(outfit, place, pose, output, day, log=print, width=1024, height=1280, frame='', tries=TRIES):
+    """A new photo of the owner in `place` wearing `outfit`, doing `pose`; returns (engine, look name, face score).
+
+    Raises RuntimeError when no try kept his face (the post is then not sent for approval)."""
     import cv2
     from core import quality
     faces = quality._Faces()
     pictures, wanted = closeups(faces)
-    prompt = (f'Images 0 to {len(pictures) - 1} are real close-ups of the same man. Make a new candid photo of exactly this '
-              'man, so that his family would recognise him at once: copy his face shape, cheeks, jaw, nose, eyes, eyebrows, '
-              'moustache, stubble, hairline, hairstyle, skin tone and age from the images; do not beautify him or make his '
-              f'face fuller. He is in {place}, wearing {outfit}. {{pose}}Waist-up framing, face clearly '
-              'visible and looking near the camera. Photorealistic, real skin texture, natural light, 50mm lens, soft '
-              'background, no text, no microphone, no neon sign.')
+    # Owner, 2026-12-29: never "standing and getting his picture clicked". He is busy with something, as in his own feed.
+    prompt = (f'Images 0 to {len(pictures) - 1} are real close-ups of the same man. Make a new unposed photo of exactly this '
+              'man, taken by a friend while he is busy, so that his family would recognise him at once: copy his face shape, '
+              'cheeks, jaw, nose, eyes, eyebrows, moustache, stubble, hairline, hairstyle, skin tone and age from the images; '
+              f'do not beautify him or make his face fuller. {{pose}}Place: {place}. He wears {outfit}. {frame} '
+              'He is not posing and not looking into the camera; his face is turned three-quarters toward us and clearly lit. '
+              'Natural hands with five fingers. Photorealistic, real skin texture, natural light, 35mm documentary photo, '
+              'no text, no logo, no watermark, no readable number plate.')
     best, tried = (0.0, None), []
-    for number in range(TRIES):
+    for number in range(tries):
         # The service's filter sometimes flags a harmless everyday scene; the next try then goes without the pose line.
-        words = prompt.replace('{pose}', pose.strip() + ' ' if pose and 'flagged' not in tried else '')
+        words = prompt.replace('{pose}', pose.strip() + ' ' if pose and 'flagged' not in tried[-1:] else '')
         try:
-            data = _cloudflare(MODEL, pictures, words, int(day) * 7 + number, width, height)
+            data = _ask(pictures, words, int(day) * 100 + number, width, height)
         except Exception as error:
             log(f'photo {NAME} failed: {str(error)[:200]}')
             if 'flagged' not in str(error):
@@ -159,9 +227,18 @@ def scene(outfit, place, pose, output, day, log=print, width=1024, height=1280):
         tried.append(f'{score:.2f}')
         if score > best[0]:
             best = (score, candidate)
-        if score >= (SAME_FACE if number else GOOD_FACE):  # a second picture only for a clearly better face
+        if score >= GOOD_FACE:
             break
-    if best[0] < SAME_FACE:
+    if best[1] is None:
+        raise RuntimeError(f'chehra asli photo se nahi mila ({", ".join(tried)})')
+    final = best[0]
+    try:
+        image, final = refine(cv2.imread(str(best[1])), faces, pictures, wanted, int(day) * 100 + 50, log)
+        if final > best[0]:
+            cv2.imwrite(str(best[1]), image, [cv2.IMWRITE_JPEG_QUALITY, 96])
+    except Exception as error:  # the picture is already good enough without it
+        log(f'photo face pass skipped: {str(error)[:160]}')
+    if final < SAME_FACE:
         raise RuntimeError(f'chehra asli photo se nahi mila ({", ".join(tried)})')
     shutil.copyfile(best[1], output)
-    return NAME, 'close-ups', round(best[0], 3)
+    return NAME, 'close-ups', round(final, 3)

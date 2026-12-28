@@ -2,6 +2,8 @@
 
 MODE=list  a sheet of the photos with exactly one clear face, and how alike the faces are
 MODE=make  new photos from the chosen ones (PICKS=3,8,11), with the face check
+MODE=moments  photos of config/moments.json (MAKE=0,3s: numbers, 's' for the story), made as the real job makes them;
+              SEED=tries for each
 This repository and its logs are public, so everything leaves only encrypted to the certificate of whoever started the
 run (out.der); nothing about the photos is printed and nothing is posted or sent.
 """
@@ -56,8 +58,32 @@ def closeup(image, face, size=512, room=2.0):
     return cv2.resize(padded[top + side:top + 2 * side, left + side:left + 2 * side], (size, size), interpolation=cv2.INTER_AREA)
 
 
+def moments(files, report):
+    plans = json.loads((Path(__file__).resolve().parents[1] / 'config' / 'moments.json').read_text(encoding='utf-8'))
+    for name in os.environ['MAKE'].split(','):
+        plan, story, notes = plans[int(name.rstrip('s'))], name.endswith('s'), []
+        target = TEMP / f'moment_{name}.jpg'
+        try:
+            report[name] = ap.scene(plan['outfit'], plan['place'], plan['story_doing' if story else 'doing'], target,
+                                    int(name.rstrip('s')) + (500 if story else 0) + 1, log=notes.append, frame=plan['frame'],
+                                    tries=int(os.environ.get('SEED') or 2), **({'width': 864, 'height': 1536} if story else {}))
+            files[target.name] = target.read_bytes()
+        except Exception as error:
+            report[name] = str(error)[:200]
+        report[f'{name} notes'] = notes
+        for number, path in enumerate(sorted(TEMP.glob('candidate_*.jpg'))):
+            files[f'moment_{name}_try{number}.jpg'] = path.read_bytes()
+            path.unlink()
+        if isinstance(report[name], str) and '429' in report[name]:
+            break
+    report['neurons used'] = ap.spent()
+
+
 def main():
     files, kit, report = {}, quality._Faces(), {}
+    if os.environ['MODE'] == 'moments':
+        moments(files, report)
+        return seal(files, report)
     ids = worker_api.memory_get('face_refs') or []
     own = {}
     wanted = [int(n) for n in os.environ.get('PICKS', '').split(',') if n.strip()]
@@ -110,6 +136,10 @@ def main():
                 report[name] = [round(kit.same(found, p[1]), 3) for p in picks] if found is not None else 'no face'
             except Exception as error:
                 report[name] = str(error)[:200]
+    seal(files, report)
+
+
+def seal(files, report):
     files['report.json'] = json.dumps(report, indent=1).encode()
     packed = io.BytesIO()
     with zipfile.ZipFile(packed, 'w') as archive:

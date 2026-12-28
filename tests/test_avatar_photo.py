@@ -31,9 +31,10 @@ def run(replies):
     quality = types.SimpleNamespace(_Faces=Faces)
     with tempfile.TemporaryDirectory() as folder, mock.patch.dict(sys.modules, {'cv2': cv2, 'core.quality': quality}), \
             mock.patch('core.quality', quality, create=True), mock.patch.object(ap, '_cloudflare', cloudflare), \
+            mock.patch.object(ap, 'refine', lambda image, *rest: (image, image)), \
             mock.patch.object(ap, 'closeups', lambda faces: ([b'x'], [1])):
         out = Path(folder) / 'photo.jpg'
-        result = ap.scene('a shirt', 'a park', 'He smiles.', out, 5, log=lambda text: None)
+        result = ap.scene('a shirt', 'a park', 'He smiles.', out, 5, log=lambda text: None, tries=min(3, len(replies)))
         return result, out.read_text(), asked
 
 
