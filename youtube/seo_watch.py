@@ -522,6 +522,7 @@ class Keeper:
             rows = reply.get('videos') if isinstance(reply, dict) else None
             answers = {a.get('id'): a for a in rows or [] if isinstance(a, dict)}
         done = {'english': 0, 'titles': []}
+        print(f'Waiting videos with something missing: {len(needs)}, AI answered for {len(answers)}')
         for video, (item, need, hashtags) in needs.items():
             answer, snippet, change = answers.get(video, {}), item['snippet'], {}
             source = f'{snippet["title"]} {snippet.get("description", "")} {" ".join(snippet.get("tags") or [])}'
@@ -541,11 +542,16 @@ class Keeper:
                 change['title'] = title.strip()
             if answers and any(need.values()):  # an answer that is not good enough three times is left alone
                 self.state['tries'][video] = self.state['tries'].get(video, 0) + 1
+            missing = [n for n, wanted in need.items() if wanted and n not in change]
+            if missing or too_long(change):  # says why, without the text itself: this log is public
+                print(f'{video}: not filled {missing} (answer had {sorted(answer)}, English ok {bool(en)}, '
+                      f'limits {len(too_long(change))})')
             if not change or too_long(change):
                 continue
             try:
                 now = self.fresh(video)  # it may have gone public or been changed since the list was read
                 if any(not same(now['snippet'].get(k), snippet.get(k)) for k in ('title', 'description')):
+                    print(f'{video}: changed meanwhile, left alone')
                     continue
                 self.write(now, change)
                 done['english'] += 'en' in change
@@ -607,6 +613,8 @@ class Keeper:
         sent = 0
         for row, phrases in picks:
             plan = self.plan(row, phrases, answers.get(row['item']['id']) or {}, no)
+            if not plan:
+                print(f'{row["item"]["id"]}: the suggestion did not pass the checks')
             if plan:
                 self.card(row, plan)
                 sent += 1
