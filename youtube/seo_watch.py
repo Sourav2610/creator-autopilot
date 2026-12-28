@@ -147,6 +147,16 @@ def too_long(change):
     return problems
 
 
+def written_english():
+    """{Hindi title: English pair} of the hand-made films: checked by hand, so better than a new AI text."""
+    pairs = {}
+    for path in (FIRST.parent.parent / 'films').glob('*/film.json'):
+        packed = json.loads(path.read_text(encoding='utf-8')).get('packed', {})
+        if packed.get('en'):
+            pairs[' '.join(packed['title'].split())] = packed['en']
+    return pairs
+
+
 def opening(description):
     """(first paragraph when it is short enough to be replaced, the rest that stays as it is)."""
     story, foot = seo.split_foot(description)
@@ -495,7 +505,7 @@ class Keeper:
 
     def fill_waiting(self, items):
         """Videos nobody has seen yet: add what is missing. The title he was shown stays, unless it breaks our own check."""
-        needs = {}
+        needs, written = {}, written_english()
         for item in items:
             if not waiting(item, self.now) or self.state['tries'].get(item['id'], 0) >= 3:
                 continue
@@ -521,6 +531,10 @@ class Keeper:
                 '"title": Hindi/English title of 35-65 characters, true to the text}]}') or {}
             rows = reply.get('videos') if isinstance(reply, dict) else None
             answers = {a.get('id'): a for a in rows or [] if isinstance(a, dict)}
+        for video, (item, need, _) in needs.items():
+            pair = written.get(' '.join(item['snippet']['title'].split()))
+            if pair and need['en']:
+                answers[video] = {**answers.get(video, {}), 'en': pair}
         done = {'english': 0, 'titles': []}
         print(f'Waiting videos with something missing: {len(needs)}, AI answered for {len(answers)}')
         for video, (item, need, hashtags) in needs.items():
@@ -580,6 +594,9 @@ class Keeper:
             return 0
         no, picks = worker_api.memory_get('seo-no') or [], []
         aside = self.set_aside()
+        listed = {v['id']: v['old_title'] for v in (json.loads(FIRST.read_text(encoding='utf-8')) if FIRST.exists() else {}).get('videos', [])
+                  if v.get('old_title')}  # still waiting for his answer to the first list: no second question about the same video
+        aside = set(aside) | {i['id'] for i in items if same(listed.get(i['id'], ''), i['snippet']['title'])}
         for row in [r for r in weak(items, self.now) if r['item']['id'] not in aside and not self.resting(r['item']['id'])][:5]:
             snippet = row['item']['snippet']
             body = seo._words(f'{snippet["title"]} {seo.split_foot(snippet.get("description", ""))[0]} {" ".join(snippet.get("tags") or [])}') - GENERIC

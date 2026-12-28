@@ -191,6 +191,12 @@ class Suggestions(Case):
         self.run_job()
         self.assertEqual((self.sent, self.writes, self.asked), ([], [], []))
 
+    def test_no_card_while_the_first_list_waits_for_his_answer(self):
+        self.items['pub'] = video('pub')
+        self.first({'videos': [{'id': 'pub', 'old_title': self.items['pub']['snippet']['title']}]})
+        self.run_job()
+        self.assertEqual(self.sent, [])
+
     def test_two_cards_and_two_ai_requests_a_day(self):
         self.items = {f'v{n}': video(f'v{n}') for n in range(6)}
         self.items['soon'] = video('soon', 'private', days=-2)
@@ -232,6 +238,13 @@ class Waiting(Case):
         self.assertEqual(self.sent, [])  # nothing to decide, so no message
         self.run_job()
         self.assertEqual(len(self.writes), 1)
+
+    def test_our_own_films_use_their_hand_written_english(self):
+        packed = json.loads((Path(__file__).parents[1] / 'films/cyclops/film.json').read_text(encoding='utf-8'))['packed']
+        self.items['film'] = video('film', 'private', days=-2, title=packed['title'], description=packed['description'])
+        self.answer = RuntimeError('no AI today')
+        self.run_job()
+        self.assertEqual(self.items['film']['localizations']['en']['title'], packed['en']['title'])
 
     def test_a_broken_title_is_repaired_and_private_drafts_are_not_touched(self):
         self.items['soon'] = video('soon', 'private', days=-2, title='Alcatraz LIVE footage official')
