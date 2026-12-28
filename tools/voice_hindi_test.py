@@ -61,7 +61,13 @@ def main():
     notes = [str(p) for p in sorted(TEMP.glob('voice??.wav'))]
     refs.append(second_reference(TEMP, refs[0]))
     ov.setup()
-    subprocess.run([str(ov._python()), '-m', 'pip', 'install', '--quiet', 'speechbrain'], check=True)
+    pip = [str(ov._python()), '-m', 'pip', 'install', '--quiet']
+    # Without its own dependencies: they replaced torchaudio, and the cloning model could no longer save (2026-12-29).
+    subprocess.run(pip + ['--no-deps', 'speechbrain'], check=True)
+    subprocess.run(pip + ['hyperpyyaml', 'joblib', 'sentencepiece', 'scipy', 'packaging', 'tqdm', 'torch==2.6.0', 'torchaudio==2.6.0',
+                          '--extra-index-url', ov.TORCH_INDEX], check=True)
+    subprocess.run([str(ov._python()), '-c', 'import io,torch,torchaudio;print(torch.__version__, torchaudio.__version__);'
+                    'torchaudio.save("try.wav", torch.zeros(1, 2400), 24000)'], check=True)
     likeness(notes, refs, TEMP, 'try')  # fails here, not after half an hour, when a tool is missing
     model = rvc.kaggle.output(rvc.NAME, TEMP)
     rvc.kaggle.output = lambda *_: model  # one download for all lines
