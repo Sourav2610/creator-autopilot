@@ -1,5 +1,7 @@
 // Pure calendar logic, kept free of Worker APIs so it can be unit tested in Node.
 
+import moments from '../../config/moments.json' with {type: 'json'};
+
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 // Local wall-clock parts for an instant, using the fixed offset from settings (IST = 330).
@@ -41,8 +43,10 @@ export function instagramSlots(date, settings) {
   const themes = settings.instagram.themes;
   if (settings.instagram.paused) return [];  // owner, 2026-12-21: no Instagram jobs at all while paused
   if (settings.instagram.daily === 'post_story') {  // a feed post in the morning and a story in the evening
-    const name = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${date}T00:00:00Z`).getUTCDay()];
-    const plan = (settings.instagram.week || {})[name] || {};
+    // Owner, 2026-12-29: nothing before a full week is ready; then the prepared moments run in order from start_date.
+    const start = settings.instagram.start_date;
+    if (!start || date < start) return [];
+    const plan = moments[(day - Math.floor(Date.parse(`${start}T00:00:00Z`) / 86_400_000)) % moments.length];
     const festival = (settings.instagram.festivals || {})[date];
     const at = time => localToUtc(date, time, settings.timezone_offset_minutes).toISOString();
     const slots = [

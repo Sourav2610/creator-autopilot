@@ -118,7 +118,7 @@ def closeups(faces):
 # Cost of one 1024x1280 picture with four close-ups, in the 10,000 free neurons a day (Cloudflare price page, 2026-12):
 # klein-4b about 152, klein-9b about 1,591, dev about 4,100. Until 2026-12-29 klein-9b was used, so a post and a story with
 # their second tries emptied the day. klein-4b allows many tries of a scene, and the best face is kept.
-NAME, MODEL, TRIES, COST = 'cloudflare flux-2-klein-4b', '@cf/black-forest-labs/flux-2-klein-4b', 7, 152
+NAME, MODEL, TRIES, COST = 'cloudflare flux-2-klein-4b', '@cf/black-forest-labs/flux-2-klein-4b', 10, 152
 DAILY = 10_000
 _spent = 0
 
@@ -234,7 +234,9 @@ def scene(outfit, place, pose, output, day, log=print, width=1024, height=1280, 
         raise RuntimeError(f'chehra asli photo se nahi mila ({", ".join(tried)})')
     final = best[0]
     try:
-        image, final = refine(cv2.imread(str(best[1])), faces, pictures, wanted, int(day) * 100 + 50, log)
+        image = cv2.imread(str(best[1]))
+        for turn in range(2 if tries > 2 else 1):
+            image, final = refine(image, faces, pictures, wanted, int(day) * 100 + 50 + turn, log)
         if final > best[0]:
             cv2.imwrite(str(best[1]), image, [cv2.IMWRITE_JPEG_QUALITY, 96])
     except Exception as error:  # the picture is already good enough without it

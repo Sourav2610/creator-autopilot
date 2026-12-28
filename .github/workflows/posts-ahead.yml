@@ -4,12 +4,12 @@ run-name: 'Feed photos ahead ${{ github.event_name }}'
 # (Cloudflare at 05:30 IST), then commits them to assets/posts.
 on:
   schedule:
-    - cron: '10 0 * * *'   # 05:40 IST, before the day's AI text uses the Cloudflare allowance
-    - cron: '30 11 * * *'  # 17:00 IST, second chance
+    - cron: '10 0 * * *'   # 05:40 IST, right after the free allowance refills (GitHub often starts it hours late)
+    - cron: '40 6 * * *'   # 12:10 IST, second chance
+    - cron: '30 11 * * *'  # 17:00 IST, third chance
   workflow_dispatch:
 permissions:
   contents: write
-  actions: write  # to make a day's post job again once its picture exists
 concurrency:
   group: posts-ahead
   cancel-in-progress: false
@@ -28,6 +28,7 @@ jobs:
           WORKER_URL: ${{ vars.WORKER_URL }}
           WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -49,9 +50,3 @@ jobs:
               commit -m "Feed photos made ahead"
             git pull --rebase -q origin main && git push -q origin HEAD:main
           fi
-      - name: Make post jobs again that are older than their new picture
-        env:
-          WORKER_URL: ${{ vars.WORKER_URL }}
-          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python -m core.post_bank remake

@@ -8,6 +8,8 @@ import worker, {tick} from '../src/index.js';
 settings.review_mode = false;
 settings.youtube.only_films = false;  // the film queue has its own test at the end
 const instagramPaused = settings.instagram.paused;
+const startDate = settings.instagram.start_date;
+settings.instagram.start_date = '2026-12-01';
 settings.instagram.paused = false;  // the tests check Instagram as it works when switched back on
 
 const IST = 330;
@@ -20,6 +22,14 @@ test('a paused Instagram makes no jobs', () => {
   assert.equal(settings.instagram.reel_daily, false);  // Instagram and YouTube stay separate: no story reels
   assert.equal(settings.instagram.live, false);  // until he says so
   assert.deepEqual(instagramSlots('2026-12-25', {...settings, instagram: {...settings.instagram, paused: true}}), []);
+});
+
+test('Instagram makes nothing before the owner has a full week and a start date', () => {
+  assert.equal(startDate, null);
+  for (const start of [null, '2027-01-05']) {
+    assert.deepEqual(instagramSlots('2027-01-04', {...settings, instagram: {...settings.instagram, start_date: start}}), []);
+  }
+  assert.equal(instagramSlots('2027-01-05', {...settings, instagram: {...settings.instagram, start_date: '2027-01-05'}}).length, 2);
 });
 
 test('weekly YouTube plan matches the agreed cadence', () => {
@@ -40,7 +50,7 @@ test('Instagram: a weekday-themed post at 09:00 IST and a story at 19:00 IST', (
   const [post, story] = instagramSlots('2026-12-21', withStory);  // a Monday
   assert.equal(post.kind, 'photo');
   assert.equal(post.id, 'ig-2026-12-21-0');
-  assert.equal(post.theme, settings.instagram.week.mon.theme);
+  assert.ok(post.theme);
   assert.equal(post.publish_at, '2026-12-21T03:30:00.000Z');
   assert.equal(story.kind, 'story');
   assert.equal(story.id, 'ig-2026-12-21-1');
@@ -439,4 +449,21 @@ test('only films: a film already made from the calendar is not given to another 
   } finally {
     Object.assign(settings.youtube, {only_films: false, films});
   }
+});
+
+test('evening report: what was posted, what is ready, what the pictures cost, and the daily reel question', async () => {
+  const env = fakeEnv();
+  const calls = withYouTube(env);
+  await env.STATE.put('runtime', JSON.stringify({autopilot: true}));
+  await env.STATE.put('job:yt-2027-02-01-0', JSON.stringify({id: 'yt-2027-02-01-0', platform: 'youtube', kind: 'short', status: 'published', title: 'Aaj wali', publish_at: '2027-02-01T13:30:00Z'}));
+  await env.STATE.put('job:yt-2027-02-02-0', JSON.stringify({id: 'yt-2027-02-02-0', platform: 'youtube', kind: 'short', status: 'scheduled', title: 'Kal wali', url: 'u', publish_at: '2027-02-02T13:30:00Z'}));
+  await env.STATE.put('memory:insta-stock', JSON.stringify({ready: 9, need: 14}));
+  await env.STATE.put('memory:pictures-2027-02-01', JSON.stringify({units: 4200, limit: 10000}));
+  await tick(env, new Date('2027-02-01T15:31:00Z'));  // 21:01 IST
+  const texts = calls.map(c => c.body?.text || '');
+  const report = texts.find(t => t.includes('Aaj ka hisaab'));
+  assert.ok(report, texts.join('\n---\n'));
+  for (const part of ['Aaj wali', 'Kal wali (schedule ho gayi)', '9/14 photo', '4200 / 10000', 'Posting band hai', 'Lambi video']) assert.ok(report.includes(part), part);
+  const ask = calls.find(c => /Reels abhi band/.test(c.body?.text || ''));
+  assert.deepEqual(ask.body.reply_markup.inline_keyboard[0].map(b => b.callback_data), ['reels:yes', 'reels:no']);
 });

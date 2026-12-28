@@ -51,7 +51,10 @@ def slots(days):
         if SETTINGS['instagram'].get('paused'):  # owner, 2026-12-21: no Instagram writing while it is paused
             continue
         if SETTINGS['instagram'].get('daily') == 'post_story':
-            plan = SETTINGS['instagram'].get('week', {}).get(DAYS[date.weekday()], {})
+            from instagram import make as ig
+            plan = ig.day_plan({'date': str(date), 'id': f'ig-{date}-0'})[1]
+            if not plan.get('stock') or ig.first_round(date):  # not started, or its words are already written
+                continue
             out.append({'platform': 'instagram', 'kind': 'photo', 'id': f'ig-{date}-0', 'date': str(date),
                         'theme': plan.get('theme', '')})
             if SETTINGS['instagram'].get('story') is not False and str(date) not in SETTINGS['instagram'].get('festivals', {}):

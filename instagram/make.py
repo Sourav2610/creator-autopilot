@@ -22,6 +22,7 @@ from core import ai, media, telegram, worker_api
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTINGS = json.loads((ROOT / 'config' / 'settings.json').read_text(encoding='utf-8'))
+MOMENTS = json.loads((ROOT / 'config' / 'moments.json').read_text(encoding='utf-8'))
 OUT = Path(os.environ.get('OUT_DIR', 'out'))
 SYSTEM = ('You write for the Instagram account of Sourav Mahadev, a young Indian man: confident, warm, '
           'spiritual (Mahadev devotee), loves travel, nature, style and the occasional ride. Hinglish captions, '
@@ -84,8 +85,26 @@ def day_plan(job):
         date = dt.date.today()
     festival = SETTINGS['instagram'].get('festivals', {}).get(str(date))
     if festival:  # festival days: the festival's own look, place and greeting
-        return date, {'theme': festival['name'], **festival}
+        return date, {'theme': festival['name'], 'stock': f'fest-{date}', **festival}
+    number = moment_number(date)
+    if number is not None:
+        return date, {**MOMENTS[number], 'stock': f'm{number:02d}'}
     return date, SETTINGS['instagram'].get('week', {}).get(WEEKDAYS[date.weekday()], {})
+
+
+def moment_number(date):
+    """Which of the prepared moments (config/moments.json) this date shows; None before the owner's start date."""
+    import datetime as dt
+    start = SETTINGS['instagram'].get('start_date')
+    if not start or not MOMENTS or date < dt.date.fromisoformat(start):
+        return None
+    return (date - dt.date.fromisoformat(start)).days % len(MOMENTS)
+
+
+def first_round(date):
+    """The captions written with the moments are used once; later rounds get new ones from the AI."""
+    import datetime as dt
+    return moment_number(date) is not None and (date - dt.date.fromisoformat(SETTINGS['instagram']['start_date'])).days < len(MOMENTS)
 
 
 def banked(job, need):
@@ -131,19 +150,25 @@ def photo(job):
     theme = plan.get('theme') or job.get('theme') or 'nature'
     OUT.mkdir(exist_ok=True)
     picture = OUT / 'photo.jpg'
-    ahead = ROOT / 'assets' / 'posts' / f'ig-{date}-0'  # made days ahead by core/post_bank.py
+    ahead = ROOT / 'assets' / 'posts' / f'{plan.get("stock", f"ig-{date}")}-0'  # made days ahead by core/post_bank.py
     fresh = job.get('brief') or int(job.get('attempt', 1)) > 1
+    written = None
+    if plan.get('caption') and first_round(date):
+        written = {'pose': plan['doing'], 'caption': plan['caption'], 'hashtags': plan['hashtags'].split()}
     if not fresh and ahead.with_suffix('.jpg').exists() and ahead.with_suffix('.json').exists():
         made = json.loads(ahead.with_suffix('.json').read_text(encoding='utf-8'))
-        text, engine, look, score = made['text'], made['engine'], made['look'], made['face_match']
+        engine, look, score = made['engine'], made['look'], made['face_match']
+        text = written or banked(job, ('pose', 'caption', 'hashtags')) or plan_photo(job)
         picture.write_bytes(ahead.with_suffix('.jpg').read_bytes())
         log(f'Picture made ahead on {made.get("made")} ({engine}, face {score})')
     else:
-        text = banked(job, ('pose', 'caption', 'hashtags')) or plan_photo(job)
+        text = written or banked(job, ('pose', 'caption', 'hashtags')) or plan_photo(job)
+        pose = ' '.join(x for x in (plan.get('doing') or text['pose'], job.get('brief')) if x)
         try:
             engine, look, score = avatar_photo.scene(plan.get('outfit', 'a casual shirt with jeans'),
-                                                     plan.get('place', theme), text['pose'], picture,
-                                                     date.toordinal(), log=log)
+                                                     plan.get('place', theme), pose, picture,
+                                                     date.toordinal() + 1000 * int(job.get('attempt', 1)), log=log,
+                                                     frame=plan.get('frame', ''))
         except RuntimeError as error:
             raise Held(str(error)) from None
     media.run('-i', picture.resolve(), '-vf', 'scale=1080:1350:force_original_aspect_ratio=increase:flags=lanczos,'
@@ -208,7 +233,7 @@ def avatar_story(job, date, plan, text, pose, festival=False):
     from core import avatar_photo
     OUT.mkdir(exist_ok=True)
     picture = OUT / 'story_photo.jpg'
-    ahead = ROOT / 'assets' / 'posts' / f'ig-{date}-1'
+    ahead = ROOT / 'assets' / 'posts' / f'{plan.get("stock", f"ig-{date}")}-1'
     if ahead.with_suffix('.jpg').exists() and not job.get('brief') and int(job.get('attempt', 1)) == 1:
         picture.write_bytes(ahead.with_suffix('.jpg').read_bytes())
         made = json.loads(ahead.with_suffix('.json').read_text(encoding='utf-8')) if ahead.with_suffix('.json').exists() else {}
@@ -217,7 +242,9 @@ def avatar_story(job, date, plan, text, pose, festival=False):
         try:
             _, look, score = avatar_photo.scene(plan.get('outfit', 'a casual shirt with jeans'),
                                                 plan.get('place', plan.get('name') or plan.get('theme', 'nature')),
-                                                pose, picture, date.toordinal() + 3, log=log, width=864, height=1536)
+                                                ' '.join(x for x in (pose, job.get('brief')) if x), picture,
+                                                date.toordinal() + 3 + 1000 * int(job.get('attempt', 1)), log=log,
+                                                width=864, height=1536, frame=plan.get('frame', ''))
         except RuntimeError as error:
             raise Held(str(error)) from None
     devanagari = media_devanagari(text)
@@ -244,12 +271,12 @@ def story(job):
     date, plan = day_plan(job)
     if plan.get('greeting'):
         return avatar_story(job, date, plan, plan['greeting'], 'He smiles warmly at the camera, celebrating.', True)
-    text = banked(job, ('line',)) or plan_story(job)
+    text = {'line': plan['line']} if plan.get('line') and first_round(date) else banked(job, ('line',)) or plan_story(job)
     try:
         remember_used(f'story: {text["line"]}')
     except Exception as error:
         log(f'post memory skipped: {error}')
-    return avatar_story(job, date, plan, text['line'], STORY_POSE)
+    return avatar_story(job, date, plan, text['line'], plan.get('story_doing') or STORY_POSE)
 
 
 SHAYARI = SETTINGS['instagram'].get('shayari', {})

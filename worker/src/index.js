@@ -432,6 +432,11 @@ async function onButton(env, callback) {
     if (!change) return say(env, 'Ye sawaal purana ho gaya.');
     return say(env, action === 'cancel' ? 'Theek hai, kuch nahi badla.' : await applyChange(env, change));
   }
+  if (action === 'reels') {  // the answer is kept for the next Claude session; nothing starts by itself
+    await env.STATE.put('memory:reels-wish', JSON.stringify({answer: id, at: new Date().toISOString()}), {expirationTtl: 60 * DAY});
+    return say(env, id === 'yes' ? '📝 Likh liya. Reel apne aap shuru nahi hogi: Claude ki chat mein "reels shuru karo" likh dena, pehle namuna dikhega.'
+      : 'Theek hai, reels band hi rahengi. Kal phir poochunga.');
+  }
   const job = id && await getJob(env, id);
   if (!job) return say(env, 'Ye job ab maujood nahi hai.');
   if (['stop', 'ok', 'go'].includes(action)) return decide(env, job, action);
@@ -920,13 +925,28 @@ async function stockReport(env, now, conf) {
     if (shorts.length && jobs.every(job => ['scheduled', 'published'].includes(job?.status))) safe += 1;
     else gaps.push(date.slice(5));
   }
-  const meter = (await env.STATE.get(`meter:image:${now.toISOString().slice(0, 10)}`, 'json')) || {ok: 0, failed: 0};
   const login = await youtubeWorks(env);
-  return say(env, [`📦 Stock: agle ${conf.youtube.stock_days || 7} din mein se ${safe} din ke Shorts YouTube par schedule hain.`,
-    gaps.length ? `Baaki: ${gaps.join(', ')}` : 'Koi din khaali nahi.',
-    ...(conf.youtube.only_films ? [`Nayi films abhi kisi din par nahi lagi: ${(await filmsLeft(env, conf)).length}. Khatam hone se pehle Claude ke session mein aur banwao.`]
-      : [`Aaj ki photos: ${meter.ok} bani, ${meter.failed} limit ya error se ruki.`]),
-    ...(safe < 3 ? ['⚠️ Stock 3 din se kam hai.'] : []), ...(login ? [`⚠️ ${login}`] : [])].join('\n'));
+  const posted = (await Promise.all(youtubeSlots(today, conf).map(slot => getJob(env, slot.id)))).filter(job => job?.status === 'published');
+  const next = (await Promise.all(youtubeSlots(addDays(today, 1), conf).map(slot => getJob(env, slot.id)))).filter(Boolean);
+  const long = conf.youtube.long_film || {};
+  const left = (await filmsLeft(env, conf)).length;
+  const insta = await env.STATE.get('memory:insta-stock', 'json');
+  const pictures = await env.STATE.get(`memory:pictures-${now.toISOString().slice(0, 10)}`, 'json');
+  const lines = [`📋 Aaj ka hisaab (${today.slice(8)}/${today.slice(5, 7)})`, '',
+    `▶️ Aaj YouTube: ${posted.map(job => job.title || job.id).join(', ') || 'koi Short post nahi hui'}`,
+    `▶️ Kal: ${next.map(job => `${job.title || job.id} (${job.status === 'scheduled' ? 'schedule ho gayi' : job.status})`).join(', ') || 'khaali'}`,
+    `📦 Agle ${conf.youtube.stock_days || 7} din mein ${safe} din ki Shorts pakki.${gaps.length ? ` Khaali: ${gaps.join(', ')}.` : ''}`,
+    ...(conf.youtube.only_films ? [`🎬 Bani hui films jo abhi kisi din par nahi lagi: ${left}.${left + safe < 3 ? ' ⚠️ Claude se nayi film banwao.' : ''}`] : []),
+    ...(long.parts_total ? [`🎞️ Lambi video${long.title ? ` "${long.title}"` : ''}: ${long.parts_ready || 0}/${long.parts_total} hisse bane, lakshya ${long.date}.`] : []),
+    `📸 Instagram stock: ${insta ? `${insta.ready}/${insta.need} photo taiyar` : 'abhi shuru nahi'}.${conf.instagram.live && conf.instagram.start_date ? '' : ' Posting band hai.'}`,
+    ...(pictures ? [`🔋 Photo limit: aaj ${pictures.units} / ${pictures.limit} unit lage.`] : []),
+    ...(safe < 3 ? ['⚠️ Shorts ka stock 3 din se kam hai.'] : []), ...(login ? [`⚠️ ${login}`] : [])];
+  await say(env, lines.join('\n'));
+  // Owner, 2026-12-29: reels stay paused, but ask every day whether to start them.
+  if (!conf.instagram.reel_daily) {
+    await say(env, '🎭 Reels abhi band hain. Chalu karne ka kaam shuru karein?',
+      [[{text: 'Haan, shuru karo', callback_data: 'reels:yes'}, {text: 'Abhi nahi', callback_data: 'reels:no'}]]);
+  }
 }
 
 // A scheduled video whose time has come: confirm YouTube made it public, or release it if YouTube did not.

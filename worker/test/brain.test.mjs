@@ -7,6 +7,7 @@ import {ownerFromInitData} from '../src/app.js';
 import worker from '../src/index.js';
 
 settings.instagram.paused = false;  // Instagram is paused live (2026-12-21); these tests check it as it works when back on
+settings.instagram.start_date = '2026-12-01';  // Instagram starts only when the owner has a full week ready; here it has
 
 crypto.subtle.timingSafeEqual ??= (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
 
