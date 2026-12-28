@@ -7,6 +7,8 @@ import datetime as dt
 import json
 import os
 import sys
+import traceback
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -84,6 +86,15 @@ def github_token_expiry():
         return response.headers.get('github-authentication-token-expiration')
 
 
+def as_text(value):
+    """The AI sometimes answers with a list or an object where one piece of text was asked for."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, (list, tuple)):
+        return '\n'.join(as_text(v) for v in value)
+    return str(value)
+
+
 def main():
     lines, health = [], []
     try:
@@ -150,7 +161,7 @@ def main():
             lines.append(f'Sabse zyada views ka din: {numbers["best_day"]}')
         for video in numbers['week'][:5]:
             lines.append(f'• {video["views"]} views, {video["avg_view_pct"]:.0f}% watched: {video["title"][:60]}')
-    lines += ['', review['summary'], '', 'Agle hafte ke topics:'] + [f'• {t}' for t in review.get('topics', [])]
+    lines += ['', as_text(review['summary']), '', 'Agle hafte ke topics:'] + [f'• {t}' for t in review.get('topics', [])]
     if review.get('changes'):
         lines += ['', 'Sujhav (aap approve karo to lagaunga):'] + [f'• {c}' for c in review['changes']]
     if policy_notes:
@@ -159,7 +170,7 @@ def main():
         lines += ['', 'System health:'] + health
     else:
         lines += ['', 'System health: sab theek ✅']
-    telegram.message('\n'.join(lines))
+    telegram.message('\n'.join(as_text(line) for line in lines))
     worker_api.report(os.environ.get('JOB', 'audit'), 'done', 'weekly audit sent')
 
 
@@ -167,6 +178,8 @@ if __name__ == '__main__':
     try:
         main()
     except Exception as error:
+        where = traceback.extract_tb(error.__traceback__)[-1]
+        print(f'Weekly audit failed: {type(error).__name__} at {Path(where.filename).name}:{where.lineno}')
         try:
             telegram.message(f'❌ Weekly audit fail: {type(error).__name__}: {str(error)[:300]}')
         finally:
