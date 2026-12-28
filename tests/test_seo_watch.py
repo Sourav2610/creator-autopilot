@@ -80,6 +80,9 @@ class Case(unittest.TestCase):
                 self.channel.update({k: body[k] for k in parts})
             else:
                 item = self.items[body['id']]
+                if query['part'][0] == 'status':
+                    item['status'] = body['status']
+                    return io.BytesIO(b'{}')
                 keep = {k: v for k, v in item['snippet'].items() if k in seo_watch.READ_ONLY}
                 item['snippet'] = {**body['snippet'], **keep}
                 if 'localizations' in query['part'][0]:
@@ -293,6 +296,14 @@ class FirstList(Case):
         self.assertEqual(self.channel['localizations'], channel['localizations'])
         self.run_job('undo')
         self.assertIn('nahi mila', self.sent[-1]['text'])
+
+    def test_hide_makes_only_the_listed_videos_private(self):
+        self.items.update(off=video('off', title='Sona gira'), other=video('other'), renamed=video('renamed', title='Naya naam'))
+        self.first({'hide': [{'id': 'off', 'title': 'Sona gira'}, {'id': 'renamed', 'title': 'Purana'}]})
+        self.run_job('hide')
+        self.assertEqual({k: v['status']['privacyStatus'] for k, v in self.items.items()}, {'off': 'private', 'other': 'public', 'renamed': 'public'})
+        self.assertTrue(self.items['off']['status']['embeddable'])
+        self.assertEqual([w[1] for w in self.writes], ['status'])
 
     def test_a_backup_that_cannot_be_saved_stops_the_change(self):
         self.items = {'a': video('a')}

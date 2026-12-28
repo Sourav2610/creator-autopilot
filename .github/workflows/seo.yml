@@ -6,7 +6,7 @@ on:
     - cron: '37 8 * * *'  # 14:07 IST; the line in the 21:00 message needs it even when GitHub starts it hours late
   workflow_dispatch:
     inputs:
-      apply: {description: 'Empty = daily round, a suggestion id, first (fixes/seo-first.json) or undo', required: false, type: string, default: ''}
+      apply: {description: 'Empty = daily round, a suggestion id, first (fixes/seo-first.json), hide or undo', required: false, type: string, default: ''}
       dry_run: {description: '1 = only look, change and send nothing', required: false, type: string, default: ''}
       job: {description: Unused (sent by the Worker), required: false, type: string, default: ''}
       payload: {description: Unused, required: false, type: string, default: '{}'}

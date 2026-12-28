@@ -4,7 +4,8 @@ Every day:   videos still waiting to go public get a missing English title/descr
              At most two weak public videos get a suggestion card on Telegram; nothing public changes without his "Haan".
              What people searched and where they watch goes into one line of the 21:00 message (Worker memory seo-note).
 APPLY=<id>    the suggestion he said yes to (his answer is written by the Worker, see seoAnswer in worker/src/index.js)
-APPLY=first   the reviewed list fixes/seo-first.json; its "hide" list is never touched
+APPLY=first   the reviewed list fixes/seo-first.json; its "hide" list is not touched here
+APPLY=hide    makes the public videos of the "hide" list private (his yes: 2026-12-29); nothing is deleted
 APPLY=undo    puts the texts of the last of these changes back
 SEO_DRY_RUN=1 reads everything, changes and sends nothing
 
@@ -410,6 +411,24 @@ class Keeper:
             lines.append(f'Beech mein rukna pada ({stopped}). Bachi hui dobara chalane par lagengi.')
         self.say('\n'.join(lines))
 
+    def hide(self):
+        """Old off-topic videos become private: nobody sees them, he can bring them back in YouTube Studio."""
+        titles = {v['id']: v['title'] for v in json.loads(FIRST.read_text(encoding='utf-8')).get('hide', [])}
+        hidden, wrong = [], []
+        for item in self.videos(list(titles)):
+            if item['status'].get('privacyStatus') == 'private':
+                continue
+            if not same(item['snippet']['title'], titles[item['id']]):
+                wrong.append(item['snippet']['title'])
+                continue
+            keep = ('embeddable', 'license', 'publicStatsViewable', 'selfDeclaredMadeForKids', 'containsSyntheticMedia')
+            status = {**{k: item['status'][k] for k in keep if k in item['status']}, 'privacyStatus': 'private'}
+            self.call(API + 'videos', {'part': 'status'}, {'id': item['id'], 'status': status}, units=50)
+            print(f'{item["id"]}: was {item["status"].get("privacyStatus")}, now private')
+            hidden.append(item['snippet']['title'])
+        self.say('\n'.join([f'🙈 {len(hidden)} video chhupa di (private). Delete nahi hui, YouTube Studio se wapas la sakte ho.']
+                           + [f'• {t[:60]}' for t in hidden] + [f'⚠️ Nahi chhedi, title badla hua hai: {t[:60]}' for t in wrong]))
+
     def write_channel(self, new, batch):
         now = self.own_channel()
         body = {'id': now['id'], 'brandingSettings': copy.deepcopy(now.get('brandingSettings') or {}),
@@ -749,15 +768,17 @@ class Keeper:
 
 def main():
     what = os.environ.get('APPLY', '').strip()
-    if what and not re.fullmatch(r'first|undo|[0-9a-f]{10}', what):
-        raise SystemExit('APPLY must be first, undo or a suggestion id.')
+    if what and not re.fullmatch(r'first|hide|undo|[0-9a-f]{10}', what):
+        raise SystemExit('APPLY must be first, hide, undo or a suggestion id.')
     keeper = Keeper(dry=os.environ.get('SEO_DRY_RUN', '').strip() not in ('', '0', 'false'))
-    if what not in ('', 'first', 'undo') and what not in keeper.state['open']:
+    if what not in ('', 'first', 'hide', 'undo') and what not in keeper.state['open']:
         keeper.state['open'].append(what)  # if YouTube refuses today, the next daily round still finds his yes
     try:
         keeper.login()
         if what == 'first':
             keeper.first()
+        elif what == 'hide':
+            keeper.hide()
         elif what == 'undo':
             keeper.undo()
         elif what:
@@ -775,7 +796,7 @@ def main():
         print(f'Stopped for today: {error}')
         if what:
             keeper.say('⏳ SEO ka badlaav abhi nahi ho paya, YouTube abhi mana kar raha hai. '
-                       + ('Kal apne aap dobara koshish hogi.' if what not in ('first', 'undo') else 'Baad mein dobara chalana hoga.'))
+                       + ('Kal apne aap dobara koshish hogi.' if what not in ('first', 'hide', 'undo') else 'Baad mein dobara chalana hoga.'))
     finally:
         keeper.save()
 
