@@ -3,6 +3,7 @@
 - Real search phrases come from YouTube's own autocomplete (free, no key), so titles and tags use words people type.
 - The AI writes three title options from the fact sheet; the best one must pass the checks below.
 - check() is the gate: title length and keyword, tags budget, hashtag rules, chapters, thumbnail text and contrast.
+- english() and english_text() prepare the English title and description that viewers outside India are shown.
 - thumbnail() makes a 1280x720 cover: the owner's face (when photos were sent) on one side, three or four huge words.
 """
 import json
@@ -10,8 +11,6 @@ from pathlib import Path
 import re
 from urllib.parse import quote
 from urllib.request import Request, urlopen
-
-import numpy as np
 
 from core import ai
 
@@ -68,6 +67,68 @@ def check(meta, vertical, chapters=None):
     return problems
 
 
+def new_numbers(text, source):
+    """Numbers in `text` that `source` never mentions: a sign of an invented fact. Small ones may be spelled out there."""
+    def numbers(value):
+        return {str(int(n)) for n in re.findall(r'\d+', re.sub(r'(?<=\d),(?=\d)', '', value))}
+    return sorted(n for n in numbers(text) - numbers(source) if int(n) > 12)
+
+
+def clip(text, most=4900):
+    """At most `most` characters: YouTube allows 5,000 characters (not bytes, so Hindi credits are never cut early)."""
+    return text[:most]
+
+
+def english(pair):
+    """A usable English {title, description} within YouTube's limits, or None. YouTube refuses < and >."""
+    if not isinstance(pair, dict):
+        return None
+    title, description = (re.sub(r'[<>]', '', pair[k]).strip() if isinstance(pair.get(k), str) else '' for k in ('title', 'description'))
+    if not title or not description or re.search(r'[\u0900-\u097f]', title) or MISLEADING.search(title):
+        return None
+    return {'title': title[:100].strip(), 'description': clip(description).strip()}
+
+
+# The fixed lines youtube/make.py writes under every video, for the English description.
+ENGLISH_LINES = {
+    '📚 Sources (is video ki har baat inhi public sources par aadharit hai):': '📚 Sources (everything in this video is based on these public sources):',
+    'Kahani kehne ka andaaz hamara hai; tathya upar diye sources se liye gaye hain. Jo baatein sources mein '
+    'daave ya aarop ke roop mein hain, unhe daave ki tarah hi bataya gaya hai.':
+        'The storytelling is ours; the facts come from the sources above. What the sources call a claim or an allegation is told as one.',
+    'Visuals AI se bane illustrations hain, asli tasveerein nahi; aawaz synthetic hai.':
+        'The visuals are AI illustrations, not real photographs; the voice is synthetic.',
+    'Tasveerein asli archive se hain; naksha aur jahan "चित्रण" likha hai wo hamari drawing hai; aawaz synthetic hai.':
+        'The photographs are from real archives; the map and anything marked "चित्रण" (illustration) are our drawings; the voice is synthetic.',
+    'Jin tasveeron par "AI चित्रण" likha hai wo AI se bani hain, asli nahi; aawaz synthetic hai.':
+        'Pictures marked "AI चित्रण" are made by AI, not real; the voice is synthetic.',
+    '🎬 Poori kahani (full video):': '🎬 Full story (full video):',
+    '— isi channel par.': 'on this channel.',
+}
+FOOT = re.compile(r'^\s*(#\w|⏱️|🎬|📚|🖼️|Sources?\b|Credits?\b|Photos?\b|Kahani Ka Saboot \|)|https?://', re.I)
+
+
+def split_foot(description):
+    """(story text, everything below it: chapters, sources, photo credits, hashtags)."""
+    lines = description.split('\n')
+    at = next((n for n, line in enumerate(lines) if FOOT.search(line)), len(lines))
+    return '\n'.join(lines[:at]).strip(), '\n'.join(lines[at:]).strip()
+
+
+def english_text(text, full_description):
+    """The English description: its own story text above the same sources and credits, which must never go missing."""
+    foot = split_foot(full_description)[1]
+    for hindi, words in ENGLISH_LINES.items():
+        foot = foot.replace(hindi, words)
+    lines = foot.split('\n')
+    while clip(whole := f'{text.strip()}\n\n' + '\n'.join(lines)) != whole:
+        # too long: the last listed sources go first, never the photo credits or the note that pictures are drawn
+        last = next((n for n in range(len(lines) - 1, -1, -1) if re.match(r'\d+\. ', lines[n])), None)
+        if last is None:
+            break
+        del lines[last:last + (2 if 'http' in ''.join(lines[last + 1:last + 2]) else 1)]
+    return clip(whole).strip()
+
+
 def package(topic, title, description, tags, facts, vertical, keys=(), log=print):
     """Better title/tags/hashtags from real searches; falls back to the script's own when the AI is unavailable."""
     phrases = search_phrases(topic, keys)
@@ -84,7 +145,9 @@ def package(topic, title, description, tags, facts, vertical, keys=(), log=print
             'mix of Hindi (Devanagari) and English words is fine, no lies, no LIVE/official/leaked, '
             '"best": index 0-2 of the strongest, "tags": 10-15 tags mixing exact search phrases and broad ones, '
             '"hashtags": 3 hashtags without #, "first_line": a description opening line with the keyword and a hook, '
-            '"thumb": 2-4 very short Hindi words for the thumbnail (different from the title, shocking but true)}',
+            '"thumb": 2-4 very short Hindi words for the thumbnail (different from the title, shocking but true), '
+            '"en": {"title": natural English title of 35-70 characters with the name people search abroad, '
+            '"description": 2-4 plain English sentences saying what the video shows, only from the facts above}}',
             json_mode=True, check=lambda a: [] if len(a.get('titles') or []) >= 2 and a.get('tags') else ['Give titles and tags.'])
     except Exception as error:
         log(f'SEO packaging skipped: {error}')
@@ -103,6 +166,9 @@ def package(topic, title, description, tags, facts, vertical, keys=(), log=print
     meta['description'] = f'{answer.get("first_line", "").strip()}\n\n{description}'.strip()
     meta['hashtags'] = [h.strip('# ').replace(' ', '') for h in answer.get('hashtags', [])][:3]
     meta['thumb'] = answer.get('thumb') or ' '.join(meta['title'].split()[:3])
+    en = english(answer.get('en'))  # a bonus: without it the video goes up as before and the daily SEO job adds it later
+    if en and not new_numbers(f'{en["title"]} {en["description"]}', json.dumps([topic, title, description, facts], ensure_ascii=False)):
+        meta['en'] = en
     return meta
 
 
@@ -123,6 +189,7 @@ def stamp(seconds):
 
 def thumbnail(picture, words, path, face=None):
     """1280x720: graded scene, the owner's face cut in on the right (if any), huge stroked words on the left."""
+    import numpy as np  # only covers need it: the daily SEO job runs without installing anything
     from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
     from core import media
     scene = Image.open(picture).convert('RGB')

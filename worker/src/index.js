@@ -14,6 +14,7 @@ const WORKFLOWS = {
   audit: 'audit.yml',
   doctor: 'doctor.yml',
   cleanup: 'cleanup.yml',
+  seo: 'seo.yml',
 };
 const DAY = 86_400;
 const QUOTA = /429|quota|RESOURCE_EXHAUSTED|rate.?limit|Every AI provider failed|daily free allocation|neurons/i;
@@ -115,14 +116,14 @@ async function githubToken(env) {
   return (await response.json()).token;
 }
 
-async function dispatch(env, workflow, job) {
+async function dispatch(env, workflow, job, inputs = {}) {
   const token = await githubToken(env);
   if (!token) throw new Error('No GitHub token configured.');
   const response = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`, {
     method: 'POST',
     headers: {Accept: 'application/vnd.github+json', 'User-Agent': 'creator-autopilot', Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json'},
-    body: JSON.stringify({ref: 'main', inputs: {job: job.id, payload: JSON.stringify(job)}}),
+    body: JSON.stringify({ref: 'main', inputs: {job: job.id, payload: JSON.stringify(job), ...inputs}}),
   });
   if (!response.ok) throw new Error(`Dispatch of ${workflow} failed (${response.status}).`);
 }
@@ -423,6 +424,30 @@ async function mergeFix(env, change) {
   return `✅ Fix #${change.pr} lag gaya. Agli job naye code se chalegi.`;
 }
 
+// A YouTube text suggestion from youtube/seo_watch.py. Only a yes here lets seo.yml change a public video.
+async function seoAnswer(env, id, yes) {
+  const key = `memory:seo-s-${id}`;
+  const saved = await env.STATE.get(key, 'json');
+  if (!saved) return say(env, 'Ye sujhav purana ho gaya.');
+  if (saved.answer) return say(env, saved.answer === 'yes' ? 'Is par haan ho chuki hai.' : 'Is par nahi ho chuki hai, kuch nahi badlega.');
+  const keep = value => env.STATE.put(key, JSON.stringify(value), {expirationTtl: 60 * DAY});
+  if (!yes) {
+    const no = await listOf(env, 'memory:seo-no');
+    no.push({id, video: saved.video, phrase: saved.phrase, title: saved.new?.title, at: new Date().toISOString()});
+    await env.STATE.put('memory:seo-no', JSON.stringify(no.slice(-300)), {expirationTtl: 365 * DAY});
+    await keep({...saved, answer: 'no'});
+    return say(env, 'Theek hai, kuch nahi badla. Ye sujhav dobara nahi aayega.');
+  }
+  await keep({...saved, answer: 'yes'});  // saved first: the job refuses anything without this yes
+  try {
+    await dispatch(env, WORKFLOWS.seo, {id: `seo-${id}`}, {apply: id});
+  } catch (error) {
+    await keep(saved);
+    return say(env, `⚠️ Badlaav shuru nahi ho paya: ${error.message || error}. Thodi der baad "Haan, badlo" dobara dabao.`);
+  }
+  return say(env, '👍 Badal raha hoon. Ho jane par yahin bataunga.');
+}
+
 async function onButton(env, callback) {
   const [action, id] = (callback.data || '').split(':');
   await tg(env, 'answerCallbackQuery', {callback_query_id: callback.id});
@@ -432,6 +457,7 @@ async function onButton(env, callback) {
     if (!change) return say(env, 'Ye sawaal purana ho gaya.');
     return say(env, action === 'cancel' ? 'Theek hai, kuch nahi badla.' : await applyChange(env, change));
   }
+  if (action === 'seoyes' || action === 'seono') return seoAnswer(env, id, action === 'seoyes');
   if (action === 'reels') {  // the answer is kept for the next Claude session; nothing starts by itself
     await env.STATE.put('memory:reels-wish', JSON.stringify({answer: id, at: new Date().toISOString()}), {expirationTtl: 60 * DAY});
     return say(env, id === 'yes' ? '📝 Likh liya. Reel apne aap shuru nahi hogi: Claude ki chat mein "reels shuru karo" likh dena, pehle namuna dikhega.'
@@ -932,6 +958,7 @@ async function stockReport(env, now, conf) {
   const left = (await filmsLeft(env, conf)).length;
   const insta = await env.STATE.get('memory:insta-stock', 'json');
   const pictures = await env.STATE.get(`memory:pictures-${now.toISOString().slice(0, 10)}`, 'json');
+  const seo = await env.STATE.get('memory:seo-note', 'json');
   const lines = [`📋 Aaj ka hisaab (${today.slice(8)}/${today.slice(5, 7)})`, '',
     `▶️ Aaj YouTube: ${posted.map(job => job.title || job.id).join(', ') || 'koi Short post nahi hui'}`,
     `▶️ Kal: ${next.map(job => `${job.title || job.id} (${job.status === 'scheduled' ? 'schedule ho gayi' : job.status})`).join(', ') || 'khaali'}`,
@@ -940,6 +967,7 @@ async function stockReport(env, now, conf) {
     ...(long.parts_total ? [`🎞️ Lambi video${long.title ? ` "${long.title}"` : ''}: ${long.parts_ready || 0}/${long.parts_total} hisse bane, lakshya ${long.date}.`] : []),
     `📸 Instagram stock: ${insta ? `${insta.ready}/${insta.need} photo taiyar` : 'abhi shuru nahi'}.${conf.instagram.live && conf.instagram.start_date ? '' : ' Posting band hai.'}`,
     ...(pictures ? [`🔋 Photo limit: aaj ${pictures.units} / ${pictures.limit} unit lage.`] : []),
+    ...(seo?.line ? [`🔎 SEO: ${String(seo.line).replace(/\s+/g, ' ').slice(0, 400)}`] : []),
     ...(safe < 3 ? ['⚠️ Shorts ka stock 3 din se kam hai.'] : []), ...(login ? [`⚠️ ${login}`] : [])];
   await say(env, lines.join('\n'));
   // Owner, 2026-12-29: reels stay paused, but ask every day whether to start them.

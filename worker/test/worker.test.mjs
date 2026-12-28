@@ -467,3 +467,48 @@ test('evening report: what was posted, what is ready, what the pictures cost, an
   const ask = calls.find(c => /Reels abhi band/.test(c.body?.text || ''));
   assert.deepEqual(ask.body.reply_markup.inline_keyboard[0].map(b => b.callback_data), ['reels:yes', 'reels:no']);
 });
+
+test('SEO suggestion: a yes starts seo.yml once with exactly that id, a no is remembered', async () => {
+  const env = fakeEnv();
+  const calls = capture();
+  const press = data => tgUpdate(env, {callback_query: {id: 'c', data, from: {id: 42}}});
+  const runs = () => calls.filter(c => c.url.includes('/workflows/seo.yml/dispatches')).map(c => c.body.inputs.apply);
+  for (const id of ['aaaaaaaaaa', 'bbbbbbbbbb']) {
+    await env.STATE.put(`memory:seo-s-${id}`, JSON.stringify({id, video: `v-${id}`, phrase: 'p', new: {title: 'Naya'}}));
+  }
+  await press('seoyes:aaaaaaaaaa');
+  await press('seoyes:aaaaaaaaaa');
+  await press('seono:aaaaaaaaaa');
+  await press('seoyes:nahi-hai');
+  assert.deepEqual(runs(), ['aaaaaaaaaa']);
+  assert.equal(JSON.parse(await env.STATE.get('memory:seo-s-aaaaaaaaaa')).answer, 'yes');
+  await press('seono:bbbbbbbbbb');
+  await press('seoyes:bbbbbbbbbb');
+  assert.equal(runs().length, 1);
+  assert.deepEqual(JSON.parse(await env.STATE.get('memory:seo-no')).map(n => [n.video, n.phrase, n.title]), [['v-bbbbbbbbbb', 'p', 'Naya']]);
+  await tgUpdate(env, {callback_query: {id: 'c', data: 'seoyes:aaaaaaaaaa', from: {id: 7}}});  // a stranger
+  assert.equal(runs().length, 1);
+});
+
+test('SEO suggestion: when GitHub does not start, his yes can be tapped again', async () => {
+  const env = fakeEnv();
+  capture();
+  const base = globalThis.fetch;
+  globalThis.fetch = async (url, init) => String(url).includes('seo.yml') ? new Response('', {status: 500}) : base(url, init);
+  await env.STATE.put('memory:seo-s-cccccccccc', JSON.stringify({id: 'cccccccccc', video: 'v'}));
+  await tgUpdate(env, {callback_query: {id: 'c', data: 'seoyes:cccccccccc', from: {id: 42}}});
+  assert.equal(JSON.parse(await env.STATE.get('memory:seo-s-cccccccccc')).answer, undefined);
+});
+
+test('evening report has one SEO line, and none without a note', async () => {
+  for (const line of ['Log ye search karke aaye: "x" (3).', '']) {
+    const env = fakeEnv();
+    const calls = withYouTube(env);
+    await env.STATE.put('runtime', JSON.stringify({autopilot: true}));
+    if (line) await env.STATE.put('memory:seo-note', JSON.stringify({line}));
+    await tick(env, new Date('2027-02-01T15:31:00Z'));
+    const report = calls.map(c => c.body?.text || '').find(t => t.includes('Aaj ka hisaab'));
+    assert.equal(report.includes('SEO:'), Boolean(line));
+    if (line) assert.ok(report.includes(`SEO: ${line}`));
+  }
+});

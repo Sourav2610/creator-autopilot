@@ -1,0 +1,80 @@
+{
+ "grade": "bw",
+ "photos": [
+  {
+   "id": "amazon",
+   "file": "amazon.jpg",
+   "kind": "color",
+   "crop": [
+    0,
+    0.02,
+    1,
+    0.885
+   ]
+  },
+  {
+   "id": "engraving",
+   "file": "engraving.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "briggs",
+   "file": "briggs.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "sarah",
+   "file": "sarah.jpg",
+   "kind": "photo",
+   "crop": [
+    0,
+    0,
+    1,
+    0.7
+   ]
+  },
+  {
+   "id": "sophia",
+   "file": "sophia.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "mate",
+   "file": "mate.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "desk",
+   "file": "desk.jpg",
+   "kind": "color",
+   "crop": [
+    0.05,
+    0.02,
+    1,
+    0.98
+   ]
+  },
+  {
+   "id": "judge",
+   "file": "judge.jpg",
+   "kind": "photo",
+   "crop": [
+    0,
+    0,
+    1,
+    0.8
+   ]
+  },
+  {
+   "id": "nyt",
+   "file": "nyt.jpg",
+   "kind": "paper",
+   "crop": [
+    0,
+    0,
+    1,
+    0.44
+   ]
+  }
+ ]
+}

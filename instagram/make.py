@@ -27,6 +27,7 @@ OUT = Path(os.environ.get('OUT_DIR', 'out'))
 SYSTEM = ('You write for the Instagram account of Sourav Mahadev, a young Indian man: confident, warm, '
           'spiritual (Mahadev devotee), loves travel, nature, style and the occasional ride. Hinglish captions, '
           'no cringe, no fake claims, no brand names.')
+MAX_HASHTAGS = 5  # Instagram's own limit per post or reel since December 2025 (@creators); few and specific
 SIGNATURE = SETTINGS['instagram'].get('signature', 'Sourav Mahadev')
 SIGN_FONT = 'https://github.com/google/fonts/raw/main/ofl/greatvibes/GreatVibes-Regular.ttf'
 VEHICLE_RULE = ('If any car or bike is in the picture, its number plate must not be readable: show it from an angle '
@@ -119,6 +120,13 @@ def banked(job, need):
         return None
 
 
+def with_hashtags(text, tags):
+    """The text and at most MAX_HASHTAGS tags; tags the AI wrote inside the text are dropped, they count too."""
+    text = re.sub(r'[ \t]*#\S+', '', text).strip()
+    tags = list(dict.fromkeys(h.lstrip('#').replace(' ', '') for h in tags))
+    return f'{text}\n\n' + ' '.join('#' + h for h in tags[:MAX_HASHTAGS] if h)
+
+
 def plan_photo(job):
     """Caption, hashtags and pose for the day's post (AI; the bank writes it days ahead)."""
     date, plan = day_plan(job)
@@ -138,9 +146,12 @@ def plan_photo(job):
         f'Recent posts (do not repeat their caption): {"; ".join(used_lines()[-25:])}\n'
         'Return JSON {"pose": one English sentence on his natural pose and expression in that place (candid, '
         'relaxed, no props that hide his face), "caption": Hinglish caption of two to four lines with one emoji at '
-        'most per line, "hashtags": 12 to 18 relevant hashtags without spaces}', SYSTEM, json_mode=True,
-        check=lambda a: [] if a.get('pose') and a.get('caption') and len(a.get('hashtags') or []) >= 8 else
-        ['Give pose, caption and at least eight hashtags.'])
+        'most per line and no hashtags; its first line naturally names what the photo shows (the place, thing or '
+        'activity) in words people search for, never a list of keywords, '
+        f'"hashtags": exactly {MAX_HASHTAGS} hashtags without spaces, specific to this photo, no generic ones '
+        'like love, instagood, explore or reels}', SYSTEM, json_mode=True,
+        check=lambda a: [] if a.get('pose') and a.get('caption') and len(a.get('hashtags') or []) >= 3 else
+        ['Give pose, caption and at least three hashtags.'])
 
 
 def photo(job):
@@ -174,14 +185,15 @@ def photo(job):
     media.run('-i', picture.resolve(), '-vf', 'scale=1080:1350:force_original_aspect_ratio=increase:flags=lanczos,'
               'crop=1080:1350,unsharp=5:5:0.6', '-q:v', 1, (OUT / 'post.jpg').resolve())
     sign(OUT / 'post.jpg')
-    hashtags = ' '.join('#' + h.lstrip('#').replace(' ', '') for h in text['hashtags'][:18])
-    caption = f'{text["caption"]}\n\n{hashtags}'
+    caption = with_hashtags(text['caption'], text['hashtags'])
     try:
         remember_used(f'photo: {text["caption"].splitlines()[0]} | {theme}')
     except Exception as error:
         log(f'post memory skipped: {error}')
     meta = {'type': 'photo', 'theme': theme, 'caption': caption[:2200], 'image_source': f'owner-face avatar {engine}',
             'look': look, 'face_match': score, 'owner_face': True}
+    if plan.get('alt') and not job.get('brief'):  # a version changed on request may no longer show what it says
+        meta['alt'] = plan['alt']
     try:
         telegram.photo(OUT / 'post.jpg', f'📸 FEED POST {date:%a %d %b} 09:00 (exact jo post hoga, 4:5)\n'
                                          f'Theme: {theme} · AI photo · chehra match {score:.2f}\n\n{caption}'[:1000])
@@ -459,7 +471,7 @@ def write_shayari(topic, brief='', job_id=''):
         'looks back), '
         f'"icons": for each line, one picture that fits what the line MEANS, from: {ICON_CHOICES} '
         '(e.g. a lamp\'s flame gets diya, the last sip of tea gets chai; in "रुमाल दिया" दिया means gave, so handkerchief), '
-        '"caption": two-line Hinglish caption, "hashtags": 12 to 16 hashtags, "from": reference number or 0}',
+        '"caption": two-line Hinglish caption without hashtags, "hashtags": 5 specific hashtags, "from": reference number or 0}',
         'You are a modern Hindi-Urdu poet and performer who knows how Instagram shayari is recited.',
         json_mode=True, check=check)
 
@@ -816,13 +828,12 @@ def reel_from_reference(job):
     try:
         extra = ai.ask('Write for an Instagram shayari reel with these lines:\n' + '\n'.join(lines)
                        + '\nReturn JSON {"title": two or three Hinglish words, "caption": one short Hinglish line, '
-                         '"hashtags": 12 to 16 hashtags}', 'You run a Hindi shayari Instagram page.', json_mode=True)
+                         '"hashtags": 5 specific hashtags}', 'You run a Hindi shayari Instagram page.', json_mode=True)
     except Exception as error:
         log(f'caption AI unavailable: {str(error)[:80]}')
         extra = {}
     poem = {'title': extra.get('title') or ' '.join(lines[0].split()[:3]), 'caption': extra.get('caption', ''),
-            'hashtags': extra.get('hashtags') or ['shayari', 'hindishayari', 'urdupoetry', 'sadshayari', 'poetry',
-                                                  'shayarilover', 'ishq', 'yaadein', 'reels', 'explore'],
+            'hashtags': extra.get('hashtags') or ['shayari', 'hindishayari', 'urdupoetry', 'shayarilover', 'hindipoetry'],
             'poet': f'@{pick["profile"]}' if pick.get('profile') else '', 'mood': mood}
     return _finish(poem, lines, total, True, False, False, job)
 
@@ -1038,10 +1049,10 @@ def _finish(poem, lines, total, owner_voice_used, owner_face, stage, job):
     global synced_note
     if not stage:
         synced_note = ''
-    hashtags = ' '.join('#' + h.lstrip('#').replace(' ', '') for h in poem.get('hashtags', [])[:16])
     credit = f'\n— {poem["poet"]}' if poem.get('poet') else ''
     disclosure = '\n\n🎨 Visual: AI se bana mera avatar' if owner_face else ''
-    caption = f'{poem.get("caption", "")}\n\n' + '\n'.join(lines) + f'{credit}{disclosure}\n\n{hashtags}'
+    caption = with_hashtags(f'{poem.get("caption", "")}\n\n' + '\n'.join(lines) + f'{credit}{disclosure}',
+                            poem.get('hashtags', []))
     try:
         remember_used(lines[0])
     except Exception as error:

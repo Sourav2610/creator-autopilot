@@ -1,0 +1,186 @@
+{
+ "maps": [
+  {
+   "name": "atl",
+   "source": "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",
+   "object": "countries",
+   "keep": [
+    "United States of America",
+    "Italy"
+   ],
+   "clip": [
+    -83.7,
+    16.3,
+    17.7,
+    59.7
+   ],
+   "frame": [
+    -84,
+    16,
+    18,
+    60
+   ],
+   "projection": {
+    "type": "equirect",
+    "lon0": -33,
+    "lat0": 40
+   },
+   "neighbors": {
+    "source": "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",
+    "object": "countries",
+    "clip": [
+     -83.7,
+     16.3,
+     17.7,
+     59.7
+    ],
+    "keep": [
+     "Spain",
+     "Portugal",
+     "France",
+     "Morocco",
+     "Algeria",
+     "United Kingdom",
+     "Ireland",
+     "Germany",
+     "Belgium",
+     "Netherlands",
+     "Switzerland",
+     "Austria",
+     "Tunisia",
+     "Luxembourg",
+     "Denmark",
+     "Canada",
+     "Mauritania",
+     "Mali",
+     "Libya",
+     "Slovenia",
+     "Croatia",
+     "W. Sahara",
+     "Cuba",
+     "Bahamas",
+     "Haiti",
+     "Dominican Rep.",
+     "Norway",
+     "Greenland",
+     "Iceland",
+     "Czechia",
+     "Poland"
+    ]
+   },
+   "places": {
+    "New York": [
+     40.7,
+     -74.0
+    ],
+    "Genoa": [
+     44.4,
+     8.93
+    ],
+    "Santa Maria": [
+     37.02,
+     -25.02
+    ],
+    "Found": [
+     38.33,
+     -17.25
+    ],
+    "Gibraltar": [
+     36.14,
+     -5.35
+    ]
+   }
+  },
+  {
+   "name": "azo",
+   "source": "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",
+   "object": "countries",
+   "keep": [
+    "Portugal",
+    "Spain"
+   ],
+   "clip": [
+    -29.7,
+    28.3,
+    2.7,
+    46.7
+   ],
+   "frame": [
+    -30,
+    28,
+    3,
+    47
+   ],
+   "projection": {
+    "type": "equirect",
+    "lon0": -14,
+    "lat0": 37
+   },
+   "neighbors": {
+    "source": "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",
+    "object": "countries",
+    "clip": [
+     -29.7,
+     28.3,
+     2.7,
+     46.7
+    ],
+    "keep": [
+     "Spain",
+     "Portugal",
+     "France",
+     "Morocco",
+     "Algeria",
+     "United Kingdom",
+     "Ireland",
+     "Germany",
+     "Belgium",
+     "Netherlands",
+     "Switzerland",
+     "Austria",
+     "Tunisia",
+     "Luxembourg",
+     "Denmark",
+     "Canada",
+     "Mauritania",
+     "Mali",
+     "Libya",
+     "Slovenia",
+     "Croatia",
+     "W. Sahara",
+     "Cuba",
+     "Bahamas",
+     "Haiti",
+     "Dominican Rep.",
+     "Norway",
+     "Greenland",
+     "Iceland",
+     "Czechia",
+     "Poland"
+    ]
+   },
+   "places": {
+    "New York": [
+     40.7,
+     -74.0
+    ],
+    "Genoa": [
+     44.4,
+     8.93
+    ],
+    "Santa Maria": [
+     37.02,
+     -25.02
+    ],
+    "Found": [
+     38.33,
+     -17.25
+    ],
+    "Gibraltar": [
+     36.14,
+     -5.35
+    ]
+   }
+  }
+ ]
+}

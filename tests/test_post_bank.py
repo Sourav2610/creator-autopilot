@@ -1,5 +1,7 @@
 """A week of Instagram pictures: which are wanted, what is kept, and that nothing is chosen before the start date."""
 import datetime as dt
+import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +9,7 @@ from unittest import mock
 
 from core import post_bank as bank
 from instagram import make as ig
+from instagram import publish
 
 DAY = dt.date(2027, 1, 10)
 
@@ -39,10 +42,44 @@ class Stock(unittest.TestCase):
 
     def test_every_moment_is_complete_and_nobody_just_stands(self):
         for moment in ig.MOMENTS:
-            for key in ('theme', 'outfit', 'place', 'doing', 'story_doing', 'frame', 'caption', 'line', 'hashtags'):
+            for key in ('theme', 'outfit', 'place', 'doing', 'story_doing', 'frame', 'caption', 'line', 'alt', 'hashtags'):
                 self.assertTrue(moment.get(key), key)
             self.assertNotIn('standing', moment['doing'].lower())
-            self.assertGreaterEqual(len(moment['hashtags'].split()), 10)
+            tags = moment['hashtags'].split()
+            self.assertTrue(3 <= len(tags) <= ig.MAX_HASHTAGS, tags)
+            self.assertEqual(len(tags), len(set(tags)))
+            self.assertNotIn('#', moment['caption'])  # they would count towards Instagram's limit too
+            self.assertLessEqual(len(moment['alt']), 150)
+            self.assertRegex(moment['alt'], r'^[\u0900-\u097F ,\-]+$')
+
+
+class Hashtags(unittest.TestCase):
+    def test_never_more_than_the_limit_even_when_the_ai_adds_its_own(self):
+        text = ig.with_hashtags('चाय की टपरी #chai #चाय\nसुकून ☕', ['#chai', 'chai', 'desi life', 'a', 'b', 'c', 'd'])
+        self.assertEqual(text, 'चाय की टपरी\nसुकून ☕\n\n#chai #desilife #a #b #c')
+
+
+class AltText(unittest.TestCase):
+    def sent(self, **extra):
+        """The fields of each container a photo job would create; nothing leaves the machine."""
+        with tempfile.TemporaryDirectory() as folder:
+            meta = {'type': 'photo', 'owner_face': True, 'caption': 'c', **extra}
+            (Path(folder) / 'meta.json').write_text(json.dumps(meta), encoding='utf-8')
+            (Path(folder) / 'story.jpg').write_text('x')
+            with mock.patch.object(publish, 'IN', Path(folder)), mock.patch.object(publish, 'worker_api'), \
+                    mock.patch.object(publish, 'call', return_value={}), \
+                    mock.patch.object(publish, 'post', return_value='1') as post, \
+                    mock.patch.dict(os.environ, {'JOB': 'x', 'IG_USER_ID': '1'}):
+                publish.main()
+        return [c.kwargs for c in post.call_args_list]
+
+    def test_only_the_feed_photo_gets_the_alt_text(self):
+        feed, story = self.sent(alt='एक दीया')
+        self.assertEqual(feed['alt_text'], 'एक दीया')
+        self.assertNotIn('alt_text', story)
+
+    def test_a_photo_without_alt_text_is_posted_as_before(self):
+        self.assertNotIn('alt_text', self.sent()[0])
 
 
 if __name__ == '__main__':

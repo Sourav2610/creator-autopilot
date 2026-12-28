@@ -356,6 +356,9 @@ def make(job):
             'sources': found['sources'], 'facts': facts,
             'vertical': vertical, 'seconds': round(seconds, 1), 'images': sources,
             'summary': written.get('summary', '') if kind == 'short' else ''}
+    english = seo.english(packed.get('en'))
+    if english:
+        meta['en'] = {**english, 'description': seo.english_text(english['description'], full_description)}
     meta['seo_problems'] = seo.check(meta, vertical, chapters if not vertical else None)
     if meta['seo_problems']:
         log(f'SEO check: {meta["seo_problems"]}')
@@ -369,7 +372,8 @@ def make(job):
         caption += '\nYe Short pehle se haath se bani hai, isliye badlaav apne aap nahi hue. Badlaav Claude ke session mein honge.'
     people = ', '.join(f'{p.get("name_hi") or p.get("name")} ({p.get("role", "")[:40]})' for p in facts.get('people', [])[:8])
     seo_note = ('\n\n🏷️ SEO: ' + ('sab theek ✅' if not meta['seo_problems'] else '; '.join(meta['seo_problems']))
-                + f'\nKeyword: {meta["keyword"]}\nTags: {", ".join(meta["tags"])}')
+                + f'\nKeyword: {meta["keyword"]}\nTags: {", ".join(meta["tags"])}'
+                + (f'\nEnglish title: {english["title"]}' if english else ''))
     check_note = (f'🔎 Fact check: {title}\nLog (sources ke mutabik): {people or "—"}\n\n'
                   f'Sources ({len(found["sources"])}):\n' + '\n'.join(f'{n}. {s["url"]}' for n, s in enumerate(found['sources'], 1)))
     try:

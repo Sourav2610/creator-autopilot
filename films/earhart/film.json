@@ -93,7 +93,11 @@
    "AmeliaEarhart",
    "Mystery",
    "History"
-  ]
+  ],
+  "en": {
+   "title": "Amelia Earhart: The Pilot Who Vanished Over the Pacific in 1937",
+   "description": "On 2 July 1937 Amelia Earhart and Fred Noonan disappeared over the Pacific while flying around the world.\nThe last radio messages, the bones found in 1940, and the truth about the 2024 sonar image.\nHindi documentary (Hindi audio)."
+  }
  },
  "facts": {
   "enough": true,

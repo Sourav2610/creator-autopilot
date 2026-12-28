@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from core import worker_api
+from youtube import seo
 
 IN = Path(os.environ.get('IN_DIR', 'in'))
 
@@ -46,18 +47,32 @@ def publish_time(job, now=None):
 
 def upload(video, meta, token, publish_at=None):
     status = {'privacyStatus': 'private', 'publishAt': publish_at} if publish_at else {'privacyStatus': 'public'}
-    body = json.dumps({
-        'snippet': {'title': meta['title'][:100], 'description': meta['description'][:4900],
+    resource = {
+        'snippet': {'title': meta['title'][:100], 'description': seo.clip(meta['description']),
                     'tags': meta.get('tags', [])[:15], 'categoryId': '27', 'defaultLanguage': 'hi',
                     'defaultAudioLanguage': 'hi'},
         'status': {**status, 'selfDeclaredMadeForKids': False, 'containsSyntheticMedia': True},
-    }).encode()
+    }
+    english = seo.english(meta.get('en'))
+    if english:  # viewers whose YouTube is in English see this title and description instead of the Hindi ones
+        resource['localizations'] = {'en': english}
     size = video.stat().st_size
-    request = Request('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
-                      data=body, headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json',
-                                          'X-Upload-Content-Type': 'video/mp4', 'X-Upload-Content-Length': str(size)})
-    with urlopen(request, timeout=60) as response:
-        location = response.headers['Location']
+
+    def start(body):
+        request = Request(f'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part={",".join(body)}',
+                          data=json.dumps(body).encode(), headers={
+                              'Authorization': f'Bearer {token}', 'Content-Type': 'application/json',
+                              'X-Upload-Content-Type': 'video/mp4', 'X-Upload-Content-Length': str(size)})
+        with urlopen(request, timeout=60) as response:
+            return response.headers['Location']
+    try:
+        location = start(resource)
+    except HTTPError as error:
+        if error.code != 400 or 'localizations' not in resource:
+            raise
+        print('YouTube refused the English text; uploading without it.')  # never lose the day's video over a translation
+        resource.pop('localizations')
+        location = start(resource)
     for attempt in range(4):
         try:
             with video.open('rb') as handle:

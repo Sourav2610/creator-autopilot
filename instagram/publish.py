@@ -71,7 +71,9 @@ def main():
             media_id = post(user, media_type='STORIES', image_url=story)
         else:
             photo = worker_api.store_media(IN / 'post.jpg', 'image/jpeg', hours=6)
-            media_id = post(user, image_url=photo, caption=meta['caption'])
+            # alt_text: feed images only, up to 1000 characters; Instagram does not take it for reels or stories.
+            alt = {'alt_text': meta['alt'][:1000]} if meta.get('alt') else {}
+            media_id = post(user, image_url=photo, caption=meta['caption'], **alt)
             if (IN / 'story.jpg').exists():
                 story = worker_api.store_media(IN / 'story.jpg', 'image/jpeg', hours=6)
                 post(user, media_type='STORIES', image_url=story)

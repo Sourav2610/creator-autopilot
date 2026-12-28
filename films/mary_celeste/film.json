@@ -1,0 +1,244 @@
+{
+ "topic": "Mary Celeste 1872: khaana tha, saamaan tha, bas insaan nahi the",
+ "summary": "The Mary Celeste was found sailing with nobody aboard on 4 December 1872; ten people were never found, and the alcohol-vapour theory is unproven.",
+ "lines": [
+  [
+   "इस जहाज़ पर 6 महीने का खाना था। नाविकों का सामान भी था... बस एक भी इंसान नहीं था।",
+   0.35
+  ],
+  [
+   "नाम था, मैरी सेलेस्ट। 7 नवंबर 1872 को, न्यूयॉर्क से इटली के लिए निकला।",
+   0.3
+  ],
+  [
+   "इस पर 10 लोग थे। कप्तान ब्रिग्स, उनकी पत्नी, 2 साल की बेटी, और 7 नाविक।",
+   0.35
+  ],
+  [
+   "4 दिसंबर को, एक दूसरे जहाज़ ने इसे देखा। बीच समंदर में, अकेला भटकता हुआ।",
+   0.35
+  ],
+  [
+   "नाविक इस पर चढ़े। कपड़े वहीं थे। बच्ची के खिलौने भी वहीं थे।",
+   0.3
+  ],
+  [
+   "लेकिन छोटी नाव ग़ायब थी... और सभी 10 लोग भी।",
+   0.7
+  ],
+  [
+   "आख़िरी नोट, 25 नवंबर का था। यानी शायद 9 दिन तक, ये जहाज़ खाली ही चलता रहा।",
+   0.35
+  ],
+  [
+   "जिब्राल्टर में जाँच बैठी। सरकारी वकील को शक था, कप्तान के परिवार की हत्या हुई है। एक तलवार पर दाग भी मिले।",
+   0.3
+  ],
+  [
+   "लेकिन जाँच में निकला, वो खून था ही नहीं।",
+   0.4
+  ],
+  [
+   "असली सुराग शायद नीचे था। 1701 बैरल अल्कोहल। और उनमें से 9, खाली निकले।",
+   0.35
+  ],
+  [
+   "एक थ्योरी कहती है, अल्कोहल की भाप से कप्तान को धमाके का डर लगा... और सब जल्दी में नाव में उतर गए।",
+   0.35
+  ],
+  [
+   "2006 में, एक वैज्ञानिक ने मॉडल बनाकर धमाका किया। आग उठी... पर जलने का निशान तक नहीं।",
+   0.35
+  ],
+  [
+   "फिर भी, ये आज तक साबित नहीं हुआ। वो 10 लोग, कभी नहीं मिले।",
+   0.3
+  ],
+  [
+   "आपको क्या लगता है? धमाके का डर... या कुछ और?",
+   0
+  ]
+ ],
+ "moods": [
+  [
+   1,
+   "tension"
+  ]
+ ],
+ "lift": {},
+ "no_captions": [
+  14
+ ],
+ "packed": {
+  "keyword": "Mary Celeste",
+  "title": "Mary Celeste: खाना था, सामान था, बस इंसान ग़ायब",
+  "description": "4 दिसंबर 1872 को Mary Celeste जहाज़ समंदर में अकेला मिला। 6 महीने का खाना और सामान मौजूद था, लेकिन सभी 10 लोग ग़ायब। असली तस्वीरों, 1873 के अख़बार और जाँच के सुरागों के साथ पूरी कहानी। आपको क्या लगता है, धमाके का डर या कुछ और?",
+  "tags": [
+   "Mary Celeste",
+   "Mary Celeste mystery",
+   "Mary Celeste in Hindi",
+   "ghost ship",
+   "ghost ship Hindi",
+   "Benjamin Briggs",
+   "bhootiya jahaz",
+   "gayab log 1872",
+   "unsolved mystery Hindi",
+   "rahasya",
+   "history in Hindi",
+   "Kahani Ka Saboot"
+  ],
+  "hashtags": [
+   "MaryCeleste",
+   "Mystery",
+   "History"
+  ],
+  "en": {
+   "title": "Mary Celeste: The Ghost Ship Found With Nobody Aboard",
+   "description": "On 4 December 1872 the Mary Celeste was found adrift with nobody aboard. Food for six months was aboard, but all 10 people were gone.\nWe go through the clues with real pictures, an 1873 newspaper and what the inquiry found.\nHindi documentary (Hindi audio)."
+  }
+ },
+ "facts": {
+  "enough": true,
+  "people": [
+   {
+    "name": "Benjamin Briggs",
+    "name_hi": "बेंजामिन ब्रिग्स",
+    "role": "captain"
+   },
+   {
+    "name": "Sarah Briggs",
+    "name_hi": "सारा ब्रिग्स",
+    "role": "captain's wife"
+   },
+   {
+    "name": "Sophia Briggs",
+    "name_hi": "सोफ़िया ब्रिग्स",
+    "role": "their daughter, aged two"
+   }
+  ],
+  "facts": [
+   {
+    "fact": "Captain Benjamin Briggs, his wife Sarah, their two-year-old daughter Sophia and seven crew left New York on 7 November 1872 for Genoa.",
+    "source": "S1, S2"
+   },
+   {
+    "fact": "The Dei Gratia found the ship deserted on 4 December 1872; the last log entry was 25 November off Santa Maria in the Azores.",
+    "source": "S1, S2, S3"
+   },
+   {
+    "fact": "Six months' provisions, clothing and child's toys were aboard (mate Deveau's testimony); the ship's one boat, its papers and the navigation instruments were gone.",
+    "source": "S2, S3, S8"
+   },
+   {
+    "fact": "Attorney General Solly-Flood suspected that the family had been murdered; stains on a sword were found not to be blood.",
+    "source": "S1, S2, S4, S8"
+   },
+   {
+    "fact": "The cargo was 1,701 barrels of alcohol; nine were found empty when unloaded in Genoa.",
+    "source": "S1, S5, S8"
+   },
+   {
+    "fact": "One theory, never proved: alcohol vapour made the captain fear an explosion and everyone left in the boat.",
+    "source": "S2, S3"
+   },
+   {
+    "fact": "In 2006 Andrea Sella of UCL set off butane in a model hold with paper cubes; it left no soot or scorching. It used no alcohol and proves only that such a blast is possible.",
+    "source": "S6, S7"
+   },
+   {
+    "fact": "The ten people were never found.",
+    "source": "S1, S4"
+   }
+  ]
+ },
+ "sources": [
+  {
+   "title": "Mary Celeste, Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Mary_Celeste"
+  },
+  {
+   "title": "The mystery of the Mary Celeste (Royal Museums Greenwich)",
+   "url": "https://www.rmg.co.uk/stories/maritime-history/mystery-mary-celeste"
+  },
+  {
+   "title": "Mystery of the Mary Celeste (American Heritage)",
+   "url": "https://www.americanheritage.com/mystery-mary-celeste"
+  },
+  {
+   "title": "The Mary Celeste: facts not fiction",
+   "url": "https://maryceleste.net/"
+  },
+  {
+   "title": "The Mary Celeste: the cargo",
+   "url": "https://maryceleste.net/cargo.htm"
+  },
+  {
+   "title": "Chemist tests idea about the Mary Celeste (IFLScience)",
+   "url": "https://www.iflscience.com/chemist-tests-idea-about-what-happened-to-the-mary-celeste-63865"
+  },
+  {
+   "title": "The Mary Celeste: the 2006 Channel Five experiment",
+   "url": "https://www.maryceleste.net/five.htm"
+  },
+  {
+   "title": "Charles Edey Fay, Mary Celeste: the odyssey of an abandoned ship (1942; testimony, Flood's letter, Dr Patron's analysis)",
+   "url": "https://archive.org/details/marycelesteodyss00fayc"
+  }
+ ],
+ "credits": [
+  {
+   "title": "Mary Celeste as Amazon in 1861",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Mary_Celeste_as_Amazon_in_1861.jpg"
+  },
+  {
+   "title": "Mary Celeste engraving",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Mary_Celeste_engraving.jpg"
+  },
+  {
+   "title": "Benjamin Briggs captain of Mary Celeste",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Benjamin_Briggs_captain_of_Mary_Celeste.jpg"
+  },
+  {
+   "title": "Sarah Briggs wife of Benjamin",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Sarah_Briggs_wife_of_Benjamin.JPG"
+  },
+  {
+   "title": "Sophia Briggs daughter of Benjamin",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Sophia_Briggs_daughter_of_Benjamin.JPG"
+  },
+  {
+   "title": "Albert Richardson first mate Mary Celeste",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Albert_Richardson_first_mate_Mary_Celeste.JPG"
+  },
+  {
+   "title": "Lap desk of Captain Benjamin Briggs from the Mary Celeste (PEM M6557) 01",
+   "credit": "Crawdad Blues",
+   "licence": "CC0",
+   "page": "https://commons.wikimedia.org/wiki/File:Lap_desk_of_Captain_Benjamin_Briggs_from_the_Mary_Celeste_%28PEM_M6557%29_01.jpg"
+  },
+  {
+   "title": "Sir James Cochrane 1841-1877",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Sir_James_Cochrane_1841-1877.jpg"
+  },
+  {
+   "title": "Mary Celeste NYTimes 1873February26",
+   "credit": "Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Mary_Celeste_NYTimes_1873February26.png"
+  }
+ ]
+}
