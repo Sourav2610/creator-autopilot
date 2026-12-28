@@ -1,0 +1,40 @@
+{
+ "maps": [
+  {
+   "name": "journey",
+   "source": "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",
+   "object": "land",
+   "clip": [
+    -13,
+    1.5,
+    103,
+    60.5
+   ],
+   "frame": [
+    -14,
+    0.5,
+    104,
+    61.5
+   ],
+   "projection": {
+    "type": "equirect",
+    "lon0": 45,
+    "lat0": 31
+   },
+   "places": {
+    "Dhaka": [
+     23.71,
+     90.41
+    ],
+    "Calcutta": [
+     22.57,
+     88.36
+    ],
+    "London": [
+     51.51,
+     -0.13
+    ]
+   }
+  }
+ ]
+}

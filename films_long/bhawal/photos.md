@@ -1,0 +1,354 @@
+# Pictures: Bhawal Sannyasi case
+
+39 photos/maps/art + 26 pages of original government papers = 65. Licence text read from each Commons file page on 2026-12-29. No CC BY-SA file is included.
+
+"No restrictions" = Flickr Commons statement, not a formal public-domain dedication. Files whose author is unknown rest on the uploader's public-domain tag.
+
+Only the group "case people" shows people of this story. Everything else is place, period or comparison material and must be labelled so.
+
+## Photos, maps, art
+
+### Case people and palace
+
+- **kumar_tiger** (650x411): Ramendra Narayan Roy with a shot tiger, early 1900s (dead animal: crop to the man)
+  - file: https://upload.wikimedia.org/wikipedia/commons/4/43/Bhawal_prince.JPG
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Bhawal_prince.JPG
+  - credit: Unknown author, 1900, Wikimedia Commons
+- **twin** (279x655): KEY PICTURE: Ananda Bazar Patrika, front page, 24 Aug 1936 (verdict day): two portraits, lower one the bare-chested claimant. Commons says the upper is the Kumar, Wikipedia says the upper is also the claimant: do not state who the upper one is as settled. Tiny (279x655)
+  - file: https://upload.wikimedia.org/wikipedia/commons/1/19/Bhawal2018.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Bhawal2018.jpg
+  - credit: Unknown author, 1936-08-24, Wikimedia Commons
+- **invest_group** (945x728): 1919 investiture, Northbrook Hall: Governor Ronaldshay, Collector Lindsay, boy heir Ram Narayan Roy
+  - file: https://upload.wikimedia.org/wikipedia/commons/4/45/Bhawal_Sannyasi_Investiture_Ceremony.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Bhawal_Sannyasi_Investiture_Ceremony.jpg
+  - credit: Unknown author, 1919, Wikimedia Commons
+- **rani_ananda** (860x484): Rani Ananda Kumari and adopted son, 1919
+  - file: https://upload.wikimedia.org/wikipedia/commons/3/3f/Rani_Ananda_Kumari_and_Kumar_Ram_Narayan_Roy_during_investiture_at_Bhawal_Estate_1919.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Rani_Ananda_Kumari_and_Kumar_Ram_Narayan_Roy_during_investiture_at_Bhawal_Estate_1919.jpg
+  - credit: Unknown author, 1919, Wikimedia Commons
+- **ram_narayan** (595x728): adopted heir, 1919
+  - file: https://upload.wikimedia.org/wikipedia/commons/1/1b/Kumar_Ram_Narayan_Roy_at_investiture_ceremony_at_Bhawal_Rajbari_1919.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Kumar_Ram_Narayan_Roy_at_investiture_ceremony_at_Bhawal_Rajbari_1919.jpg
+  - credit: Unknown author, 1919, Wikimedia Commons
+- **rajbari** (843x621): Bhawal palace, 2007
+  - file: https://upload.wikimedia.org/wikipedia/commons/e/e8/BhawalRajbari.jpg
+  - licence: CC BY 3.0 (https://creativecommons.org/licenses/by/3.0)
+  - licence page: https://commons.wikimedia.org/wiki/File:BhawalRajbari.jpg
+  - credit: Jayantanth, 2007, Wikimedia Commons
+
+### Places, period, comparison
+
+- **northbrook** (4000x3174): Dhaka 1904
+  - file: https://upload.wikimedia.org/wikipedia/commons/d/d1/Northbrook_Hall.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Northbrook_Hall.jpg
+  - credit: Fritz Kapp, 1904, Wikimedia Commons
+- **northbrook_river** (807x587): Dhaka riverfront 1904; scan has a moire pattern, use small
+  - file: https://upload.wikimedia.org/wikipedia/commons/3/33/Northbrook_Hall_View_from_Burigonga_River.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Northbrook_Hall_View_from_Burigonga_River.jpg
+  - credit: Unknown author, 1904, Wikimedia Commons
+- **elephants** (1494x957): Dhaka elephants 1904 (he was brought to Joydebpur on an elephant)
+  - file: https://upload.wikimedia.org/wikipedia/commons/1/11/Elephants_on_the_March%2C_Pilkhana%2C_Dhaka_1904.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Elephants_on_the_March,_Pilkhana,_Dhaka_1904.jpg
+  - credit: Fritz Kapp, 1904, Wikimedia Commons
+- **chowk** (712x572): Dhaka town 1904
+  - file: https://upload.wikimedia.org/wikipedia/commons/9/96/Dacca_Town_Chowk.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Dacca_Town_Chowk.jpg
+  - credit: Fritz Kapp, 1904, Wikimedia Commons
+- **station** (604x431): Dhaka railway station 1904
+  - file: https://upload.wikimedia.org/wikipedia/commons/c/c7/Fulbaria_Railway_Station_1904.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Fulbaria_Railway_Station_1904.jpg
+  - credit: Fritz Kapp, 1904, Wikimedia Commons
+- **bridge** (712x571): Dhaka 1904
+  - file: https://upload.wikimedia.org/wikipedia/commons/f/f3/Iron_Suspension_Bridge_Dhaka_1904.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Iron_Suspension_Bridge_Dhaka_1904.jpg
+  - credit: Fritz Kapp, 1904, Wikimedia Commons
+- **mitford** (712x571): Dhaka 1904
+  - file: https://upload.wikimedia.org/wikipedia/commons/7/70/Mitford_Hospital%2C_Dhaka_%281904%29.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Mitford_Hospital,_Dhaka_(1904).jpg
+  - credit: Fritz Kapp, 1904, Wikimedia Commons
+- **buckland** (317x117): Buckland Bund itself, 1880 (tiny: 317x117)
+  - file: https://upload.wikimedia.org/wikipedia/commons/5/5c/Buckland_Bund_1880.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Buckland_Bund_1880.jpg
+  - credit: Unknown author, 1880, Wikimedia Commons
+- **ruplal_old** (960x920): Ruplal House beside Buckland Bund, early 1900s
+  - file: https://upload.wikimedia.org/wikipedia/commons/c/c4/Ruplal_House_old.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Ruplal_House_old.jpg
+  - credit: Unknown author, Early 1900s, Wikimedia Commons
+- **ruplal_1875** (1174x728): Ruplal House and river, 1875
+  - file: https://upload.wikimedia.org/wikipedia/commons/5/53/Ruplal_House_1875.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Ruplal_House_1875.jpg
+  - credit: Johnston & Hoffmann, 1875, Wikimedia Commons
+- **boats** (5436x3222): Buriganga river, 1952 (label the year)
+  - file: https://upload.wikimedia.org/wikipedia/commons/3/3c/Boats_docked_along_Buriganga_River_shoreline_in_Dhaka%2C_Bangladesh.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Boats_docked_along_Buriganga_River_shoreline_in_Dhaka,_Bangladesh.jpg
+  - credit: Sorensen, Clarence Woodrow, 1907-1982, 1952, Wikimedia Commons
+- **map_1907** (975x1200): 1907 Gazetteer map, BENGAL WITH SIKKIM (Darjeeling and Calcutta are on this one)
+  - file: https://upload.wikimedia.org/wikipedia/commons/5/53/1907-bengal-sikkim3.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:1907-bengal-sikkim3.jpg
+  - credit: Imperial Gazetteer of India; scan by Fowler&fowler, 1907, Wikimedia Commons
+- **map_bengal** (2000x1612): 1907-9 Gazetteer map, EASTERN BENGAL AND ASSAM (Dacca is on this one)
+  - file: https://upload.wikimedia.org/wikipedia/commons/6/64/Bengal_gazetteer_1907-9.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Bengal_gazetteer_1907-9.jpg
+  - credit: J. G. Bartholomew, 1907-9, Wikimedia Commons
+- **darj_1912** (2000x1574): Darjeeling 1912
+  - file: https://upload.wikimedia.org/wikipedia/commons/d/df/General_View_of_Darjeeling_in_1912.jpg
+  - licence: No restrictions (https://www.flickr.com/commons/usage/)
+  - licence page: https://commons.wikimedia.org/wiki/File:General_View_of_Darjeeling_in_1912.jpg
+  - credit: Museum of Photographic Arts from San Diego, USA, 1912, Wikimedia Commons
+- **darj_1905** (1823x1204): Darjeeling c.1905
+  - file: https://upload.wikimedia.org/wikipedia/commons/0/0d/Darjeeling_from_above_St._Paul%27s_School.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Darjeeling_from_above_St._Paul%27s_School.jpg
+  - credit: University of Houston Digital Library, circa 1905, Wikimedia Commons
+- **darj_dandy** (1200x762): Darjeeling dandy (carried chair) 1910
+  - file: https://upload.wikimedia.org/wikipedia/commons/0/02/A_Dandy.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:A_Dandy.jpg
+  - credit: J. Burlington Smith, Darjeeling, 1910, Wikimedia Commons
+- **darj_rail** (458x301): Darjeeling railway c.1905
+  - file: https://upload.wikimedia.org/wikipedia/commons/8/84/Darjeeling_Hill_Railway_1905.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Darjeeling_Hill_Railway_1905.jpg
+  - credit: University of Houston Digital Library, circa 1905, Wikimedia Commons
+- **darj_loop** (4601x3365): Darjeeling railway loop
+  - file: https://upload.wikimedia.org/wikipedia/commons/6/6d/KITLV_A743_-_Lus_in_de_spoorlijn_te_Darjeeling_in_India%2C_KITLV_90329.tiff
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:KITLV_A743_-_Lus_in_de_spoorlijn_te_Darjeeling_in_India,_KITLV_90329.tiff
+  - credit: Bourne & Shepherd, Unknown date, Wikimedia Commons
+- **darj_view** (1914x1512): hills and Kangchenjunga, 1920-50
+  - file: https://upload.wikimedia.org/wikipedia/commons/2/20/Blick_von_Dardschilling_%C3%BCber_die_Vorketten_des_Himalaja_auf_den_Kandschindschinga_1920-50.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Blick_von_Dardschilling_%C3%BCber_die_Vorketten_des_Himalaja_auf_den_Kandschindschinga_1920-50.jpg
+  - credit: Unknown author, between 1920 and 1950, Wikimedia Commons
+- **darj_women** (1055x528): Darjeeling road, 1900s
+  - file: https://upload.wikimedia.org/wikipedia/commons/c/c1/Women_working_on_the_Darjeeling_highway_in_the_1900s.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Women_working_on_the_Darjeeling_highway_in_the_1900s.jpg
+  - credit: Underwood & Underwood, 1900s, Wikimedia Commons
+- **cremation** (600x417): generic pyre c.1905, no body visible at contact-sheet size; NOT the Kumar
+  - file: https://upload.wikimedia.org/wikipedia/commons/d/df/Hindu_Cremation_1905.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Hindu_Cremation_1905.jpg
+  - credit: University of Houston Digital Library, circa 1905, Wikimedia Commons
+- **hc_1862** (976x671): Calcutta High Court, 19th century (Commons date 1862 is doubtful: do not print it)
+  - file: https://upload.wikimedia.org/wikipedia/commons/c/c7/Calcutta_High_Court_1860.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Calcutta_High_Court_1860.jpg
+  - credit: Samual Bourne, 19th century, Wikimedia Commons
+- **hc_1888** (1616x1085): Calcutta High Court 1888
+  - file: https://upload.wikimedia.org/wikipedia/commons/d/d7/High_Court_Calcutta.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:High_Court_Calcutta.jpg
+  - credit: Unknown author, 1888, Wikimedia Commons
+- **hc_now** (1232x816): Calcutta High Court 2010
+  - file: https://upload.wikimedia.org/wikipedia/commons/7/79/Calcutta_High_Court_%288716406007%29.jpg
+  - licence: CC BY 2.0 (https://creativecommons.org/licenses/by/2.0)
+  - licence page: https://commons.wikimedia.org/wiki/File:Calcutta_High_Court_(8716406007).jpg
+  - credit: Matt Stabile, 2010-08-18 16:29, Wikimedia Commons
+- **cal_1945** (647x536): Calcutta 1945
+  - file: https://upload.wikimedia.org/wikipedia/commons/d/d4/Old_Court_House_Street%2C_Calcutta_in_1945.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Old_Court_House_Street,_Calcutta_in_1945.jpg
+  - credit: Clyde Waddell, 1945, Wikimedia Commons
+- **cal_corner** (948x720): Calcutta 1945
+  - file: https://upload.wikimedia.org/wikipedia/commons/7/74/Corner_of_Harrison_Street_%28Burra_Bazar%29_and_Strand_Road%2C_Calcutta_in_1945.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Corner_of_Harrison_Street_(Burra_Bazar)_and_Strand_Road,_Calcutta_in_1945.jpg
+  - credit: Clyde Waddell, 1945, Wikimedia Commons
+- **kali** (4288x2848): the temple he visited after winning, 2010 photo
+  - file: https://upload.wikimedia.org/wikipedia/commons/b/bd/Thanthania_Kalibari_-_Kolkata_7421.JPG
+  - licence: CC BY 3.0 (https://creativecommons.org/licenses/by/3.0)
+  - licence page: https://commons.wikimedia.org/wiki/File:Thanthania_Kalibari_-_Kolkata_7421.JPG
+  - credit: Biswarup Ganguly, 2010-08-30, Wikimedia Commons
+- **blitz** (800x532): London in the Blitz 1941
+  - file: https://upload.wikimedia.org/wikipedia/commons/d/d5/Blitz_Canteen-_Women_of_the_Women%27s_Voluntary_Service_Run_a_Mobile_Canteen_in_London%2C_England%2C_1941_D2167.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Blitz_Canteen-_Women_of_the_Women%27s_Voluntary_Service_Run_a_Mobile_Canteen_in_London,_England,_1941_D2167.jpg
+  - credit: Ministry of Information Photo Division Photographer, 1941, Wikimedia Commons
+- **tich_three** (730x330): Tichborne comparison photographs
+  - file: https://upload.wikimedia.org/wikipedia/commons/e/e0/TichborneTryptich.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:TichborneTryptich.jpg
+  - credit: Tichborne daguerrotype by Thomas Helsby. Author of Claimant photograph not ident, Between 1853 (Tichborne) and 1874 (Claim, Wikimedia Commons
+- **tich_real** (1272x1588): Roger Tichborne 1853
+  - file: https://upload.wikimedia.org/wikipedia/commons/5/51/RogerTichborne.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:RogerTichborne.jpg
+  - credit: Thomas Helsby - see here, 1853, Wikimedia Commons
+- **tich_trial** (1200x961): Tichborne trial painting
+  - file: https://upload.wikimedia.org/wikipedia/commons/a/ac/The_Tichborne_Trial_by_Frederick_Sargent.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:The_Tichborne_Trial_by_Frederick_Sargent.jpg
+  - credit: Frederick Sargent, between 1873 and 1899, Wikimedia Commons
+- **tich_claimant** (305x490): Tichborne claimant caricature 1871
+  - file: https://upload.wikimedia.org/wikipedia/commons/7/78/Tichborne_claimant_Arthur_Orton.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Tichborne_claimant_Arthur_Orton.jpg
+  - credit: "Ape: (Carlo Pellegrine), 1871-06-10, Wikimedia Commons
+- **sadhus** (530x700): generic sadhus, 1900s (NOT the claimant or his rescuers; label as such). Minimal clothing: crop
+  - file: https://upload.wikimedia.org/wikipedia/commons/8/82/Barely-clad_Sadhus_of_India%2C_1900s.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Barely-clad_Sadhus_of_India,_1900s.jpg
+  - credit: Unknown author, 1900s, Wikimedia Commons
+
+## Original papers (National Archives of Bangladesh scans)
+
+Commons lists all three PDFs as public domain (the case file carries PD-UKGov, EdictGov and PD-old-70 tags; tags of the other two were not read one by one). Every page listed was looked at as a smaller image. Each URL is a 1920 px JPEG of one PDF page. Ten of the 26 1920 px URLs were tested and work (case 1-7, 12, 18, 28). The other 16 follow the same pattern but Wikimedia answered 429 (robot policy, too many requests), so they are untested at this size. Fetch slowly, or download each PDF once and cut the pages from it. Full PDFs:
+
+- https://upload.wikimedia.org/wikipedia/commons/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+- https://upload.wikimedia.org/wikipedia/commons/c/c5/Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf
+- https://upload.wikimedia.org/wikipedia/commons/0/07/Wards_Administration_Report_of_the_Dacca_Division_for_1327_BS_%281921%29.pdf
+
+- **doc_case_1**: cover of the archive file (Bangla label names the Bhawal Sannyasi)
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page1-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_2**: first page of the defence written statement, Title Suit 70 of 1930
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page2-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_3**: defence: he is "not a Bengalee", never knew the language
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page3-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_4**: defence story of the death + start of Dr Calvert's condolence letter
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page4-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_5**: Dr Calvert's condolence letter, end
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page5-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_6**: death certificate text: Crawford certificate, City of Glasgow policy no. 74789
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page6-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_7**: Dr Calvert's declaration: died 11-45 P.M., 8 May 1909, biliary colic
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page7-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_12**: defence: widow says she saw him several times in Calcutta and he is an impostor
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page12-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_14**: plaint, page 1 (English translation)
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page14-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_15**: plaint: poison, storm, Naga sannyasis, memory loss
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page15-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_17**: plaint quoting the 3 June 1921 impostor notice signed J. H. Lindsay
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page17-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_18**: 1929 order under section 144 addressing him as "Sundardas alias the Bhowal Sannyasi"
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page18-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_24**: Board of Revenue, CONFIDENTIAL, 10 July 1930: calls him "Jal Sadhu"
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page24-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_25**: Government Pleader's opinion on keeping Sarajubala's side quiet
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page25-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_28**: estate manager Bignold, 21 May 1930: "Imposter", "Jal Sadhu"
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page28-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_case_29**: claimant's lawyer demands the one-third share, 30 Sept 1936
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf/page29-1920px-Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_letter_3**: Sarajubala Debi's letter, 17 May 1930: do not file a statement for me
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf/page3-1920px-Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_letter_4**: Judge Panna Lal Bose's letter with signature, Sept 1934
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf/page4-1920px-Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_letter_14**: list of papers: the 20 May 1921 letter, "must be treated as an imposter"
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf/page14-1920px-Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_letter_15**: list of papers: sisters' petition, 1921
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf/page15-1920px-Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_letter_28**: Government side's opinion against giving the court confidential registers
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf/page28-1920px-Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_letter_32**: CID bill, 26 Feb 1936: Rs 1658/4 to trace Dharam Das Naga
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf/page32-1920px-Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_letter_52**: CID memo, July 1935: inspector lent for 2 months to trace Dharam Das Naga
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf/page52-1920px-Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_letter_56**: Judge Bose's privilege letter with signature, 18 Dec 1934
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf/page56-1920px-Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Letter_of_Sarajubala_Debi_on_the_Bhawal_Case_to_the_Manager_of_Bhawal_Court_of_Wards_Estates_%281930%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_wards_1**: cover of the 1921 wards report
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Wards_Administration_Report_of_the_Dacca_Division_for_1327_BS_%281921%29.pdf/page1-1920px-Wards_Administration_Report_of_the_Dacca_Division_for_1327_BS_%281921%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Wards_Administration_Report_of_the_Dacca_Division_for_1327_BS_%281921%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+- **doc_wards_10**: Collector's report 1921: "a Sanyasi posing as the 2nd Kumar"
+  - file: https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Wards_Administration_Report_of_the_Dacca_Division_for_1327_BS_%281921%29.pdf/page10-1920px-Wards_Administration_Report_of_the_Dacca_Division_for_1327_BS_%281921%29.pdf.jpg
+  - licence: Public domain
+  - licence page: https://commons.wikimedia.org/wiki/File:Wards_Administration_Report_of_the_Dacca_Division_for_1327_BS_%281921%29.pdf
+  - credit: Government of Bengal / National Archives of Bangladesh, Wikimedia Commons
+
+## Gaps
+
+- No free picture found of Bibhabati Devi, Satyendranath Banerjee, Jyotirmayi Debi, Dharamdas Naga, Judge Bose (only his signature), the appeal judges, "Step Aside", or the Privy Council of 1946. Use name cards, documents and maps.
+- The Daily Star shows a 1907 Kumar portrait (J. L. Winterton) and a 1933 claimant portrait (Edna Lorenz). No free licence was found for those copies: not listed. About 90 court photographs are in the Alkazi Collection: not free.
