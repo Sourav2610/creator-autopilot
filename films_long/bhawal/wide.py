@@ -465,3 +465,140 @@ class Shmashan(Panel):
                 c.drawLine(-250 + 78 * j, -1330 - (90 if j == 0 else 0), -250 + 78 * j, -1520 - (70 if j == 0 else 0), paint(rgb, 1, stroke=20))
             c.drawLine(-338, -1330, -162, -1330, paint(rgb, 1, stroke=20)); c.drawLine(-250, -1330, -250, -1450, paint(rgb, 1, stroke=20))
         c.restore()
+
+
+class Haathi(Panel):
+    """Drawn: an elephant carries the ascetic across the plain. walk: [(second, position)], -0.5 left edge to 0.5 right edge."""
+
+    def __init__(self, x, y, w, h, t_in, walk, rot=0.4):
+        super().__init__(x, y, w, h, t_in, rot)
+        self.walk = walk
+        rng = np.random.default_rng(8)
+        self.palms, self.reeds, self.birds = rng.random((17, 3)), rng.random((90, 3)), rng.random((7, 3))
+
+    def inside(self, c, res, t, a):
+        W, H = self.w, self.h
+        at = float(np.interp(t, [k[0] for k in self.walk], [k[1] for k in self.walk]))
+        rect, far, road = skia.Rect.MakeLTRB, 0.10 * H, 0.27 * H
+        p = skia.Paint()
+        p.setShader(skia.GradientShader.MakeLinear([skia.Point(0, -H / 2), skia.Point(0, far)], [skia.Color(120, 146, 160), skia.Color(246, 208, 150)]))
+        c.drawRect(rect(-W / 2, -H / 2, W / 2, far + 10), p)
+        c.drawCircle(0.27 * W, far - 560, 620, paint((255, 214, 150), 0.6, blur=200)); c.drawCircle(0.27 * W, far - 560, 250, paint((255, 240, 208), 1))
+        for x, y, s in self.birds:
+            bx, by, f = ((x + 0.012 * t) % 1 - 0.5) * W, (-0.36 + 0.16 * y) * H, 26 * math.sin(t * 7 + s * 9)
+            q = skia.Path(); q.moveTo(bx - 70, by - f); q.quadTo(bx - 25, by - 20, bx, by); q.quadTo(bx + 25, by - 20, bx + 70, by - f); c.drawPath(q, paint((60, 56, 54), 0.8, stroke=11))
+        c.drawRect(rect(-W / 2, far - 40, W / 2, far + 40), paint((122, 122, 98), 1))
+        for x, y, s in self.palms:                                                     # far date palms and huts
+            px, k = ((x - 0.06 * at) - 0.5) * W, 0.55 + 0.6 * s
+            ink = paint((92, 96, 78), 1, stroke=30 * k); top = far - 760 * k
+            c.drawLine(px, far, px + 40 * k, top, ink)
+            for j in range(9):
+                g = math.pi * (0.02 + 0.12 * j) + 0.03 * math.sin(t * 1.3 + j); q = skia.Path(); q.moveTo(px + 40 * k, top)
+                q.quadTo(px + 40 * k + 170 * k * math.cos(g), top - 210 * k * math.sin(g) - 40 * k, px + 40 * k + 320 * k * math.cos(g), top - 200 * k * math.sin(g) + 110 * k); c.drawPath(q, ink)
+            if s > 0.55:
+                hut = skia.Path(); hut.moveTo(px + 260, far); hut.lineTo(px + 260, far - 190); hut.lineTo(px + 200, far - 190); hut.quadTo(px + 480, far - 470, px + 760, far - 190); hut.lineTo(px + 700, far - 190); hut.lineTo(px + 700, far); hut.close()
+                c.drawPath(hut, paint((104, 94, 74), 1))
+        p.setShader(skia.GradientShader.MakeLinear([skia.Point(0, far), skia.Point(0, road)], [skia.Color(156, 152, 104), skia.Color(110, 120, 74)]))
+        c.drawRect(rect(-W / 2, far, W / 2, road + 40), p)
+        for k in range(5):
+            c.drawLine(-W / 2, far + 60 + 40 * k * (1 + 0.4 * k), W / 2, far + 60 + 40 * k * (1 + 0.4 * k), paint((78, 90, 54), 0.35, stroke=10 + 4 * k))
+        c.drawRect(rect(-W / 2, road, W / 2, H / 2), paint((168, 140, 104), 1)); c.drawRect(rect(-W / 2, road, W / 2, road + 55), paint((194, 168, 130), 1))
+        for k in range(26):
+            c.drawOval(skia.Rect.MakeXYWH(((k / 26 + 0.03 * math.sin(k * 7)) % 1 - 0.5) * W, road + 150 + 850 * ((k * 0.37) % 1), 120 + 70 * (k % 3), 34), paint((70, 50, 32), 0.2))
+        x0, foot, step = at * W, road + 560, t * 3.4
+        for k, dx in enumerate((-2500, -1950, 2050)):                                  # people walking along
+            Ghat.person(self, c, x0 + dx, foot - 120, 0.92 + 0.04 * k, step * 1.9 + k * 2, 0.7, (52, 42, 38), k + 1)
+        self.elephant(c, x0, foot, 1.05, step)
+        Ghat.person(self, c, x0 + 1550, foot + 130, 1.0, step * 1.9, 0.7, (40, 32, 30), 0)
+        for x, y, s in self.reeds:                                                     # grass in front
+            gx, gy = (x - 0.5) * W, H / 2 + 20; lean = 50 * math.sin(t * 1.2 + x * 20)
+            c.drawLine(gx, gy, gx + lean + 60 * (y - 0.5), gy - 170 - 260 * s, paint((66, 72, 42), 0.95, stroke=20))
+
+    def elephant(self, c, x, y, k, step):
+        hide, dark = (84, 78, 76), (62, 57, 56)
+        c.save(); c.translate(x, y + 10 * math.sin(step * 2)); c.scale(k, k)
+        c.drawOval(skia.Rect.MakeXYWH(-1150, -50, 2350, 130), paint((40, 26, 16), 0.45, blur=40))
+        def leg(lx, phase, rgb):
+            s = math.sin(step + phase); fx, lift = lx + 150 * s, 60 * max(0, math.cos(step + phase))
+            q = skia.Path(); q.moveTo(lx, -820); q.quadTo(lx + 60 * s + 40, -430, fx, -90 - lift); c.drawPath(q, paint(rgb, 1, stroke=250))
+            c.drawRoundRect(rect(fx - 140, -150 - lift, fx + 150, 6 - lift), 46, 46, paint(rgb, 1))
+            for j in range(3):
+                c.drawOval(skia.Rect.MakeXYWH(fx + 10 + 44 * j, -34 - lift, 36, 34), paint((176, 166, 150), 0.8))
+        rect = skia.Rect.MakeLTRB
+        leg(-560, 2.2, dark); leg(480, 5.4, dark)
+        tail = skia.Path(); tail.moveTo(-900, -1180); tail.quadTo(-1030, -900, -960 + 50 * math.sin(step), -620); c.drawPath(tail, paint(dark, 1, stroke=42)); c.drawCircle(-960 + 50 * math.sin(step), -590, 44, paint((36, 32, 32), 1))
+        body = skia.Path(); body.moveTo(-930, -1000); body.cubicTo(-960, -1420, -640, -1560, -260, -1590); body.cubicTo(120, -1640, 420, -1580, 640, -1440); body.lineTo(720, -800)
+        body.cubicTo(500, -560, 100, -520, -260, -560); body.cubicTo(-560, -590, -900, -640, -930, -1000); body.close(); c.drawPath(body, paint(hide, 1))
+        leg(-700, 5.4, hide); leg(380, 2.2, hide)
+        sway = 60 * math.sin(step * 0.9)
+        trunk = skia.Path(); trunk.moveTo(1080, -1260); trunk.cubicTo(1270, -1050, 1210, -700, 1180 + sway, -470); trunk.quadTo(1170 + sway, -250, 1330 + sway, -260)
+        for w2, part in ((190, 0.0), (150, 0.35), (120, 0.6)):                         # a trunk that thins
+            m = skia.PathMeasure(trunk, False); seg = skia.Path(); m.getSegment(m.getLength() * part, m.getLength(), seg, True); c.drawPath(seg, paint(hide, 1, stroke=w2 if part else 200))
+        head = skia.Path(); head.moveTo(600, -1420); head.cubicTo(660, -1720, 860, -1800, 980, -1700); head.cubicTo(1140, -1640, 1210, -1420, 1170, -1230); head.cubicTo(1140, -1030, 980, -930, 860, -960); head.cubicTo(700, -960, 600, -1120, 600, -1420); head.close()
+        c.drawPath(head, paint(hide, 1))
+        tusk = skia.Path(); tusk.moveTo(1040, -1010); tusk.quadTo(1180, -800, 1400, -850); tusk.quadTo(1200, -730, 1000, -950); tusk.close(); c.drawPath(tusk, paint((232, 222, 200), 1))
+        c.drawCircle(1040, -1370, 24, paint((22, 18, 18), 1)); c.drawCircle(1047, -1377, 7, paint((240, 236, 226), 1))
+        flap = 60 * math.sin(step * 0.8)
+        ear = skia.Path(); ear.moveTo(800, -1580); ear.cubicTo(640 - flap, -1660, 430 - flap, -1450, 480 - flap, -1200); ear.cubicTo(510 - flap, -1010, 660, -900, 740, -960); ear.cubicTo(820, -1080, 880, -1380, 800, -1580); ear.close()
+        c.drawPath(ear, paint(dark, 1)); c.drawPath(ear, paint((44, 40, 40), 0.7, stroke=14))
+        cloth = skia.Path(); cloth.moveTo(-560, -1560); cloth.quadTo(-100, -1680, 330, -1610); cloth.lineTo(390, -960); cloth.quadTo(-80, -900, -590, -960); cloth.close()
+        c.drawPath(cloth, paint((138, 34, 30), 1)); c.drawPath(cloth, paint((222, 170, 66), 1, stroke=34))
+        for j in range(9):
+            c.drawCircle(-530 + 112 * j, -915 + 10 * math.sin(j), 26, paint((222, 170, 66), 1))
+        c.drawRoundRect(rect(-440, -1760, 190, -1610), 50, 50, paint((96, 62, 40), 1))
+        Ghat.sadhu(self, c, -120, -1740, 0.86, 0.12, 0.0)                               # the ascetic on the pad
+        c.save(); c.translate(620, -1560)                                              # the mahout on the neck
+        c.drawLine(0, -40, 130, 260, paint((206, 196, 176), 1, stroke=96)); c.drawLine(-10, -60, -10, -330, paint((224, 216, 198), 1, stroke=170)); c.drawLine(10, -330, 190, -150, paint((112, 78, 58), 1, stroke=56))
+        c.drawOval(rect(-70, -560, 70, -400), paint((112, 78, 58), 1)); c.drawOval(rect(-92, -600, 92, -480), paint((178, 62, 40), 1)); c.drawLine(190, -150, 330, -60, paint((60, 42, 30), 1, stroke=20)); c.restore()
+        c.restore()
+
+
+class Sabha(Panel):
+    """Drawn: a crowd before a columned house, and one man on its steps. rise: when he steps forward; hands: when arms go up.
+    Everyone is a shape seen from behind; the house is not a portrait of the real palace."""
+
+    def __init__(self, x, y, w, h, t_in, rise, hands, rot=-0.3):
+        super().__init__(x, y, w, h, t_in, rot)
+        self.rise, self.hands = rise, hands
+        self.heads = np.random.default_rng(5).random((90, 4))
+
+    def inside(self, c, res, t, a):
+        W, H = self.w, self.h; rect, base = skia.Rect.MakeLTRB, 0.17 * H
+        p = skia.Paint(); p.setShader(skia.GradientShader.MakeLinear([skia.Point(0, -H / 2), skia.Point(0, base)], [skia.Color(96, 112, 128), skia.Color(236, 196, 142)])); c.drawRect(rect(-W / 2, -H / 2, W / 2, H / 2), p)
+        wall, lit, dark = paint((186, 160, 128), 1), paint((222, 200, 168), 1), paint((70, 54, 46), 1)
+        c.drawRect(rect(-3700, -1500, 3700, base), wall); c.drawRect(rect(-3800, -1560, 3800, -1440), lit); c.drawRect(rect(-3800, -330, 3800, -230), lit)
+        for k in range(-7, 8):                                                         # two floors of arches
+            for top, low in ((-1290, -330), (-60, base)):
+                cx = k * 490; q = skia.Path(); q.moveTo(cx - 150, low); q.lineTo(cx - 150, top + 150); q.arcTo(rect(cx - 150, top, cx + 150, top + 300), 180, 180, False); q.lineTo(cx + 150, low); q.close(); c.drawPath(q, dark)
+        for k in range(-8, 8):
+            cx = k * 490 + 245
+            for top, low in ((-1440, -330), (-230, base)):
+                c.drawRect(rect(cx - 48, top, cx + 48, low), lit); c.drawRect(rect(cx - 80, top, cx + 80, top + 60), lit); c.drawRect(rect(cx + 14, top, cx + 48, low), paint((150, 126, 100), 0.7))
+        gable = skia.Path(); gable.moveTo(-1250, -1560); gable.lineTo(0, -2060); gable.lineTo(1250, -1560); gable.close(); c.drawPath(gable, wall); c.drawPath(gable, paint((222, 200, 168), 1, stroke=50))
+        for j in range(4):
+            c.drawRect(rect(-1250 - 170 * j, base + 85 * j, 1250 + 170 * j, base + 85 * (j + 1)), paint(tuple(v - 14 * j for v in (206, 184, 152)), 1)); c.drawLine(-1250 - 170 * j, base + 85 * j, 1250 + 170 * j, base + 85 * j, paint((90, 70, 54), 0.6, stroke=9))
+        u = ease_in_out(ramp(t, self.rise, 0.9)); fx, fy = 0, base + 30 + 190 * u; k = 1.0 + 0.12 * u
+        c.drawCircle(0, fy - 520, 900, paint((255, 226, 170), 0.30 * u, blur=260))
+        c.save(); c.translate(fx, fy); c.scale(k, k)                                    # the man: beard, long hair, plain cloth
+        skin, hair = (142, 118, 98), (44, 34, 30)
+        c.drawOval(rect(-230, -30, 230, 40), paint((0, 0, 0), 0.4, blur=24))
+        for s in (-1, 1): c.drawLine(s * 55, -330, s * 65, -10, paint(skin, 1, stroke=74))
+        c.drawOval(rect(-120, -1010, 120, -690), paint(hair, 1))
+        q = skia.Path(); q.moveTo(-150, -800); q.quadTo(0, -850, 150, -800); q.lineTo(120, -480); q.lineTo(-120, -480); q.close(); c.drawPath(q, paint(skin, 1))
+        q = skia.Path(); q.moveTo(-125, -520); q.lineTo(125, -520); q.lineTo(170, -150); q.lineTo(-170, -150); q.close(); c.drawPath(q, paint((198, 112, 48), 1))
+        lift = ease_in_out(ramp(t, self.hands - 0.2, 0.5))
+        c.drawLine(-140, -770, -205, -450, paint(skin, 1, stroke=54)); c.drawLine(140, -770, 215, -610, paint(skin, 1, stroke=54)); c.drawLine(215, -610, 150 - 60 * lift, -480 - 200 * lift, paint(skin, 1, stroke=50))
+        c.drawOval(rect(-70, -1000, 70, -820), paint(skin, 1)); c.drawOval(rect(-78, -1035, 78, -948), paint(hair, 1))
+        q = skia.Path(); q.moveTo(-72, -880); q.quadTo(0, -835, 72, -880); q.quadTo(66, -740, 0, -680); q.quadTo(-66, -740, -72, -880); q.close(); c.drawPath(q, paint(hair, 1)); c.restore()
+        up = ease_out_cubic(ramp(t, self.hands, 0.7))
+        for j, (x, y, s, v) in enumerate(sorted(self.heads.tolist(), key=lambda r: r[1])):   # the crowd, from behind
+            gap = 1.0 if abs(x - 0.5) > 0.075 else 1.6
+            gx, gy, z = (x - 0.5) * W * gap, (0.285 + 0.25 * y) * H, 0.75 + 0.75 * y
+            gy += 12 * math.sin(t * 1.7 + v * 40) - 34 * up * (0.5 + 0.5 * math.sin(t * 9 + v * 30)); d = 1 - 0.55 * y
+            shade = tuple(int(q * d) for q in ((96, 78, 66), (120, 104, 88), (84, 66, 62), (134, 112, 82))[j % 4])
+            c.save(); c.translate(gx, gy); c.scale(z, z)
+            if v > 0.62 and up > 0:
+                c.drawLine(140, 60, 215, -350 * up, paint(shade, 1, stroke=84)); c.drawLine(205, -270 * up, 222, -400 * up, paint((128, 92, 70), 1, stroke=56)); c.drawCircle(226, -430 * up, 42, paint((128, 92, 70), 1))
+            c.drawRoundRect(rect(-190, -40, 190, 1500), 120, 120, paint(shade, 1)); c.drawOval(rect(-88, -235, 88, -10), paint((40, 30, 27), 1))
+            if j % 3 == 0: c.drawOval(rect(-112, -262, 112, -110), paint(tuple(int(q * (d + 0.25)) for q in ((172, 150, 120), (150, 70, 52), (190, 178, 156))[j // 3 % 3]), 1))
+            c.restore()
