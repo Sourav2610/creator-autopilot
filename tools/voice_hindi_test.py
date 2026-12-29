@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from core import media, owner_voice as ov  # noqa: E402
+from core import media, own_film, owner_voice as ov  # noqa: E402
 
 TEMP = Path(os.environ['RUNNER_TEMP']) / 'voice'
 FILM = os.environ.get('FILM', '')  # a whole film in version B, the one he chose on 29 Dec 2026; empty: the first comparison
@@ -123,6 +123,7 @@ def main():
         for n, audio in enumerate(versions.get('B', []) if FILM else []):
             media.write_wav(audio, TEMP / 'line.wav')
             archive.write(TEMP / 'line.wav', f'line_{NUMBERS[n]:02d}.wav')
+            own_film.keep_line(FILM, NUMBERS[n], TEMP / 'line.wav', LINES[n])  # private; `core.own_film build` uses it
         archive.writestr('report.json', json.dumps(report, ensure_ascii=False, indent=1))
     cert = TEMP / 'cert.pem'
     cert.write_bytes(base64.b64decode(os.environ['CERT']))

@@ -72,8 +72,9 @@ def draw_parts(folder):
 
 
 def render(name, output, work, log=print):
-    from core import media, wall
+    from core import media, own_film, wall
     folder = project(name, work)
+    own_film.fetch(name, folder, log)
     draw_parts(folder)
     log(f'Filming {name}')
     log(wall._engine('render', folder, *SIZE, '--crf', 16, '--out', folder / 'raw.mp4', '--audio', folder / 'audio' / 'mix.m4a').strip())
