@@ -91,11 +91,18 @@ def clean_edges(audio, rate=None):
     energy = np.array([np.sqrt(np.mean(audio[i:i + frame] ** 2)) for i in range(0, max(0, len(audio) - frame), frame)])
     if len(energy) > 20:
         loud = energy > max(0.02, float(np.max(energy)) * 0.12)
-        # The first run of at least 120 ms of steady sound is where speech starts; anything before is noise.
-        start = next((i for i in range(len(loud) - 12) if loud[i:i + 12].all()), 0)
-        audio = audio[max(0, start * frame - rate // 25):]
+        # Only a short burst (under 80 ms) with 200 ms of quiet after it is a click. Asking for 120 ms of steady sound cut
+        # real openings like "आपको क्या" and "अब सबसे", whose sounds are shorter than that (found 2026-12-29).
+        start = next((i for i in range(len(loud)) if loud[i]), 0)
+        while True:
+            stop = next((i for i in range(start, len(loud)) if not loud[i]), len(loud))
+            again = next((i for i in range(stop, len(loud)) if loud[i]), None)
+            if again is None or stop - start >= 8 or again - stop < 20:
+                break
+            start = again
+        first = max(0, start * frame - rate // 25)
         end = len(loud) - next((i for i in range(len(loud)) if loud[::-1][i]), 0)
-        audio = audio[:min(len(audio), end * frame + rate // 5)]
+        audio = audio[first:min(len(audio), end * frame + rate // 5)]
     fade_in, fade_out = min(len(audio), rate // 40), min(len(audio), rate // 10)
     audio = audio.astype(np.float32).copy()
     audio[:fade_in] *= np.linspace(0, 1, fade_in, dtype=np.float32)

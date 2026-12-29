@@ -5,6 +5,7 @@ on:
     inputs:
       cert: {description: Base64 PEM certificate, required: true, type: string}
       film: {description: Whole film in the chosen voice (folder under films), required: false, type: string, default: ''}
+      only: {description: 'Only these lines, with twice the takes (2,12,14)', required: false, type: string, default: ''}
 permissions: {contents: read}
 jobs:
   test:
@@ -39,6 +40,7 @@ jobs:
           CERT: ${{ inputs.cert }}
           FILM: ${{ inputs.film }}
           PART: ${{ matrix.part }}
+          ONLY: ${{ inputs.only }}
           WORKER_URL: ${{ vars.WORKER_URL }}
           WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

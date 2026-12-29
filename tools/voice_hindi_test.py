@@ -23,8 +23,11 @@ TEMP = Path(os.environ['RUNNER_TEMP']) / 'voice'
 FILM = os.environ.get('FILM', '')  # a whole film in version B, the one he chose on 29 Dec 2026; empty: the first comparison
 LINES = [line for line, _ in json.loads(Path(f"films/{FILM or 'cyclops'}/film.json").read_text(encoding='utf-8'))['lines']]
 PART, PARTS = (int(v) for v in os.environ.get('PART', '1/1').split('/'))
-FIRST = (PART - 1) * len(LINES) // PARTS
-LINES = LINES[FIRST:PART * len(LINES) // PARTS] if FILM else LINES[:6]
+# Which lines of the film: all, or only those that came out badly the last time ("2,12,14"); each part makes its share.
+NUMBERS = [int(n) for n in os.environ.get('ONLY', '').split(',') if n.strip()] or list(range(1, len(LINES) + 1))
+AGAIN = len(NUMBERS) < len(LINES)
+NUMBERS = NUMBERS[PART - 1::PARTS] if FILM else NUMBERS[:6]
+LINES = [LINES[n - 1] for n in NUMBERS]
 
 
 def second_reference(folder, first):
@@ -76,8 +79,8 @@ def main():
     model = rvc.kaggle.output(rvc.NAME, TEMP)
     rvc.kaggle.output = lambda *_: model  # one download for all lines
     count, takes = len(LINES), [[] for _ in LINES]
-    for ref in refs:
-        made = ov._run({'mode': 'clone', 'weights': 'hi', 'ref': str(ref), 'pace': 0.4, 'emotion': 0.45, 'lines': LINES * 2}, TEMP, count * 2, print)
+    for ref, pace in [(ref, pace) for ref in refs for pace in ((0.4, 0.6) if AGAIN else (0.4,))]:
+        made = ov._run({'mode': 'clone', 'weights': 'hi', 'ref': str(ref), 'pace': pace, 'emotion': 0.45, 'lines': LINES * 2}, TEMP, count * 2, print)
         for n, audio in enumerate(made):
             takes[n % count].append(audio)
     files = []
@@ -104,7 +107,7 @@ def main():
             lines.append(media.read_wav(TEMP / f'{name}_{n}_24k.wav'))
         if len(lines) == count:
             versions[name] = lines
-    report = {'his real voice': judged['real'], 'all takes': alike, 'clear': clear, 'chosen': chosen, 'versions': {}}
+    report = {'lines': NUMBERS, 'heard': [ov.heard(audio, TEMP) for audio in versions.get('B', [])], 'his real voice': judged['real'], 'all takes': alike, 'clear': clear, 'chosen': chosen, 'versions': {}}
     for name, lines in versions.items():
         paths = []
         for n, audio in enumerate(lines):
@@ -119,7 +122,7 @@ def main():
             archive.write(TEMP / f'awaaz_{name}.mp3', f'awaaz_{name}.mp3')
         for n, audio in enumerate(versions.get('B', []) if FILM else []):
             media.write_wav(audio, TEMP / 'line.wav')
-            archive.write(TEMP / 'line.wav', f'line_{FIRST + n + 1:02d}.wav')
+            archive.write(TEMP / 'line.wav', f'line_{NUMBERS[n]:02d}.wav')
         archive.writestr('report.json', json.dumps(report, ensure_ascii=False, indent=1))
     cert = TEMP / 'cert.pem'
     cert.write_bytes(base64.b64decode(os.environ['CERT']))
