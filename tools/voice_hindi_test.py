@@ -20,7 +20,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import media, owner_voice as ov  # noqa: E402
 
 TEMP = Path(os.environ['RUNNER_TEMP']) / 'voice'
-LINES = [line for line, _ in json.loads(Path('films/cyclops/film.json').read_text(encoding='utf-8'))['lines'][:6]]
+FILM = os.environ.get('FILM', '')  # a whole film in version B, the one he chose on 29 Dec 2026; empty: the first comparison
+LINES = [line for line, _ in json.loads(Path(f"films/{FILM or 'cyclops'}/film.json").read_text(encoding='utf-8'))['lines']]
+PART, PARTS = (int(v) for v in os.environ.get('PART', '1/1').split('/'))
+FIRST = (PART - 1) * len(LINES) // PARTS
+LINES = LINES[FIRST:PART * len(LINES) // PARTS] if FILM else LINES[:6]
 
 
 def second_reference(folder, first):
@@ -88,7 +92,7 @@ def main():
     chosen = [pick(takes[n], alike[n], clear[n]) for n in range(count)]
     best = [takes[n][chosen[n]] for n in range(count)]
     versions = {'A': best}
-    for name, index in (('B', 0.4), ('C', 0.75)):
+    for name, index in (('B', 0.4),) if FILM else (('B', 0.4), ('C', 0.75)):
         lines = []
         for n, audio in enumerate(best):
             source, out = TEMP / f'best_{n}.wav', TEMP / f'{name}_{n}.wav'
@@ -113,6 +117,9 @@ def main():
     with zipfile.ZipFile(packed, 'w') as archive:
         for name in versions:
             archive.write(TEMP / f'awaaz_{name}.mp3', f'awaaz_{name}.mp3')
+        for n, audio in enumerate(versions.get('B', []) if FILM else []):
+            media.write_wav(audio, TEMP / 'line.wav')
+            archive.write(TEMP / 'line.wav', f'line_{FIRST + n + 1:02d}.wav')
         archive.writestr('report.json', json.dumps(report, ensure_ascii=False, indent=1))
     cert = TEMP / 'cert.pem'
     cert.write_bytes(base64.b64decode(os.environ['CERT']))
