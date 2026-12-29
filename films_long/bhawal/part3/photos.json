@@ -1,0 +1,17 @@
+{
+ "grade": "bw",
+ "photos": [
+  {"id": "claimant", "file": "twin.jpg", "kind": "photo", "crop": [0.09, 0.54, 0.925, 0.985]},
+  {"id": "claimant_face", "file": "twin.jpg", "kind": "photo", "crop": [0.2, 0.54, 0.76, 0.735]},
+  {"id": "kumar", "file": "kumar_tiger.jpg", "kind": "photo", "crop": [0.25, 0.022, 0.65, 0.6]},
+  {"id": "sadhus", "file": "sadhus.jpg", "kind": "photo", "crop": [0.0, 0.2, 1.0, 0.74]},
+  {"id": "boats", "file": "boats.jpg", "kind": "photo", "crop": [0.2, 0.25, 1.0, 0.95]},
+  {"id": "bengal", "file": "map_bengal.jpg", "kind": "color", "crop": [0.18, 0.535, 0.5, 0.8]},
+  {"id": "plaint", "file": "doc_case_14.jpg", "kind": "doc", "crop": [0.24, 0.08, 0.97, 0.33]},
+  {"id": "poison", "file": "doc_case_15.jpg", "kind": "doc", "crop": [0.255, 0.35, 0.985, 0.46]},
+  {"id": "nobody", "file": "doc_case_15.jpg", "kind": "doc", "crop": [0.255, 0.455, 0.985, 0.59]},
+  {"id": "midst", "file": "doc_case_15.jpg", "kind": "doc", "crop": [0.255, 0.585, 0.985, 0.69]},
+  {"id": "lost", "file": "doc_case_15.jpg", "kind": "doc", "crop": [0.255, 0.69, 0.985, 0.795]},
+  {"id": "midnight", "file": "doc_case_4.jpg", "kind": "doc", "crop": [0.21, 0.49, 0.985, 0.63]}
+ ]
+}

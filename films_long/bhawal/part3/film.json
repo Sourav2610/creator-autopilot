@@ -1,0 +1,191 @@
+{
+ "topic": "Bhawal Sannyasi, bhaag 3: khaali shmashan",
+ "film": "bhawal",
+ "part": 3,
+ "title": "खाली श्मशान",
+ "summary": "The claimant's own story, told as his claim: a dusk funeral, a storm, an empty cremation ground, a second body, four Naga ascetics and a lost memory.",
+ "lines": [
+  [
+   "शाम के सात और आठ बजे के बीच। अँधेरा उतर रहा है। और एक ज़िंदा आदमी को, मुर्दा समझ लिया गया है।",
+   0.5
+  ],
+  [
+   "ये साधु का अपना किस्सा है, जो उसने अदालत को दिया। याद रखिए, ये उसका दावा है।",
+   0.5
+  ],
+  [
+   "उसके मुताबिक, वो रात के पौने बारह बजे नहीं, शाम ढलते ही बेहोश पड़ा था। और सबने मान लिया, कि वो मर चुका है।",
+   0.4
+  ],
+  [
+   "उसने इल्ज़ाम लगाया, कि इलाज के दौरान उसे ज़हर दिया गया।",
+   0.4
+  ],
+  [
+   "यहाँ एक बात साफ़ कर दें। ज़हर की बात उसका आरोप थी। हमें ऐसा कोई फ़ैसला नहीं मिला, जिसमें किसी को ज़हर देने का दोषी माना गया हो।",
+   0.55
+  ],
+  [
+   "किस्सा आगे बढ़ता है। उसी रात अर्थी उठी, और लोग उसे पुराने श्मशान ले गए।",
+   0.4
+  ],
+  [
+   "उसे चिता के लिए रख दिया गया। बस आग देना बाकी था।",
+   0.5
+  ],
+  [
+   "और तभी, ज़ोर का तूफ़ान आया। मूसलाधार बारिश।",
+   0.45
+  ],
+  [
+   "जो लोग साथ आए थे, वो शरीर को वहीं छोड़कर, छत ढूँढने भागे।",
+   0.4
+  ],
+  [
+   "बारिश थमी। वो लौटे।",
+   0.45
+  ],
+  [
+   "और श्मशान... खाली था।",
+   0.8
+  ],
+  [
+   "उसके पक्ष का कहना था, कि इसके बाद एक दूसरा शव लाया गया। और अगली सुबह, जुलूस के साथ, उसी को जलाया गया।",
+   0.45
+  ],
+  [
+   "बिभावती के पक्ष ने इसे नहीं माना। उनके मुताबिक, मौत तो आधी रात के करीब हुई थी।",
+   0.5
+  ],
+  [
+   "साधु के मुताबिक, पास ही चार नागा संन्यासी थे। उन्हें श्मशान से कुछ आवाज़ें सुनाई दीं।",
+   0.35
+  ],
+  [
+   "वो पहुँचे, तो देखा... ये आदमी साँस ले रहा है।",
+   0.5
+  ],
+  [
+   "वो उसे अपने साथ ले गए। उसकी देखभाल की। कुछ दिन बाद, उसे होश आया।",
+   0.4
+  ],
+  [
+   "लेकिन एक चीज़ नहीं लौटी। उसकी याददाश्त।",
+   0.5
+  ],
+  [
+   "मैं कौन हूँ? कहाँ से आया हूँ? उसके मुताबिक, उसे कुछ याद नहीं था।",
+   0.45
+  ],
+  [
+   "फिर वो उन्हीं के साथ घूमता रहा। वही राख, वही जटाएँ। करीब 11 साल तक।",
+   0.45
+  ],
+  [
+   "और फिर एक दिन, उसे बस इतना याद आया... कि उसका घर ढाका में है।",
+   0.45
+  ],
+  [
+   "इसी धुंधली याद के सहारे, वो ढाका पहुँचा। और नदी किनारे, धूनी जलाकर बैठ गया।",
+   0.5
+  ],
+  [
+   "असली इम्तिहान तो अब था। जब वो उन लोगों के सामने जाता, जिन्होंने कुमार को बचपन से देखा था।",
+   0.45
+  ],
+  [
+   "क्या उसकी अपनी बहन, उसे पहचानती?",
+   0.9
+  ]
+ ],
+ "moods": [
+  [
+   1,
+   "tension"
+  ],
+  [
+   2,
+   "past"
+  ],
+  [
+   6,
+   "tension"
+  ],
+  [
+   12,
+   "past"
+  ],
+  [
+   17,
+   "tension"
+  ],
+  [
+   19,
+   "past"
+  ],
+  [
+   22,
+   "tension"
+  ]
+ ],
+ "sources": [
+  {
+   "title": "Privy Council judgment, 30 July 1946, Bibhabati Devi v. Ramendra Narayan Roy (paras 5-12)",
+   "url": "https://web.archive.org/web/20051127035015/http://www.hrothgar.co.uk/WebCases/pc/reports/00/32.htm"
+  },
+  {
+   "title": "Government case file 1930-37, National Archives of Bangladesh",
+   "url": "https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_(1930).pdf"
+  }
+ ],
+ "credits": [
+  {
+   "title": "Bhawal2018",
+   "credit": "Unknown author, 1936-08-24, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Bhawal2018.jpg"
+  },
+  {
+   "title": "Bhawal prince",
+   "credit": "Unknown author, 1900, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Bhawal_prince.JPG"
+  },
+  {
+   "title": "Barely-clad Sadhus of India, 1900s",
+   "credit": "Unknown author, 1900s, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Barely-clad_Sadhus_of_India,_1900s.jpg"
+  },
+  {
+   "title": "Boats docked along Buriganga River shoreline in Dhaka, Bangladesh",
+   "credit": "Sorensen, Clarence Woodrow, 1907-1982, 1952, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Boats_docked_along_Buriganga_River_shoreline_in_Dhaka,_Bangladesh.jpg"
+  },
+  {
+   "title": "Bengal gazetteer 1907-9",
+   "credit": "J. G. Bartholomew, 1907-9, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Bengal_gazetteer_1907-9.jpg"
+  },
+  {
+   "title": "Case File of Bhawal Raja Sannyasi - Kumar Ramendra Narayan Roy vs Bibhabati Devi (1930) (page 4)",
+   "credit": "Government of Bengal / National Archives of Bangladesh, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf"
+  },
+  {
+   "title": "Case File of Bhawal Raja Sannyasi - Kumar Ramendra Narayan Roy vs Bibhabati Devi (1930) (page 14)",
+   "credit": "Government of Bengal / National Archives of Bangladesh, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf"
+  },
+  {
+   "title": "Case File of Bhawal Raja Sannyasi - Kumar Ramendra Narayan Roy vs Bibhabati Devi (1930) (page 15)",
+   "credit": "Government of Bengal / National Archives of Bangladesh, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf"
+  }
+ ]
+}

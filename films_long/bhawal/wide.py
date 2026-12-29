@@ -342,3 +342,126 @@ class HillRoad(Panel):
 
     def person(self, c, x, y, k, step, rgb, kind):
         Ghat.person(self, c, x, y, k, step, 0.62, rgb, 1 if kind % 3 == 1 else 2)
+
+
+class Shmashan(Panel):
+    """Drawn: a cremation ground in the hills at night. rain: [(second, 0..1)]; flashes: seconds of lightning;
+    gone: second the shrouded body is no longer on the wood; men: [(second, 0 beside the wood .. 1 out of the picture)];
+    nagas: [(second, 0 out of the picture .. 1 beside the wood)]; alive: second the chest begins to rise and fall."""
+
+    def __init__(self, x, y, w, h, t_in, rain, flashes=(), gone=None, men=None, nagas=None, alive=None, rot=0.4):
+        super().__init__(x, y, w, h, t_in, rot)
+        self.rain, self.flashes, self.gone, self.men, self.nagas, self.alive = rain, flashes, gone, men, nagas, alive
+        rng = np.random.default_rng(77)
+        self.drops, self.clouds, self.pines, self.stones, self.pools = rng.random((300, 3)), rng.random((24, 4)), rng.random((26, 3)), rng.random((40, 3)), rng.random((26, 3))
+        self.bolt = [(rng.uniform(-90, 90), i / 11) for i in range(12)]
+
+    def cues(self):
+        return [('impact', f, 0.7, {}) for f in self.flashes]
+
+    def level(self, keys, t):
+        return float(np.interp(t, [k[0] for k in keys], [k[1] for k in keys]))
+
+    def inside(self, c, res, t, a):
+        W, H, wet = self.w, self.h, self.level(self.rain, t)
+        flash = max([math.exp(-(t - f) * 6) * (0.6 + 0.4 * math.cos((t - f) * 55)) for f in self.flashes if t >= f] or [0])
+        lift = 0.8 * flash
+        tone = lambda r, g, b: (r + (205 - r) * lift * 0.8, g + (218 - g) * lift * 0.8, b + (235 - b) * lift * 0.8)
+        dim = lambda r, g, b: (r + 60 * lift, g + 68 * lift, b + 80 * lift)
+        p = skia.Paint()
+        p.setShader(skia.GradientShader.MakeLinear([skia.Point(0, -H / 2), skia.Point(0, 0.12 * H)], [skia.Color(*map(int, tone(8, 12, 26))), skia.Color(*map(int, tone(44, 60, 84)))]))
+        c.drawRect(skia.Rect.MakeLTRB(-W / 2, -H / 2, W / 2, H / 2), p)
+        if wet < 0.4:
+            for x, y, s in self.stones:
+                c.drawCircle((x - 0.5) * W, (y * 0.4 - 0.5) * H, 7 + 8 * s, paint((235, 240, 250), (0.4 - wet) * (0.7 + 0.3 * math.sin(t * 3 + s * 40))))
+        for q in self.clouds:
+            x = ((q[0] * W * 1.5 + t * 190 * (0.4 + q[3])) % (W * 1.5)) - W * 0.75
+            c.drawOval(skia.Rect.MakeXYWH(x - 800, -H / 2 - 420 + q[1] * H * 0.24, 1700, 560 + 300 * q[2]), paint(tone(14, 18, 30), 0.25 + 0.5 * wet, blur=120))
+        if flash > 0.12:
+            b = skia.Path(); b.moveTo(-1700, -H / 2)
+            for dx, f in self.bolt:
+                b.lineTo(-1700 + dx * 3 + 600 * f, -H / 2 + 100 + H * 0.5 * f)
+            c.drawPath(b, paint((190, 215, 255), min(1, flash), stroke=80, blur=50)); c.drawPath(b, paint((255, 255, 255), min(1, flash * 1.3), stroke=22))
+        for base, tall, seed, rgb in ((0.03, 0.24, 2.2, (34, 46, 68)), (0.12, 0.17, 5.0, (20, 29, 44)), (0.2, 0.1, 8.1, (12, 18, 27))):
+            path = skia.Path(); path.moveTo(-W / 2, H / 2)
+            for k in range(41):
+                v = k / 40
+                path.lineTo((v - 0.5) * W, (base - tall * (0.5 + 0.3 * math.sin(v * 9 + seed) + 0.16 * math.sin(v * 23 + seed * 3) + 0.05 * math.sin(v * 61 + seed))) * H)
+            path.lineTo(W / 2, H / 2); path.close(); c.drawPath(path, paint(dim(*rgb), 1))
+        wind = wet * (70 + 60 * math.sin(t * 2.3))
+        for x, y, s in self.pines:
+            px, py, k = (x - 0.5) * W, (0.17 + 0.04 * y) * H, 520 + 520 * s
+            if abs(px - 500) < 1300:
+                continue
+            for j in range(3):
+                tri = skia.Path(); tri.moveTo(px - wind * (3 - j) / 2.2, py - k * (1 - 0.24 * j)); tri.lineTo(px + k * (0.15 + 0.06 * j), py - k * (0.5 - 0.22 * j)); tri.lineTo(px - k * (0.15 + 0.06 * j), py - k * (0.5 - 0.22 * j)); tri.close()
+                c.drawPath(tri, paint(dim(8, 13, 19), 1))
+        ground = 0.17 * H
+        p.setShader(skia.GradientShader.MakeLinear([skia.Point(0, ground), skia.Point(0, H / 2)], [skia.Color(*map(int, dim(38, 38, 44))), skia.Color(*map(int, dim(20, 20, 25)))]))
+        c.drawRect(skia.Rect.MakeLTRB(-W / 2, ground, W / 2, H / 2), p)
+        for x, y, s in self.stones:
+            c.drawOval(skia.Rect.MakeXYWH((x - 0.5) * W, ground + 80 + 1400 * y, 90 + 160 * s, 36 + 30 * s), paint(dim(52, 52, 58), 0.7))
+        for x, y, s in self.pools:
+            c.drawOval(skia.Rect.MakeXYWH((x - 0.5) * W, ground + 330 + 1150 * y, 420 + 500 * s, 40 + 36 * s), paint(tone(92, 112, 138), 0.38 * min(1, wet * 1.5)))
+        if self.men:                                                                   # the bearers: beside the wood, then away for shelter
+            u = self.level(self.men, t); going = abs(self.level(self.men, t + 0.1) - u) > 0.004
+            for k, home in enumerate((-1750, -1180, 1900, 2450, 3000)):
+                x = home + u * (5200 + 500 * (k % 3)) + 40 * math.sin(k * 4)
+                Ghat.person(self, c, x, ground + 830 + 70 * (k % 2), 1.0 + 0.04 * (k % 2), t * (13 if going else 1) + k * 1.9, 1.35 if going else 0.12, dim(7, 9, 14), 2 if k % 2 else 1)
+        bx, by = 420, ground + 1010                                                     # the wood
+        c.drawOval(skia.Rect.MakeXYWH(bx - 1150, by - 60, 2300, 210), paint((0, 0, 0), 0.5, blur=50))
+        for dx in (-860, 860):
+            c.drawLine(bx + dx, by + 20, bx + dx, by - 960, paint(dim(40, 27, 18), 1, stroke=74))
+        for row in range(5):
+            for k in range(6 - row % 2):
+                x = bx - 730 + 290 * k + 145 * (row % 2)
+                c.drawCircle(x, by - 70 - 122 * row, 70, paint(dim(74, 49, 30), 1)); c.drawCircle(x, by - 70 - 122 * row, 45, paint(dim(112, 78, 48), 1)); c.drawCircle(x, by - 70 - 122 * row, 18, paint(dim(74, 49, 30), 1))
+            c.drawLine(bx - 960, by - 10 - 122 * row, bx + 960, by - 16 - 122 * row, paint(dim(52, 34, 21), 1, stroke=30))
+        top = by - 660
+        if self.gone is None or t < self.gone:
+            breath = 26 * max(0, math.sin((t - self.alive) * 2.6)) if self.alive is not None and t > self.alive else 0
+            cloth = skia.Path(); cloth.moveTo(bx - 760, top); cloth.quadTo(bx - 790, top - 190, bx - 620, top - 225); cloth.quadTo(bx - 480, top - 180, bx - 350, top - 225 - breath)
+            cloth.quadTo(bx - 40, top - 262 - breath * 2, bx + 330, top - 190); cloth.quadTo(bx + 640, top - 200, bx + 760, top - 235); cloth.quadTo(bx + 830, top - 110, bx + 790, top); cloth.close()
+            c.drawPath(cloth, paint(tone(172, 176, 184), 1))
+            for k in range(3):
+                fold = skia.Path(); fold.moveTo(bx - 480 + 330 * k, top - 200 - breath); fold.quadTo(bx - 420 + 330 * k, top - 90, bx - 520 + 330 * k, top - 10); c.drawPath(fold, paint((60, 64, 76), 0.45, stroke=13))
+            for k in range(15):
+                c.drawCircle(bx - 420 + 62 * k, top - 92 - 22 * math.sin(k * 1.3) - breath, 25, paint(dim(176, 104, 34), 1))
+            if breath and self.alive is not None:                                       # a breath in the cold air
+                v = ((t - self.alive) * 2.6 / (2 * math.pi)) % 1
+                c.drawCircle(bx - 640 - 130 * v, top - 330 - 330 * v, 70 + 150 * v, paint((216, 226, 238), 0.42 * (1 - v), blur=45))
+        else:                                                                          # only the cloth's flowers are left
+            for k in range(7):
+                c.drawCircle(bx - 640 + 215 * k, by - 640 + 16 * math.sin(k * 3) + (700 if k in (1, 5) else 0), 25, paint(dim(150, 88, 30), 1))
+        if self.nagas:
+            u = self.level(self.nagas, t); going = abs(self.level(self.nagas, t + 0.1) - u) > 0.003
+            for k, home in enumerate((-2650, -2050, -1500, -1000)):
+                self.naga(c, home - (1 - u) * 3900 + 30 * math.sin(k * 5), ground + 900 + 60 * (k % 2), 1.02 + 0.03 * (k % 2), t * 6 + k * 1.7, 0.7 if going else 0.08, dim(9, 10, 15), k)
+            lx, ly = -1000 + 330 - (1 - u) * 3900, ground + 360
+            plus = skia.Paint(); plus.setBlendMode(skia.BlendMode.kPlus); f = 0.86 + 0.14 * math.sin(t * 13)
+            plus.setShader(skia.GradientShader.MakeRadial(skia.Point(lx, ly), 2300, [skia.Color(255, 160, 60, int(135 * f)), skia.Color(255, 120, 30, int(44 * f)), skia.Color(0, 0, 0, 0)], [0, 0.35, 1]))
+            c.drawRect(skia.Rect.MakeXYWH(lx - 2300, ly - 2300, 4600, 4600), plus)
+            c.drawLine(lx - 40, ly + 420, lx, ly, paint((40, 26, 16), 1, stroke=34))
+            for size, rgb in ((1.0, (232, 96, 24)), (0.6, (255, 214, 110))):
+                fl = skia.Path(); fl.moveTo(lx - 75 * size, ly); fl.quadTo(lx - 95 * size, ly - 150 * size, lx + 30 * math.sin(t * 9), ly - 330 * size * f); fl.quadTo(lx + 95 * size, ly - 150 * size, lx + 75 * size, ly); fl.close()
+                c.drawPath(fl, paint(rgb, 0.95, blur=8))
+        for x0, y0, z0 in self.drops:
+            if z0 > wet:
+                continue
+            s = 0.5 + z0; y = ((y0 * H + t * 7000 * s) % (H + 500)) - H / 2 - 250; x = ((x0 * W * 1.3 - t * 1500 * s) % (W * 1.3)) - W * 0.65
+            c.drawLine(x, y, x - 75 * s, y + 340 * s, paint((205, 222, 236), 0.28 + 0.25 * y0, stroke=10))
+
+    def naga(self, c, x, y, k, step, moving, rgb, n):
+        """An ascetic as a shape: piled hair, a wrap round the waist, a trident for the first of them."""
+        Ghat.person(self, c, x, y, k, step, moving, rgb, 2)
+        c.save(); c.translate(x, y); c.scale(k, k); ink = paint(rgb, 1)
+        c.drawOval(skia.Rect.MakeLTRB(-74, -1150, 74, -985), ink)
+        for j in (-1, 1):
+            c.drawLine(j * 48, -985, j * 92, -720, paint(rgb, 1, stroke=34))
+        beard = skia.Path(); beard.moveTo(-52, -900); beard.lineTo(0, -730); beard.lineTo(52, -900); beard.close(); c.drawPath(beard, ink)
+        if n == 1:
+            c.drawLine(-250, 0, -250, -1330, paint(rgb, 1, stroke=24))
+            for j in (-1, 0, 1):
+                c.drawLine(-250 + 78 * j, -1330 - (90 if j == 0 else 0), -250 + 78 * j, -1520 - (70 if j == 0 else 0), paint(rgb, 1, stroke=20))
+            c.drawLine(-338, -1330, -162, -1330, paint(rgb, 1, stroke=20)); c.drawLine(-250, -1330, -250, -1450, paint(rgb, 1, stroke=20))
+        c.restore()
