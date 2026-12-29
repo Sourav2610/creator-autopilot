@@ -106,7 +106,7 @@
     "stock_per_run": 1,
     "only_films": true,
     "only_films_note": "owner 2026-12-27: no more automatic Shorts; finished ones keep their day, then only hand-made films, in this order",
-    "long_film": {"date": "2027-01-17", "parts_total": 7, "parts_ready": 1, "title": "भवाल संन्यासी"},
+    "long_film": {"date": "2027-01-17", "parts_total": 7, "parts_ready": 2, "title": "भवाल संन्यासी"},
     "films": ["cyclops", "alcatraz", "earhart", "mary_celeste"]
   },
   "instagram": {

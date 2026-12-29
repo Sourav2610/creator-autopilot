@@ -1,0 +1,193 @@
+{
+ "topic": "Bhawal Sannyasi, bhaag 2: Darjeeling, 8 May 1909",
+ "film": "bhawal",
+ "part": 2,
+ "title": "दार्जिलिंग, 8 मई 1909",
+ "summary": "Darjeeling, May 1909: the illness, the civil surgeon's paper that says 11:45 pm, the morning cremation, and the second story of two funeral processions.",
+ "lines": [
+  [
+   "दार्जिलिंग की उस रात के, दो किस्से हैं। पहला किस्सा, काग़ज़ों वाला है।",
+   0.5
+  ],
+  [
+   "अप्रैल 1909। मँझले कुमार बीमार चल रहे थे। हाथ-पैरों पर, एक पुरानी बीमारी के घाव थे।",
+   0.35
+  ],
+  [
+   "पत्नी के पक्ष के मुताबिक, कलकत्ता के डॉक्टरों ने सलाह दी, पहाड़ पर जाइए। हवा बदलेगी।",
+   0.4
+  ],
+  [
+   "20 अप्रैल को वो दार्जिलिंग पहुँचे। साथ में पत्नी बिभावती, उनके भाई सत्येंद्रनाथ बनर्जी, घर के डॉक्टर आशुतोष दासगुप्ता, और कई नौकर।",
+   0.4
+  ],
+  [
+   "उन्होंने किराए पर एक मकान लिया। नाम था, स्टेप असाइड।",
+   0.45
+  ],
+  [
+   "तीन हफ़्ते भी नहीं बीते थे, कि कुमार की तबीयत अचानक बिगड़ गई।",
+   0.4
+  ],
+  [
+   "इलाज कर रहे थे वहाँ के सिविल सर्जन, डॉक्टर कैल्वर्ट।",
+   0.35
+  ],
+  [
+   "और फिर आई, 8 मई की तारीख़। इस दिन कुमार को मरा हुआ मान लिया गया।",
+   0.55
+  ],
+  [
+   "इस तारीख़ पर दोनों पक्ष सहमत हैं। झगड़ा तारीख़ का नहीं... घड़ी का है।",
+   0.6
+  ],
+  [
+   "ये देखिए। डॉक्टर कैल्वर्ट का बयान, जो बाद में अदालत के काग़ज़ों में लगा।",
+   0.35
+  ],
+  [
+   "इसमें मौत का वक़्त लिखा है। रात के, पौने बारह बजे। वजह, पित्त की पथरी का तेज़ दर्द।",
+   0.5
+  ],
+  [
+   "9 मई की सुबह जुलूस के साथ अर्थी निकली, और दाह संस्कार हुआ।",
+   0.4
+  ],
+  [
+   "इतनी बात, दोनों पक्ष मानते हैं।",
+   0.4
+  ],
+  [
+   "10 मई को पूरा परिवार, दार्जिलिंग छोड़कर घर लौट गया।",
+   0.45
+  ],
+  [
+   "बिभावती अब विधवा थीं। पति के जीवन बीमे के, 30 हज़ार रुपये उन्हें मिले।",
+   0.35
+  ],
+  [
+   "दो साल बाद वो कलकत्ता चली गईं। और जायदाद में उनका हिस्सा, सरकारी महकमे, कोर्ट ऑफ़ वॉर्ड्स ने सँभाल लिया।",
+   0.4
+  ],
+  [
+   "1910 में बड़े कुमार गुज़र गए। 1913 में छोटे कुमार भी। काग़ज़ों में, अब तीनों भाई जा चुके थे।",
+   0.5
+  ],
+  [
+   "यानी कहानी ख़त्म हो चुकी थी। डॉक्टर के दस्तख़त। चिता। बीमे का पैसा।",
+   0.5
+  ],
+  [
+   "लेकिन दूसरा किस्सा कहता है, कि कुमार के नाम पर अर्थी, एक बार नहीं... दो बार निकली थी।",
+   0.55
+  ],
+  [
+   "पहली बार, रात के अँधेरे में। तो उस पहली अर्थी का क्या हुआ?",
+   0.9
+  ]
+ ],
+ "moods": [
+  [
+   1,
+   "tension"
+  ],
+  [
+   2,
+   "past"
+  ],
+  [
+   8,
+   "tension"
+  ],
+  [
+   14,
+   "past"
+  ],
+  [
+   19,
+   "tension"
+  ]
+ ],
+ "sources": [
+  {
+   "title": "Privy Council judgment, 30 July 1946, Bibhabati Devi v. Ramendra Narayan Roy (paras 5-12)",
+   "url": "https://web.archive.org/web/20051127035015/http://www.hrothgar.co.uk/WebCases/pc/reports/00/32.htm"
+  },
+  {
+   "title": "Government case file 1930-37, National Archives of Bangladesh",
+   "url": "https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_(1930).pdf"
+  },
+  {
+   "title": "Bibhabati Devi v. Ramendra Narayan Roy, Calcutta High Court, 1942 order",
+   "url": "https://indiankanoon.org/doc/12751/"
+  }
+ ],
+ "credits": [
+  {
+   "title": "Darjeeling from above St. Paul's School",
+   "credit": "University of Houston Digital Library, circa 1905, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Darjeeling_from_above_St._Paul%27s_School.jpg"
+  },
+  {
+   "title": "General View of Darjeeling in 1912",
+   "credit": "Museum of Photographic Arts from San Diego, USA, 1912, Wikimedia Commons",
+   "licence": "No restrictions",
+   "page": "https://commons.wikimedia.org/wiki/File:General_View_of_Darjeeling_in_1912.jpg"
+  },
+  {
+   "title": "Blick von Dardschilling über die Vorketten des Himalaja auf den Kandschindschinga 1920-50",
+   "credit": "Unknown author, between 1920 and 1950, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Blick_von_Dardschilling_%C3%BCber_die_Vorketten_des_Himalaja_auf_den_Kandschindschinga_1920-50.jpg"
+  },
+  {
+   "title": "Darjeeling Hill Railway 1905",
+   "credit": "University of Houston Digital Library, circa 1905, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Darjeeling_Hill_Railway_1905.jpg"
+  },
+  {
+   "title": "Bhawal prince",
+   "credit": "Unknown author, 1900, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Bhawal_prince.JPG"
+  },
+  {
+   "title": "Hindu Cremation 1905",
+   "credit": "University of Houston Digital Library, circa 1905, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Hindu_Cremation_1905.jpg"
+  },
+  {
+   "title": "BhawalRajbari",
+   "credit": "Jayantanth, 2007, Wikimedia Commons",
+   "licence": "CC BY 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:BhawalRajbari.jpg"
+  },
+  {
+   "title": "Bengal gazetteer 1907-9",
+   "credit": "J. G. Bartholomew, 1907-9, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Bengal_gazetteer_1907-9.jpg"
+  },
+  {
+   "title": "Case File of Bhawal Raja Sannyasi - Kumar Ramendra Narayan Roy vs Bibhabati Devi (1930) (page 4)",
+   "credit": "Government of Bengal / National Archives of Bangladesh, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf"
+  },
+  {
+   "title": "Case File of Bhawal Raja Sannyasi - Kumar Ramendra Narayan Roy vs Bibhabati Devi (1930) (page 6)",
+   "credit": "Government of Bengal / National Archives of Bangladesh, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf"
+  },
+  {
+   "title": "Case File of Bhawal Raja Sannyasi - Kumar Ramendra Narayan Roy vs Bibhabati Devi (1930) (page 7)",
+   "credit": "Government of Bengal / National Archives of Bangladesh, Wikimedia Commons",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Case_File_of_Bhawal_Raja_Sannyasi_-_Kumar_Ramendra_Narayan_Roy_vs_Bibhabati_Devi_%281930%29.pdf"
+  }
+ ]
+}

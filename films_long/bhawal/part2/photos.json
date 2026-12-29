@@ -1,0 +1,20 @@
+{
+ "grade": "bw",
+ "photos": [
+  {"id": "town", "file": "darj_1905.jpg", "kind": "photo", "crop": [0.01, 0.02, 0.99, 0.98]},
+  {"id": "darj", "file": "darj_1912.jpg", "kind": "photo", "crop": [0, 0, 1, 0.72]},
+  {"id": "view", "file": "darj_view.jpg", "kind": "photo", "crop": [0.01, 0.4, 0.99, 0.99]},
+  {"id": "rail", "file": "darj_rail.jpg", "kind": "photo", "crop": [0.01, 0.02, 0.99, 0.98]},
+  {"id": "kumar", "file": "kumar_tiger.jpg", "kind": "photo", "crop": [0.25, 0.022, 0.65, 0.6]},
+  {"id": "pyre", "file": "cremation.jpg", "kind": "photo", "crop": [0.01, 0.01, 0.99, 0.99]},
+  {"id": "rajbari", "file": "rajbari.jpg", "kind": "color", "crop": [0, 0.12, 1, 0.95]},
+  {"id": "bengal", "file": "map_bengal.jpg", "kind": "color", "crop": [0.0, 0.13, 0.52, 0.75]},
+  {"id": "ailing", "file": "doc_case_4.jpg", "kind": "doc", "crop": [0.21, 0.135, 0.985, 0.245]},
+  {"id": "party", "file": "doc_case_4.jpg", "kind": "doc", "crop": [0.21, 0.24, 0.985, 0.43]},
+  {"id": "surgeon", "file": "doc_case_4.jpg", "kind": "doc", "crop": [0.21, 0.4, 0.985, 0.62]},
+  {"id": "house", "file": "doc_case_6.jpg", "kind": "doc", "crop": [0.17, 0.515, 0.985, 0.74]},
+  {"id": "morning", "file": "doc_case_6.jpg", "kind": "doc", "crop": [0.17, 0.105, 0.985, 0.31]},
+  {"id": "policy", "file": "doc_case_6.jpg", "kind": "doc", "crop": [0.17, 0.755, 0.985, 0.925]},
+  {"id": "sworn", "file": "doc_case_7.jpg", "kind": "doc", "crop": [0.16, 0.06, 0.97, 0.545]}
+ ]
+}

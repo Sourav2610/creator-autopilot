@@ -225,3 +225,120 @@ class Ghat(Panel):
             u = (t * 0.55 + j * 0.37) % 1
             c.drawCircle((j * 97 % 260 - 130) + 70 * math.sin(u * 6 + j), -300 - 620 * u, 9 * (1 - u) + 2, paint((255, 190, 90), 1 - u))
         c.restore()
+
+
+class Clock(Item):
+    """A wall clock. hands: [(second, clock minutes)]; the hands glide between them."""
+    z = 16
+
+    def __init__(self, x, y, r, t_in, hands):
+        super().__init__(t_in)
+        self.x, self.y, self.r, self.hands = x, y, r, hands
+
+    def cues(self):
+        return [('pop', self.t_in, 0.6, {})]
+
+    def draw(self, c, res, t):
+        a = ease_out_cubic(ramp(t, self.t_in, 0.35))
+        if a <= 0:
+            return
+        r, m = self.r, self.hands[0][1]
+        for (t0, m0), (t1, m1) in zip(self.hands, self.hands[1:]):
+            if t >= t0:
+                m = m0 + (m1 - m0) * ease_in_out(ramp(t, t0, t1 - t0))
+        c.save(); c.translate(self.x, self.y)
+        c.drawCircle(30, 90, r * 1.1, paint((0, 0, 0), 0.55 * a, blur=80))
+        c.drawCircle(0, 0, r * 1.12, paint((58, 38, 24), a)); c.drawCircle(0, 0, r * 1.02, paint((24, 16, 12), a)); c.drawCircle(0, 0, r, paint(PAPER, a))
+        for k in range(60):
+            s, q = math.sin(k * math.pi / 30), -math.cos(k * math.pi / 30); big = k % 5 == 0
+            c.drawLine(s * r * 0.95, q * r * 0.95, s * r * (0.86 if big else 0.91), q * r * (0.86 if big else 0.91), paint(INK, a, stroke=r * (0.022 if big else 0.009)))
+        for k in range(1, 13):
+            s, q = math.sin(k * math.pi / 6), -math.cos(k * math.pi / 6)
+            draw_text(c, res, str(k), s * r * 0.72, q * r * 0.72 + r * 0.075, r * 0.21, 'cond', INK, a, 0, 'center')
+        for turn, long, wide, rgb in ((m / 720, 0.48, 0.055, INK), (m / 60, 0.8, 0.034, RED)):
+            s, q = math.sin(turn * 2 * math.pi), -math.cos(turn * 2 * math.pi)
+            c.drawLine(-s * r * 0.13, -q * r * 0.13 + 20, s * r * long, q * r * long + 20, paint((0, 0, 0), 0.3 * a, stroke=r * wide, blur=14))
+            c.drawLine(-s * r * 0.13, -q * r * 0.13, s * r * long, q * r * long, paint(rgb, a, stroke=r * wide))
+        c.drawCircle(0, 0, r * 0.055, paint(RED, a)); c.restore()
+
+
+class HillRoad(Panel):
+    """Drawn: a funeral procession on a hill road, seen as shapes only. sky: [(second, night 0..1)]; at night there are
+    lanterns. walk: [(second, position)] of the bier across the picture, -0.5 left edge to 0.5 right edge."""
+
+    def __init__(self, x, y, w, h, t_in, sky, walk, rot=0.4, crowd=9):
+        super().__init__(x, y, w, h, t_in, rot)
+        self.sky, self.walk, self.crowd = sky, walk, crowd
+        rng = np.random.default_rng(31)
+        self.stars, self.homes, self.pines, self.snow = rng.random((120, 3)), rng.random((46, 3)), rng.random((34, 3)), rng.random(40)
+
+    def inside(self, c, res, t, a):
+        W, H = self.w, self.h
+        n = float(np.interp(t, [k[0] for k in self.sky], [k[1] for k in self.sky]))
+        at = float(np.interp(t, [k[0] for k in self.walk], [k[1] for k in self.walk]))
+        mixed = lambda day, dark: tuple(p + (q - p) * n for p, q in zip(day, dark))
+        shade = lambda *rgb: skia.Color(*map(int, mixed(*rgb)))
+        p = skia.Paint()
+        p.setShader(skia.GradientShader.MakeLinear([skia.Point(0, -H / 2), skia.Point(0, 0.12 * H)],
+                    [shade((136, 160, 178), (7, 11, 26)), shade((238, 214, 178), (40, 56, 82))]))
+        c.drawRect(skia.Rect.MakeLTRB(-W / 2, -H / 2, W / 2, H / 2), p)
+        for x, y, s in self.stars:
+            c.drawCircle((x - 0.5) * W, (y * 0.42 - 0.5) * H, 7 + 9 * s, paint((235, 240, 250), n * (0.25 + 0.5 * s) * (0.7 + 0.3 * math.sin(t * 3 + s * 40))))
+
+        def ridge(base, tall, seed, rgb, slide):
+            path = skia.Path(); path.moveTo(-W / 2, H / 2)
+            for k in range(41):
+                v = k / 40 + slide * at
+                y = base - tall * (0.5 + 0.3 * math.sin(v * 9 + seed) + 0.16 * math.sin(v * 23 + seed * 3) + 0.05 * math.sin(v * 61 + seed))
+                path.lineTo(-W / 2 + k * W / 40, y * H)
+            path.lineTo(W / 2, H / 2); path.close(); c.drawPath(path, paint(rgb, 1)); return path
+        ridge(-0.06, 0.30, 1.2, mixed((226, 226, 224), (66, 80, 106)), 0.01)          # the snow range
+        ridge(0.02, 0.20, 3.1, mixed((140, 152, 160), (30, 42, 62)), 0.03)
+        town = ridge(0.12, 0.20, 5.3, mixed((92, 106, 104), (17, 25, 38)), 0.06)
+        c.save(); c.clipPath(town, True)
+        for x, y, s in self.homes:
+            hx, hy = (x - 0.5 - 0.06 * at) * W, (-0.02 + 0.13 * y) * H
+            c.drawRect(skia.Rect.MakeXYWH(hx, hy, 130 + 90 * s, 90), paint(mixed((206, 198, 182), (30, 36, 48)), 1))
+            c.drawRect(skia.Rect.MakeXYWH(hx + 40, hy + 28, 34, 40), paint((255, 208, 120), n * (0.9 if s > 0.45 else 0.0)))
+        c.restore()
+        ridge(0.25, 0.14, 7.9, mixed((58, 70, 62), (9, 14, 20)), 0.10)
+        for x, y, s in self.pines:
+            px, py, k = (x - 0.5 - 0.10 * at) * W, (0.17 + 0.05 * y) * H, 300 + 330 * s
+            for j in range(3):
+                tri = skia.Path(); tri.moveTo(px, py - k * (1 - 0.24 * j)); tri.lineTo(px + k * (0.14 + 0.06 * j), py - k * (0.5 - 0.22 * j)); tri.lineTo(px - k * (0.14 + 0.06 * j), py - k * (0.5 - 0.22 * j)); tri.close()
+                c.drawPath(tri, paint(mixed((44, 58, 50), (7, 11, 16)), 1))
+        road = 0.21 * H
+        c.drawRect(skia.Rect.MakeLTRB(-W / 2, road, W / 2, H / 2), paint(mixed((150, 132, 108), (24, 24, 30)), 1))
+        c.drawRect(skia.Rect.MakeLTRB(-W / 2, road, W / 2, road + 60), paint(mixed((182, 166, 138), (40, 40, 48)), 1))
+        for k in range(26):
+            x = ((k / 26 + 0.03 * math.sin(k * 7) - 0.0) % 1 - 0.5) * W
+            c.drawOval(skia.Rect.MakeXYWH(x, road + 200 + 900 * ((k * 0.37) % 1), 120 + 70 * (k % 3), 34), paint((16, 12, 10), 0.16))
+        ink, foot, man = mixed((40, 34, 32), (8, 9, 14)), road + 640, 1.02
+        x0 = at * W
+        for k in range(self.crowd):                                                    # before and behind the bier
+            side = 1 if k % 2 else -1
+            self.person(c, x0 + side * (1330 + 520 * (k // 2) + 70 * math.sin(k * 5)), foot - 90 + 60 * (k % 3), man * (0.93 + 0.03 * (k % 3)), t * 6 + k * 1.7, ink, k)
+        for dx, back in ((-640, 1), (640, 1)):
+            self.person(c, x0 + dx + 90, foot - 80, man, t * 6 + dx, tuple(v * 0.8 for v in ink), 1)
+        sway = 14 * math.sin(t * 6)
+        top = foot - 890 * man + sway                                                  # the bier on their shoulders
+        for dy in (-34, 40):
+            c.drawLine(x0 - 960, top + dy, x0 + 960, top + dy, paint(mixed((96, 70, 42), (30, 22, 16)), 1, stroke=34))
+        cloth = skia.Path(); cloth.moveTo(x0 - 640, top - 20); cloth.quadTo(x0 - 660, top - 190, x0 - 500, top - 215); cloth.quadTo(x0 - 380, top - 170, x0 - 250, top - 215)
+        cloth.quadTo(x0 + 120, top - 250, x0 + 440, top - 165); cloth.quadTo(x0 + 640, top - 190, x0 + 660, top - 20); cloth.close()
+        c.drawPath(cloth, paint(mixed((236, 230, 216), (104, 108, 122)), 1))
+        for k in range(17):                                                            # marigolds over the cloth
+            c.drawCircle(x0 - 560 + 70 * k, top - 62 - 26 * math.sin(k * 1.3), 27, paint(mixed((232, 148, 34), (120, 74, 30)), 1))
+        for dx in (-700, 700):
+            self.person(c, x0 + dx, foot, man, t * 6 + dx + 1.5, ink, 0)
+        if n > 0.05:
+            plus = skia.Paint(); plus.setBlendMode(skia.BlendMode.kPlus)
+            for k, dx in enumerate((-2350, -1180, 1200, 2300)):
+                lx, ly = x0 + dx + 40 * math.sin(t * 6 + k), foot - 420 + 18 * math.sin(t * 6 + k * 2); f = n * (0.88 + 0.12 * math.sin(t * 11 + k * 3))
+                c.drawLine(lx, ly - 170, lx, ly - 60, paint((20, 18, 18), n, stroke=14))
+                plus.setShader(skia.GradientShader.MakeRadial(skia.Point(lx, ly), 1250, [skia.Color(255, 160, 60, int(110 * f)), skia.Color(255, 120, 30, int(34 * f)), skia.Color(0, 0, 0, 0)], [0, 0.35, 1]))
+                c.drawRect(skia.Rect.MakeXYWH(lx - 1250, ly - 1250, 2500, 2500), plus)
+                c.drawRoundRect(skia.Rect.MakeXYWH(lx - 44, ly - 62, 88, 124), 18, 18, paint((255, 214, 130), n)); c.drawRect(skia.Rect.MakeXYWH(lx - 54, ly + 56, 108, 22), paint((20, 18, 18), n))
+
+    def person(self, c, x, y, k, step, rgb, kind):
+        Ghat.person(self, c, x, y, k, step, 0.62, rgb, 1 if kind % 3 == 1 else 2)
