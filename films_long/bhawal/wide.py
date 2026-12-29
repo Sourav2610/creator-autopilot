@@ -602,3 +602,114 @@ class Sabha(Panel):
             c.drawRoundRect(rect(-190, -40, 190, 1500), 120, 120, paint(shade, 1)); c.drawOval(rect(-88, -235, 88, -10), paint((40, 30, 27), 1))
             if j % 3 == 0: c.drawOval(rect(-112, -262, 112, -110), paint(tuple(int(q * (d + 0.25)) for q in ((172, 150, 120), (150, 70, 52), (190, 178, 156))[j // 3 % 3]), 1))
             c.restore()
+
+
+class Adaalat(Panel):
+    """Drawn courtroom, 1930s: a judge on his bench, a man in the witness box, lawyers and a full gallery, all seen as shapes.
+    speak: seconds at which the man in the box raises his hand; box: 0 empty, 1 the claimant, as [(second, value)]."""
+
+    def __init__(self, x, y, w, h, t_in, box, speak=(), rot=0.3, cloth=(214, 200, 172)):
+        super().__init__(x, y, w, h, t_in, rot)
+        self.box, self.speak, self.cloth = box, speak, cloth
+        self.heads = np.random.default_rng(17).random((46, 3))
+
+    def inside(self, c, res, t, a):
+        W, H = self.w, self.h; rect = skia.Rect.MakeLTRB; floor = 0.24 * H
+        c.drawRect(rect(-W / 2, -H / 2, W / 2, H / 2), paint((150, 128, 100), 1)); c.drawRect(rect(-W / 2, 0.02 * H, W / 2, floor), paint((92, 60, 38), 1)); c.drawRect(rect(-W / 2, 0.02 * H - 40, W / 2, 0.02 * H + 30), paint((120, 82, 52), 1))
+        for k in range(24):
+            c.drawLine(-W / 2 + k * 400, 0.02 * H + 30, -W / 2 + k * 400, floor, paint((58, 36, 22), 0.5, stroke=14))
+        for wx in (-3300, 3300):                                                       # tall windows and their light
+            c.drawRect(rect(wx - 420, -1980, wx + 420, -240), paint((92, 60, 38), 1)); c.drawRect(rect(wx - 360, -1920, wx + 360, -300), paint((250, 232, 192), 1))
+            for q in (-120, 120): c.drawLine(wx + q, -1920, wx + q, -300, paint((92, 60, 38), 1, stroke=30))
+            for q in (-1380, -840): c.drawLine(wx - 360, q, wx + 360, q, paint((92, 60, 38), 1, stroke=30))
+            s = -1 if wx > 0 else 1; ray = skia.Path(); ray.moveTo(wx - 360, -1920); ray.lineTo(wx + 360, -1920); ray.lineTo(wx + 360 + s * 1900, floor + 500); ray.lineTo(wx - 360 + s * 1500, floor + 500); ray.close(); c.drawPath(ray, paint((255, 236, 190), 0.13, blur=60))
+        spin = t * 3.2                                                                 # a slow ceiling fan
+        c.drawLine(0, -H / 2, 0, -2020, paint((40, 28, 22), 1, stroke=26))
+        for j in range(4):
+            c.drawLine(0, -2010, 760 * math.cos(spin + j * math.pi / 2), -2010 + 90 * math.sin(spin + j * math.pi / 2), paint((60, 42, 32), 1, stroke=64))
+        c.drawCircle(0, -2010, 80, paint((40, 28, 22), 1)); c.drawRect(rect(-W / 2, floor, W / 2, H / 2), paint((112, 82, 58), 1))
+        c.drawRect(rect(-1150, -1450, 1150, -200), paint((74, 46, 28), 1)); c.drawRect(rect(-1230, -1530, 1230, -1430), paint((126, 84, 52), 1))   # canopy behind the judge
+        c.save(); c.translate(0, -250); nod = 8 * math.sin(t * 1.1)                    # the judge
+        robe = skia.Path(); robe.moveTo(-330, 120); robe.quadTo(-330, -330, -120, -420); robe.lineTo(120, -420); robe.quadTo(330, -330, 330, 120); robe.close(); c.drawPath(robe, paint((30, 27, 28), 1))
+        bands = skia.Path(); bands.moveTo(-30, -420); bands.lineTo(30, -420); bands.lineTo(62, -210); bands.lineTo(-62, -210); bands.close(); c.drawPath(bands, paint((236, 230, 216), 1))
+        c.drawOval(rect(-98, -680 + nod, 98, -400 + nod), paint((146, 106, 80), 1)); cap = skia.Path(); cap.moveTo(-104, -560 + nod); cap.quadTo(-110, -720 + nod, 0, -720 + nod); cap.quadTo(110, -720 + nod, 104, -560 + nod); cap.quadTo(70, -640 + nod, 0, -640 + nod); cap.quadTo(-70, -640 + nod, -104, -560 + nod); cap.close(); c.drawPath(cap, paint((54, 46, 44), 1))
+        for s in (-1, 1): c.drawCircle(s * 40, -548 + nod, 27, paint((40, 32, 30), 1, stroke=8))
+        c.restore()
+        c.drawRect(rect(-1450, -230, 1450, floor - 40), paint((104, 66, 40), 1)); c.drawRect(rect(-1540, -290, 1540, -200), paint((146, 98, 60), 1))
+        for k in range(-2, 3): c.drawRect(rect(k * 540 - 220, -100, k * 540 + 220, floor - 160), paint((82, 50, 30), 1, stroke=22))
+        for j in range(4): c.drawRect(rect(-1000 + 14 * (j % 2), -330 - 44 * j, -560 + 10 * j, -290 - 44 * j), paint(((206, 190, 158), (170, 146, 110))[j % 2], 1))
+        c.drawLine(520, -300, 720, -430, paint((230, 226, 214), 1, stroke=16)); c.drawOval(rect(470, -330, 580, -285), paint((28, 26, 30), 1))
+        here = float(np.interp(t, [k[0] for k in self.box], [k[1] for k in self.box]))
+        bx, foot = 2350, floor + 230                                                   # the witness box
+        if here > 0:
+            up = max([math.exp(-((t - s - 0.5) / 0.55) ** 2) for s in self.speak], default=0.0); skin = (176, 136, 106)
+            c.save(); c.translate(bx + 500 * (1 - here), foot - 330); c.scale(1.05, 1.05); breathe = 5 * math.sin(t * 2)
+            c.drawOval(rect(-120, -830 + breathe, 120, -480), paint((44, 34, 30), 1)); torso = skia.Path(); torso.moveTo(-190, 200); torso.quadTo(-200, -500, -90, -590); torso.lineTo(90, -590); torso.quadTo(200, -500, 190, 200); torso.close(); c.drawPath(torso, paint(self.cloth, 1))
+            c.drawLine(-165, -480, -215, -130, paint(self.cloth, 1, stroke=74)); c.drawLine(165, -480, 240, -330 - 160 * up, paint(self.cloth, 1, stroke=74)); c.drawLine(240, -330 - 160 * up, 210 + 60 * up, -140 - 560 * up, paint(skin, 1, stroke=54))
+            c.drawOval(rect(-72, -800 + breathe, 72, -590), paint(skin, 1)); c.drawOval(rect(-82, -838 + breathe, 82, -768 + breathe), paint((44, 34, 30), 1)); beard = skia.Path(); beard.moveTo(-72, -668); beard.quadTo(0, -600, 72, -668); beard.quadTo(66, -540, 0, -480); beard.quadTo(-66, -540, -72, -668); beard.close(); c.drawPath(beard, paint((44, 34, 30), 1)); c.restore()
+        c.drawRect(rect(bx - 430, foot - 620, bx + 430, foot + 60), paint((118, 76, 46), 1)); c.drawRect(rect(bx - 480, foot - 690, bx + 480, foot - 600), paint((156, 106, 66), 1))
+        for k in range(-3, 4): c.drawLine(bx + k * 120, foot - 590, bx + k * 120, foot + 30, paint((78, 48, 30), 1, stroke=24))
+        for k, lx in enumerate((-2350, -1750)):                                        # two lawyers, gowns
+            Ghat.person(self, c, lx, floor + 330, 1.02, 0.4 + 0.1 * math.sin(t * 1.4 + k), 0.4, (34, 30, 32), 2)
+            c.drawRect(rect(lx + 60, floor - 470, lx + 210, floor - 260), paint((226, 216, 192), 1))
+        for j, (x, y, s) in enumerate(sorted(self.heads.tolist(), key=lambda r: r[1])):   # the gallery from behind
+            gx, gy, z = (x - 0.5) * W, (0.335 + 0.17 * y) * H + 8 * math.sin(t * 1.5 + s * 30), 0.9 + 0.6 * y; d = 0.8 - 0.4 * y
+            shade = tuple(int(q * d) for q in ((104, 84, 70), (150, 134, 112), (84, 70, 68))[j % 3])
+            c.save(); c.translate(gx, gy); c.scale(z, z); c.drawRoundRect(rect(-190, -40, 190, 1500), 120, 120, paint(shade, 1)); c.drawOval(rect(-88, -235, 88, -10), paint((36, 28, 26), 1)); c.restore()
+
+
+class Aankh(Panel):
+    """Drawn eye, close. colour: [(second, (r, g, b))] for the iris."""
+
+    def __init__(self, x, y, w, h, t_in, colour, rot=0.4, look=0.0):
+        super().__init__(x, y, w, h, t_in, rot)
+        self.colour, self.look = colour, look
+
+    def inside(self, c, res, t, a):
+        W, H = self.w, self.h; k = min(W, H * 1.55) / 3000; rect = skia.Rect.MakeLTRB
+        c.drawRect(rect(-W / 2, -H / 2, W / 2, H / 2), paint((150, 112, 86), 1)); c.save(); c.scale(k, k)
+        rgb = tuple(float(np.interp(t, [q[0] for q in self.colour], [q[1][j] for q in self.colour])) for j in range(3))
+        for r, q in ((1500, 0.25), (1150, 0.25)): c.drawOval(rect(-r, -0.55 * r, r, 0.55 * r), paint((96, 64, 48), q, blur=120))
+        phase = (t * 0.27 + self.look) % 1; lid = max(0.0, 1 - abs(phase - 0.5) / 0.022)   # a blink now and then
+        eye = skia.Path(); eye.moveTo(-1050, 60); eye.cubicTo(-600, -560 + 560 * lid, 420, -620 + 620 * lid, 1080, -40); eye.cubicTo(560, 440 - 260 * lid, -480, 470 - 260 * lid, -1050, 60); eye.close()
+        c.save(); c.clipPath(eye, True); c.drawRect(rect(-1200, -700, 1200, 700), paint((232, 222, 206), 1)); gx = 36 * math.sin(t * 0.9 + self.look * 6)
+        c.drawCircle(gx, -40, 445, paint(tuple(v * 0.35 for v in rgb), 1)); p = skia.Paint(); p.setAntiAlias(True)
+        p.setShader(skia.GradientShader.MakeRadial(skia.Point(gx, -40), 420, [skia.Color(*(int(min(255, v * 1.25)) for v in rgb)), skia.Color(*(int(v) for v in rgb)), skia.Color(*(int(v * 0.55) for v in rgb))], [0.35, 0.7, 1])); c.drawCircle(gx, -40, 418, p)
+        for j in range(72):
+            g = j * math.pi / 36 + 0.05 * math.sin(j * 7); r1, r2 = 185 + 20 * math.sin(j * 3), 380 + 24 * math.sin(j * 5)
+            c.drawLine(gx + r1 * math.cos(g), -40 + r1 * math.sin(g), gx + r2 * math.cos(g), -40 + r2 * math.sin(g), paint(tuple(min(255, v * (1.4 if j % 2 else 0.6)) for v in rgb), 0.45, stroke=9))
+        c.drawCircle(gx, -40, 170, paint((16, 12, 12), 1)); c.drawCircle(gx - 130, -180, 74, paint((255, 252, 244), 0.95)); c.drawCircle(gx + 120, 90, 32, paint((255, 252, 244), 0.5))
+        c.drawRect(rect(-1200, -700, 1200, -330), paint((40, 24, 18), 0.45, blur=70)); c.restore()
+        c.drawPath(eye, paint((52, 32, 26), 1, stroke=34)); crease = skia.Path(); crease.moveTo(-980, -240); crease.cubicTo(-520, -760, 460, -800, 1060, -300); c.drawPath(crease, paint((104, 70, 54), 0.9, stroke=26))
+        brow = skia.Path(); brow.moveTo(-1080, -640); brow.cubicTo(-560, -1010, 440, -1010, 1150, -620); brow.cubicTo(440, -850, -520, -850, -1080, -640); brow.close(); c.drawPath(brow, paint((46, 34, 30), 1))
+        for j in range(15):
+            u = j / 14; ex, ey = -900 + 1850 * u, -40 - (390 * math.sin(math.pi * min(1, u * 1.02))) * (1 - lid) + 100 * lid
+            c.drawLine(ex, ey, ex + (u - 0.5) * 230, ey - 120 * (1 - 1.6 * lid), paint((38, 26, 22), 1, stroke=18))
+        c.restore()
+
+
+class Kohni(Panel):
+    """Drawn bent arm. sores: raw places by the elbow; marks: seconds at which each of the three pale marks appears."""
+
+    def __init__(self, x, y, w, h, t_in, sores=False, marks=(), rot=0.4):
+        super().__init__(x, y, w, h, t_in, rot)
+        self.sores, self.marks = sores, marks
+
+    def inside(self, c, res, t, a):
+        W, H = self.w, self.h; k = min(W / 3400, H / 2700); rect = skia.Rect.MakeLTRB; skin = (172, 128, 98)
+        c.drawRect(rect(-W / 2, -H / 2, W / 2, H / 2), paint((196, 184, 160), 1))
+        for j in range(12): c.drawLine(-W / 2, -H / 2 + j * H / 11, W / 2, -H / 2 + j * H / 11, paint((120, 104, 80), 0.18, stroke=8))
+        c.save(); c.scale(k, k); arm = skia.Path()
+        arm.moveTo(-1250, -1350); arm.cubicTo(-1120, -700, -1010, -100, -900, 330); arm.cubicTo(-850, 640, -640, 790, -390, 720); arm.cubicTo(200, 560, 900, 330, 1420, 60)
+        arm.lineTo(1310, -300); arm.cubicTo(760, -120, 260, -20, -90, 20); arm.cubicTo(-230, -120, -330, -720, -420, -1350); arm.close()
+        c.drawPath(arm, paint((60, 40, 30), 0.35, stroke=80, blur=60)); c.drawPath(arm, paint(skin, 1)); c.save(); c.clipPath(arm, True)
+        shade = skia.Path(); shade.moveTo(-1250, -1350); shade.cubicTo(-1120, -700, -1010, -100, -900, 330); shade.cubicTo(-850, 640, -640, 790, -390, 720); shade.cubicTo(200, 560, 900, 330, 1420, 60); c.drawPath(shade, paint((104, 70, 52), 0.55, stroke=330, blur=90)); c.restore()
+        c.drawPath(arm, paint((74, 48, 36), 1, stroke=22)); fold = skia.Path(); fold.moveTo(-90, 20); fold.quadTo(-240, 90, -330, 230); c.drawPath(fold, paint((94, 62, 46), 0.9, stroke=20)); c.drawCircle(1430, -140, 200, paint(skin, 1)); c.drawCircle(1560, -190, 120, paint(skin, 1))
+        if self.sores:
+            for x, y, r in ((-640, 420, 130), (-420, 540, 95), (-690, 180, 80)):
+                c.drawCircle(x, y, r * 1.5, paint((176, 84, 66), 0.5, blur=30)); c.drawOval(rect(x - r, y - 0.75 * r, x + r, y + 0.75 * r), paint((140, 52, 44), 1)); c.drawOval(rect(x - 0.5 * r, y - 0.4 * r, x + 0.4 * r, y + 0.3 * r), paint((188, 98, 80), 1))
+        for (x, y, r), at in zip(((-640, 420, 120), (-400, 540, 90), (-690, 180, 78)), self.marks):
+            u = ease_out_cubic(ramp(t, at, 0.35))
+            if u > 0:
+                c.drawOval(rect(x - r, y - 0.7 * r, x + r, y + 0.7 * r), paint((216, 184, 158), u)); c.drawOval(rect(x - r, y - 0.7 * r, x + r, y + 0.7 * r), paint((130, 92, 72), 0.8 * u, stroke=11)); c.drawCircle(x, y, 230 - 50 * u, paint((214, 32, 28), u, stroke=26))
+        c.restore()

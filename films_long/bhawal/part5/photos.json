@@ -1,0 +1,16 @@
+{
+ "grade": "bw",
+ "photos": [
+  {"id": "claimant", "file": "twin.jpg", "kind": "photo", "crop": [0.09, 0.54, 0.925, 0.985]},
+  {"id": "claimant_face", "file": "twin.jpg", "kind": "photo", "crop": [0.2, 0.54, 0.76, 0.735]},
+  {"id": "paper", "file": "twin.jpg", "kind": "photo", "crop": [0.0, 0.0, 1.0, 1.0]},
+  {"id": "sadhus", "file": "sadhus.jpg", "kind": "photo", "crop": [0.0, 0.2, 1.0, 0.74]},
+  {"id": "town", "file": "darj_1905.jpg", "kind": "photo", "crop": [0.01, 0.02, 0.99, 0.98]},
+  {"id": "judge_name", "file": "doc_letter_56.jpg", "kind": "doc", "crop": [0.3, 0.2, 0.8, 0.255]},
+  {"id": "judge_sign", "file": "doc_letter_4.jpg", "kind": "doc", "crop": [0.53, 0.775, 0.93, 0.9]},
+  {"id": "bengalee", "file": "doc_case_3.jpg", "kind": "doc", "crop": [0.24, 0.473, 0.985, 0.681]},
+  {"id": "wife", "file": "doc_case_12.jpg", "kind": "doc", "crop": [0.215, 0.39, 0.985, 0.497]},
+  {"id": "trace", "file": "doc_letter_52.jpg", "kind": "doc", "crop": [0.32, 0.455, 0.97, 0.585]},
+  {"id": "bill", "file": "doc_letter_32.jpg", "kind": "doc", "crop": [0.255, 0.515, 0.995, 0.665]}
+ ]
+}
