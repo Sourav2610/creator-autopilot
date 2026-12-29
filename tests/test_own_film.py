@@ -78,6 +78,12 @@ class OwnVoice(unittest.TestCase):
             self.assertAlmostEqual(start, i * .35, delta=0.08)
             self.assertGreater(end, start)
 
+    def test_a_take_with_a_false_ending_is_not_picked(self):
+        with mock.patch.dict('os.environ', {'RUNNER_TEMP': tempfile.gettempdir(), 'FILM': '', 'PART': '1/1', 'ONLY': ''}):
+            from tools import voice_hindi_test as tool
+        takes = [np.zeros(n) for n in (70, 116, 72, 68)]
+        self.assertEqual(tool.pick(takes, [.80, .95, .85, .90], [.7, .9, .7, .3]), 2)
+
     def test_his_voice_is_not_in_the_repository(self):
         files = subprocess.run(['git', 'ls-files'], cwd=film.ROOT, capture_output=True, text=True).stdout.splitlines()
         self.assertEqual([f for f in files if Path(f).name.startswith('line_') and f.endswith(('.wav', '.mp3'))], [])

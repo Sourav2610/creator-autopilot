@@ -50,9 +50,12 @@ def likeness(notes, clips, folder, name):
 
 
 def pick(takes, alike, clear):
-    """Per line the take most like him among those spoken about as clearly as the clearest one."""
-    best = max(clear)
-    return max((n for n in range(len(takes)) if clear[n] >= best - 0.12), key=lambda n: alike[n])
+    """Per line the take most like him among those spoken about as clearly as the clearest one. A take far longer than
+    the others has noise or a false ending behind its words (Cyclops line 11, 2026-12-29: 11.6 s instead of 7)."""
+    usual = float(np.median([len(take) for take in takes]))
+    whole = [n for n in range(len(takes)) if len(takes[n]) <= 1.3 * usual]
+    best = max(clear[n] for n in whole)
+    return max((n for n in whole if clear[n] >= best - 0.12), key=lambda n: alike[n])
 
 
 def join(lines, path):
