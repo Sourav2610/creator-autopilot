@@ -3,11 +3,23 @@ name: Hand-made film check
 on:
   push:
     branches: [main]
-    paths: ['films/*/scene.py', 'core/film.py', 'core/film_kit.py', 'vendor/cinematic/**', '.github/workflows/film-check.yml']
+    paths: ['films/*/scene.py', 'core/film.py', 'core/film_kit.py', 'core/own_film.py', 'films/*/film.json', 'vendor/cinematic/**', '.github/workflows/film-check.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency: {group: film-check, cancel-in-progress: true}
 jobs:
+  voice:  # a film set to the owner's voice must find it in the private memory; no sound leaves this job
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --quiet numpy
+      - env:
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+        run: python -m core.own_film check
   list:
     runs-on: ubuntu-latest
     outputs: {films: '${{ steps.films.outputs.films }}'}

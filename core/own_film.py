@@ -160,5 +160,18 @@ def build(name, output):
     film.render(name, output, film.ROOT / 'out' / 'film' / f'{name}-own')
 
 
+def check():
+    """Every film set to his voice really gets it on its day. Reads the memory, draws and publishes nothing."""
+    names = [p.parent.name for p in sorted(film.FILMS.glob('*/film.json')) if film.spec(p.parent.name).get('own_voice')]
+    missing = []
+    for name in names:
+        folder = Path(tempfile.mkdtemp())
+        (folder / 'audio').mkdir()
+        if not fetch(name, folder):
+            missing.append(name)
+    if missing:
+        raise SystemExit(f"No stored voice for: {', '.join(missing)}")
+
+
 if __name__ == '__main__':
-    build(sys.argv[2], sys.argv[3])
+    check() if sys.argv[1] == 'check' else build(sys.argv[2], sys.argv[3])
