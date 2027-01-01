@@ -1,0 +1,229 @@
+{
+ "topic": "Tunguska 1908: 8 crore ped gire, par gaddha nahi mila",
+ "summary": "On 30 June 1908 an explosion over Tunguska in Siberia flattened about 2,150 sq km of forest and left no crater; an air burst of an asteroid (or, some say, a comet) is the accepted explanation, but no confirmed fragment has been found.",
+ "lines": [
+  [
+   "एक सुबह, साइबेरिया का आसमान फट पड़ा। करीब 8 करोड़ पेड़ गिर गए... लेकिन टक्कर का कोई गड्ढा नहीं मिला।",
+   0.35
+  ],
+  [
+   "तारीख़, 30 जून 1908। जगह, रूस का टुंगुस्का। सुबह के करीब सवा 7 बजे।",
+   0.3
+  ],
+  [
+   "65 किलोमीटर दूर, एक आदमी घर के बाहर बैठा था। उसने कहा, आसमान दो हिस्सों में बँट गया।",
+   0.3
+  ],
+  [
+   "इतनी गर्मी लगी, जैसे कमीज़ में आग लग गई हो। फिर धमाका हुआ... और वो दूर जा गिरा।",
+   0.6
+  ],
+  [
+   "करीब 2150 वर्ग किलोमीटर जंगल, ज़मीन पर बिछ गया। यानी दिल्ली से भी बड़ा इलाक़ा।",
+   0.35
+  ],
+  [
+   "फिर कुछ अजीब हुआ। हज़ारों किलोमीटर दूर, यूरोप में, रात को भी आसमान चमकता रहा। लोग आधी रात को अख़बार पढ़ पा रहे थे।",
+   0.35
+  ],
+  [
+   "लेकिन वहाँ पहुँचने में, वैज्ञानिकों को 19 साल लग गए। 1927 में पहुँचे, लियोनिद कुलिक।",
+   0.3
+  ],
+  [
+   "वो एक बड़ा गड्ढा ढूँढने गए थे। लेकिन मिला, सिर्फ़ गिरा हुआ जंगल।",
+   0.35
+  ],
+  [
+   "और ठीक बीच में, पेड़ अब भी खड़े थे। बिना डालियों के, खंभों जैसे।",
+   0.4
+  ],
+  [
+   "यही असली सुराग था। धमाका ज़मीन पर नहीं... हवा में हुआ था। करीब 5 से 10 किलोमीटर ऊपर।",
+   0.35
+  ],
+  [
+   "माना जाता है, अंतरिक्ष से करीब 50 मीटर का पत्थर आया, और ज़मीन छूने से पहले ही फट गया।",
+   0.3
+  ],
+  [
+   "ताक़त, हिरोशिमा के बम से सैकड़ों गुना ज़्यादा।",
+   0.4
+  ],
+  [
+   "लेकिन उसका एक भी पक्का टुकड़ा, आज तक नहीं मिला। कुछ वैज्ञानिक कहते हैं, वो बर्फ़ीला धूमकेतु था।",
+   0.3
+  ],
+  [
+   "आपको क्या लगता है? पत्थर... या धूमकेतु?",
+   0
+  ]
+ ],
+ "moods": [
+  [
+   1,
+   "tension"
+  ]
+ ],
+ "lift": {},
+ "no_captions": [
+  14
+ ],
+ "packed": {
+  "keyword": "Tunguska",
+  "title": "Tunguska 1908: 8 करोड़ पेड़ गिरे, पर गड्ढा नहीं मिला",
+  "description": "30 जून 1908 को Tunguska, साइबेरिया के ऊपर एक भयानक धमाका हुआ। करीब 8 करोड़ पेड़ गिर गए, लेकिन टक्कर का कोई गड्ढा नहीं मिला। 1929 की असली तस्वीर, 1908 के अख़बार और वैज्ञानिकों के सुरागों के साथ पूरी कहानी। आपको क्या लगता है, पत्थर या धूमकेतु?",
+  "tags": [
+   "Tunguska",
+   "Tunguska event",
+   "Tunguska event in Hindi",
+   "Tunguska 1908",
+   "Siberia explosion",
+   "Leonid Kulik",
+   "asteroid",
+   "comet",
+   "ulka pind",
+   "unsolved mystery Hindi",
+   "rahasya",
+   "history in Hindi",
+   "Kahani Ka Saboot"
+  ],
+  "hashtags": [
+   "Tunguska",
+   "Mystery",
+   "History"
+  ],
+  "en": {
+   "title": "Tunguska 1908: 80 Million Trees Fell, but No Crater Was Found",
+   "description": "On 30 June 1908 something exploded over Tunguska in Siberia. About 80 million trees fell, but no impact crater was found.\nWe follow the clues with a real 1929 photograph, a 1908 newspaper and what scientists worked out.\nHindi documentary (Hindi audio)."
+  }
+ },
+ "facts": {
+  "enough": true,
+  "people": [
+   {
+    "name": "Leonid Kulik",
+    "name_hi": "लियोनिद कुलिक",
+    "role": "mineralogist who led the 1927 expedition"
+   }
+  ],
+  "facts": [
+   {
+    "fact": "The explosion happened on 30 June 1908 at about 7:14-7:15 local time near the Podkamennaya Tunguska river in Siberia.",
+    "source": "S1, S2"
+   },
+   {
+    "fact": "It flattened about 2,150 sq km (830 sq mi) of forest; the number of trees is an estimate, about 80 million.",
+    "source": "S1, S2, S5"
+   },
+   {
+    "fact": "S. B. Semyonov at Vanavara, about 65 km away, said the sky split in two, he felt heat as if his shirt had caught fire, then a bang threw him several metres.",
+    "source": "S1, S3"
+   },
+   {
+    "fact": "For about three nights the sky over western Eurasia stayed so bright that a newspaper could be read around midnight.",
+    "source": "S1, S3"
+   },
+   {
+    "fact": "Leonid Kulik tried in 1921 and first reached the site in 1927, 19 years later; he found no impact crater.",
+    "source": "S1, S2, S3, S4"
+   },
+   {
+    "fact": "At the centre, trees were still standing, stripped of their branches; farther out they lay pointing away from the centre.",
+    "source": "S1, S2, S3"
+   },
+   {
+    "fact": "The body is thought to have exploded about 5-10 km up; its size is estimated at about 40-60 m (up to 90 m in one source).",
+    "source": "S1, S2, S5"
+   },
+   {
+    "fact": "Energy estimates range from about 3 to 30 megatons, that is about 185 or more Hiroshima bombs.",
+    "source": "S1, S3, S5"
+   },
+   {
+    "fact": "No fragment has been formally confirmed. Most scientists favour an asteroid; a comet has also been proposed.",
+    "source": "S1, S2, S3, S4"
+   },
+   {
+    "fact": "The National Capital Territory of Delhi covers 1,484 sq km, less than the flattened area.",
+    "source": "S6"
+   }
+  ]
+ },
+ "sources": [
+  {
+   "title": "Tunguska event, Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Tunguska_event"
+  },
+  {
+   "title": "115 Years Ago: The Tunguska Asteroid Impact Event (NASA History)",
+   "url": "https://www.nasa.gov/history/115-years-ago-the-tunguska-asteroid-impact-event/"
+  },
+  {
+   "title": "June 30, 1908: The Tunguska Event (American Physical Society)",
+   "url": "https://aps.org/apsnews/2018/06/tunguska-event"
+  },
+  {
+   "title": "The Tunguska Event (Scientific American blog)",
+   "url": "https://www.scientificamerican.com/blog/history-of-geology/june-30-1908-the-tunguska-event/"
+  },
+  {
+   "title": "What Caused Siberia's Mysterious Tunguska Event? (HISTORY)",
+   "url": "https://www.history.com/articles/tunguska-event-cause-asteroid"
+  },
+  {
+   "title": "Delhi, Wikipedia (area)",
+   "url": "https://en.wikipedia.org/wiki/Delhi"
+  }
+ ],
+ "credits": [
+  {
+   "title": "Tunguska Ereignis-1",
+   "credit": "Leonid Kulik expedition",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Tunguska_Ereignis-1.jpg"
+  },
+  {
+   "title": "Kulik Leonid Alekseevich",
+   "credit": "Yevgeny Krinov",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Kulik_Leonid_Alekseevich.jpg"
+  },
+  {
+   "title": "1958 CPA 2196",
+   "credit": "Post of USSR",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:1958_CPA_2196.jpg"
+  },
+  {
+   "title": "Тунгус метеорит Топи Тунгуски до14сент1930 ВС1931",
+   "credit": "Vokrug Sveta, 1931",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A2%D1%83%D0%BD%D0%B3%D1%83%D1%81_%D0%BC%D0%B5%D1%82%D0%B5%D0%BE%D1%80%D0%B8%D1%82_%D0%A2%D0%BE%D0%BF%D0%B8_%D0%A2%D1%83%D0%BD%D0%B3%D1%83%D1%81%D0%BA%D0%B8_%D0%B4%D0%BE14%D1%81%D0%B5%D0%BD%D1%821930_%D0%92%D0%A11931.JPG"
+  },
+  {
+   "title": "Тунгус метеорит Картосхема места падения ВС1931",
+   "credit": "Vokrug Sveta, 1931",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:%D0%A2%D1%83%D0%BD%D0%B3%D1%83%D1%81_%D0%BC%D0%B5%D1%82%D0%B5%D0%BE%D1%80%D0%B8%D1%82_%D0%9A%D0%B0%D1%80%D1%82%D0%BE%D1%81%D1%85%D0%B5%D0%BC%D0%B0_%D0%BC%D0%B5%D1%81%D1%82%D0%B0_%D0%BF%D0%B0%D0%B4%D0%B5%D0%BD%D0%B8%D1%8F_%D0%92%D0%A11931.JPG"
+  },
+  {
+   "title": "1908-07-29-SibirskayaZshizn-135",
+   "credit": "A. V. Adrianov, Sibirskaya Zhizn",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:1908-07-29-SibirskayaZshizn-135.jpg"
+  },
+  {
+   "title": "A Cosmic Explosion Over Siberia (154488 - russia tunguskablast oli 20240706 lrg)",
+   "credit": "NASA Earth Observatory",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:A_Cosmic_Explosion_Over_Siberia_%28154488_-_russia_tunguskablast_oli_20240706_lrg%29.jpg"
+  },
+  {
+   "title": "Asteroid (25143) Itokawa seen in close-up (eso1405b)",
+   "credit": "JAXA",
+   "licence": "CC BY 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Asteroid_%2825143%29_Itokawa_seen_in_close-up_%28eso1405b%29.jpg"
+  }
+ ]
+}

@@ -1,0 +1,160 @@
+{
+ "maps": [
+  {
+   "name": "sib",
+   "source": "films/tunguska/borders.json",
+   "object": "countries",
+   "keep": [
+    "Russia"
+   ],
+   "clip": [
+    27,
+    47,
+    179,
+    81
+   ],
+   "frame": [
+    26.7,
+    46.7,
+    179.3,
+    81.3
+   ],
+   "projection": {
+    "type": "equirect",
+    "lon0": 102,
+    "lat0": 62
+   },
+   "neighbors": {
+    "source": "films/tunguska/borders.json",
+    "object": "countries",
+    "clip": [
+     27,
+     47,
+     179,
+     81
+    ],
+    "keep": [
+     "Mongolia",
+     "Kazakhstan",
+     "China",
+     "Ukraine",
+     "Belarus",
+     "Poland",
+     "Germany",
+     "France",
+     "United Kingdom",
+     "Ireland",
+     "Norway",
+     "Sweden",
+     "Finland",
+     "Estonia",
+     "Latvia",
+     "Lithuania",
+     "Denmark",
+     "Netherlands",
+     "Belgium",
+     "Czechia",
+     "Slovakia",
+     "Austria",
+     "Switzerland",
+     "Luxembourg",
+     "Hungary",
+     "Romania",
+     "Moldova"
+    ]
+   },
+   "places": {
+    "Tunguska": [
+     60.886,
+     101.894
+    ],
+    "Vanavara": [
+     60.34,
+     102.28
+    ],
+    "London": [
+     51.5,
+     -0.12
+    ]
+   }
+  },
+  {
+   "name": "eur",
+   "source": "films/tunguska/borders.json",
+   "object": "countries",
+   "keep": [
+    "Russia"
+   ],
+   "clip": [
+    -11,
+    47,
+    122,
+    74
+   ],
+   "frame": [
+    -11.3,
+    46.7,
+    122.3,
+    74.3
+   ],
+   "projection": {
+    "type": "equirect",
+    "lon0": 55,
+    "lat0": 58
+   },
+   "neighbors": {
+    "source": "films/tunguska/borders.json",
+    "object": "countries",
+    "clip": [
+     -11,
+     47,
+     122,
+     74
+    ],
+    "keep": [
+     "Mongolia",
+     "Kazakhstan",
+     "China",
+     "Ukraine",
+     "Belarus",
+     "Poland",
+     "Germany",
+     "France",
+     "United Kingdom",
+     "Ireland",
+     "Norway",
+     "Sweden",
+     "Finland",
+     "Estonia",
+     "Latvia",
+     "Lithuania",
+     "Denmark",
+     "Netherlands",
+     "Belgium",
+     "Czechia",
+     "Slovakia",
+     "Austria",
+     "Switzerland",
+     "Luxembourg",
+     "Hungary",
+     "Romania",
+     "Moldova"
+    ]
+   },
+   "places": {
+    "Tunguska": [
+     60.886,
+     101.894
+    ],
+    "Vanavara": [
+     60.34,
+     102.28
+    ],
+    "London": [
+     51.5,
+     -0.12
+    ]
+   }
+  }
+ ]
+}

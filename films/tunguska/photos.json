@@ -1,0 +1,74 @@
+{
+ "grade": "bw",
+ "photos": [
+  {
+   "id": "trees",
+   "file": "trees.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "trees2",
+   "file": "trees.jpg",
+   "kind": "photo",
+   "crop": [
+    0.3,
+    0,
+    1,
+    0.75
+   ]
+  },
+  {
+   "id": "kulik",
+   "file": "kulik.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "stamp",
+   "file": "stamp.jpg",
+   "kind": "color"
+  },
+  {
+   "id": "swamp",
+   "file": "swamp.jpg",
+   "kind": "photo"
+  },
+  {
+   "id": "sketch",
+   "file": "sketch.jpg",
+   "kind": "doc",
+   "crop": [
+    0.03,
+    0.03,
+    0.97,
+    0.97
+   ]
+  },
+  {
+   "id": "news",
+   "file": "news.jpg",
+   "kind": "paper",
+   "crop": [
+    0,
+    0,
+    1,
+    0.3
+   ]
+  },
+  {
+   "id": "sat",
+   "file": "sat.jpg",
+   "kind": "color"
+  },
+  {
+   "id": "rock",
+   "file": "rock.jpg",
+   "kind": "photo",
+   "crop": [
+    0.06,
+    0.1,
+    0.92,
+    0.9
+   ]
+  }
+ ]
+}
